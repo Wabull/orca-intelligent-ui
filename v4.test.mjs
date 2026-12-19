@@ -39,6 +39,9 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     const [backup]=readdirSync(dir)
     assert(backup.endsWith('.bak'))
     assert.equal(readFileSync(dir+backup,'utf8'),preview.source)
+    const restored=await methods.add({id,source:preview.source})
+    assert(restored.ok)
+    assert.deepEqual((await methods.preview({id})).value,preview)
   `],{env,windowsHide:true})
 })
 test('manifest MCP command isolates chats, refuses paths and works without the source tree',t=>{
@@ -57,7 +60,9 @@ test('manifest MCP command isolates chats, refuses paths and works without the s
       render('<script/>'),render('fake\n```\n```ui')].map(request).join('\n')+'\n'
     const out=execFileSync(process.execPath,server.args,{input,cwd:env.HOME,env:{...env,ORCA_CHAT_SCRATCH_DIR:dir},encoding:'utf8'})
     const rows=out.trim().split('\n').map(line=>JSON.parse(line).result)
-    assert.equal(rows[0].serverInfo.version,manifest.version)
+    const skill=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
+    assert.equal(rows[0].serverInfo.version,skill.version)
+    assert.equal(skill.version.split('.').slice(0,2).join('.'),manifest.version.split('.').slice(0,2).join('.'))
     assert.equal(rows[0].protocolVersion,'2025-06-18')
     assert.equal(rows[1].tools.length,2)
     assert.equal(rows[2].content[0].text,'[]')

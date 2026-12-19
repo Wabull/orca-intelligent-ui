@@ -3,8 +3,8 @@
   "id": "intelligent-ui",
   "publisher": "lyh20073",
   "name": "Intelligent UI",
-  "version": "4.0.1",
-  "description": "Inline interactive diagrams for Orca chat. Preview, import and reuse JSX templates with a shared skill and a local MCP server.",
+  "version": "4.0.3",
+  "description": "Inline interactive diagrams for Orca chat. Preview, import and export templates. For chat, install the shared skill in the sidebar under Set up chat.",
   "license": "MIT",
   "engines": {
     "orca": ">=1.4.314"

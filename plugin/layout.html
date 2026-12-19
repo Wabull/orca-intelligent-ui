@@ -25,18 +25,44 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #install,#save{background:var(--fg);color:var(--bg)}
 #remove{color:var(--destructive,#de7152)}
 #params{font:12px monospace;white-space:pre-wrap}
+
+#help{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:0 13px;margin:0 0 16px}
+#help[open]{padding-bottom:12px}
+#help h3{font-size:13px;margin:14px 0 3px}
+#help ol{padding-left:20px;margin:0 0 10px}
+#help li+li{margin-top:5px}
+#prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.0</span></header>
+<header><h1>Intelligent UI</h1><span>v4.0.3</span></header>
 <div id="status" role="status">Loading…</div>
+<details id="help">
+<summary id="helpTitle"></summary>
+<ol><li id="first"></li><li id="inline"></li><li id="start"></li></ol>
+<button id="jump"></button>
+<h3 id="daily"></h3><p id="ask"></p><p id="prompt"></p>
+<h3 id="reuse"></h3><p id="importHelp"></p><p id="exportHelp"></p>
+<h3 id="trouble"></h3><p id="check"></p>
+</details>
 <nav><b id="caption"></b><button id="reload"></button></nav>
 <div id="demos" role="group" aria-label="Examples"></div>
 <select id="items" aria-label="Templates"></select>
 <main></main>
 <div id="params"></div>
+<details id="export">
+<summary id="exportTitle"></summary>
+<p id="exportHint"></p>
+<div id="exportBody" hidden>
+<textarea id="code" aria-label="JSX" rows="6" readonly spellcheck="false"></textarea>
+<button id="copy"></button>
+<button id="download" hidden></button>
+<p id="feedback" role="status"></p>
+</div>
+</details>
 <button id="remove" hidden></button>
 <details><summary id="addTitle"></summary>
 <p id="hint"></p>
-<input id="key" aria-label="Template ID" placeholder="template-id">
+<button id="example"></button>
+<label><span id="idLabel"></span><input id="key" aria-label="Template ID" placeholder="project-progress"></label>
 <label>JSX<textarea rows="6" id="src" spellcheck="false"></textarea></label>
 <button id="save"></button></details>
 <details id="setup"><summary id="setupTitle"></summary>
@@ -47,10 +73,26 @@ const $=id=>document.getElementById(id)
 const zh=orca.locale?.startsWith('zh')
 const t=(en,cn)=>zh?cn:en
 const labels={
+  helpTitle:['Help · Setup and everyday use','使用帮助 · 首次接入与日常使用'],
+  first:['Demos work immediately. For chat, use Node.js 22+ and choose Set up chat → Install / upgrade skill once.','侧边栏示例可直接体验。要在聊天里用图，请先准备 Node.js 22 或以上版本，再点「聊天接入 → 安装或升级共享技能」。'],
+  inline:['Turn on Settings → Chat UI → Inline visuals. MCP is optional.','在 Settings → Chat UI 中开启 Inline visuals。MCP 可选。'],
+  start:['Start a new native chat with an agent that can read shared skills and run local tools.','新建原生聊天，选择支持本机工具和共享技能的 Agent，试试下方提问。'],
+  jump:['Go to chat setup','前往聊天接入'],
+  daily:['Using visuals in chat','以后怎么用？'],
+  ask:['Ask naturally. No need to reopen the panel. To request a visual explicitly, try this.','平时直接提问，无需打开侧边栏或重复安装。需要指定画图时，可以这样说。'],
+  prompt:['Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.','用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数，看什么时候办卡更省钱。'],
+  reuse:['Reuse and share','怎样复用和分享？'],
+  importHelp:['Import a template → Fill example → Save locally. Then ask the agent to show 80% using project-progress.','打开「导入组件 → 填入示例 → 存入本机库」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
+  exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
+  trouble:['No figure?','聊天里没出现图？'],
+  check:['Refresh and check for Skill 4.0.1. Plugin and skill versions differ. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.0.1。插件和技能版本可以不同。检查内联显示开关，再到新聊天试用上面的提问。'],
   caption:['Templates','组件库'],reload:['Refresh','刷新'],addTitle:['Import a template','导入组件'],
-  hint:['Paste reviewed JSX with Param defaults. No personal data or scripts.','粘贴已检查且含 Param 的通用 JSX。请勿包含私有数据或脚本。'],
+  hint:['Paste the complete JSX template with Param defaults. Review it first. No personal data or scripts.','粘贴从 <UI> 到 </UI> 的完整模板，须含 Param。不要粘贴调用 JSON、私有数据或脚本。'],
+  idLabel:['ID · start with a lowercase letter, then a–z, 0–9 or -','组件名 · 小写字母开头，可含数字和连字符'],
+  example:['Fill example','填入示例'],exportTitle:['Export template','导出组件'],
+  copy:['Copy JSX','复制 JSX'],download:['Save .jsx file','另存为 .jsx'],
   save:['Save locally','存入本机库'],setupTitle:['Set up chat','聊天接入'],
-  note:['Install or upgrade the shared skill in ~/.agents/skills/intelligent-ui. Earlier releases are backed up. No global rules are edited.','安装或升级到 ~/.agents/skills/intelligent-ui。已知旧版会备份，不修改全局提示。'],
+  note:['Install once to use visuals in native chat. Upgrade only when the skill is older. Known releases are backed up.','让 Agent 在原生聊天里插图。首次使用或技能版本较旧时点击下方按钮即可，已有同版无需重装。已知旧版会备份。'],
   install:['Install / upgrade skill','安装或升级共享技能'],
   next:['Use Node 22+. Enable Inline visuals. Optional MCP in Settings → MCP servers → From plugins. Start a new chat.','需要 Node 22+。开启内联可视化。可在设置 → MCP 服务器 → 来自插件中启用 MCP，再新建聊天。']
 }
@@ -66,6 +108,11 @@ async function request(name,data){
 async function preview(){
   const n=++serial
   active=null
+  $('export').open=false
+  $('exportBody').hidden=true
+  $('code').value=''
+  $('feedback').textContent=''
+  $('exportHint').textContent=t('Choose a local template from the list above. Built-in demos are not library templates.','请先从上方下拉框选择本机组件。内置示例不属于可导入的模板。')
   confirming=false
   $('remove').hidden=true
   $('params').textContent=''
@@ -80,7 +127,13 @@ async function preview(){
   active={id,source}
   $('remove').hidden=sample
   $('remove').textContent=t('Archive','移出组件库')
-  if(!sample)$('params').textContent=JSON.stringify({use:id,params:page.defaults},null,2)
+  if(!sample){
+    $('params').textContent=JSON.stringify({use:id,params:page.defaults},null,2)
+    $('exportHint').textContent=id+'.jsx · '+t('Includes template defaults, not live adjustments. Review before sharing.','包含模板默认值，不含预览时的调整。分享前请检查内容。')
+    $('exportBody').hidden=false
+    $('code').value=source
+    $('download').hidden=!orca.files?.saveAs
+  }
 }
 async function refresh(target){
   const {version,samples,items}=await request('catalog',{})
@@ -102,11 +155,47 @@ async function refresh(target){
   select.value=target||'demo:'+first
   if(select.selectedIndex<0)select.selectedIndex=0
   status((version?'Skill '+version:t('Skill not installed','技能未安装'))+'   ·   '+items.length+t(' local',' 个本机组件'))
+  if(!version)$('help').open=true
   $('setup').open=version!=='4.0.1'
   await preview()
 }
+$('jump').onclick=()=>{
+  $('setup').open=true
+  $('install').focus()
+  $('setup').scrollIntoView({block:'center'})
+}
 $('reload').onclick=run(()=>refresh())
 $('items').onchange=run(preview)
+$('example').onclick=()=>{
+  if($('key').value || $('src').value){
+    status(t('Clear both fields first to keep your draft safe.','已有输入，未覆盖。请先清空两个输入框。'))
+    return
+  }
+  $('key').value='project-progress'
+  $('src').value=`<UI title="项目进度">
+  <Param name="done" value={65}/>
+  <State name="progress" initial={done}/>
+  <Band label="已完成" value={progress} max={100} unit="%"/>
+  <Slider label="进度" bind="progress" min={0} max={100} unit="%"/>
+</UI>`
+}
+$('copy').onclick=async()=>{
+  const current=active
+  if(!current||$('exportBody').hidden)return
+  $('code').select()
+  try{
+    await navigator.clipboard.writeText(current.source)
+    if(active===current)$('feedback').textContent=t('Copied.','已复制。')
+  }catch{
+    if(active===current)$('feedback').textContent=t('Text selected. Press Ctrl+C or ⌘C.','已选中源码，请按 Ctrl+C 或 ⌘C。')
+  }
+}
+$('download').onclick=run(async()=>{
+  const current=active
+  if(!current||$('exportBody').hidden)return
+  const result=await orca.files.saveAs({suggestedName:current.id+'.jsx',mimeType:'text/plain',data:current.source})
+  if(active===current)$('feedback').textContent=result.status==='saved'?t('Saved.','已保存。'):t('Cancelled.','已取消。')
+})
 $('install').onclick=run(async()=>{await request('install',{});await refresh();status(t('Skill ready. Start a new chat.','技能已就绪，请新建聊天。'))})
 $('save').onclick=run(async()=>{
   const result=await request('add',{id:$('key').value.trim(),source:$('src').value})

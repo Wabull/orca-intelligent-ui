@@ -2,22 +2,34 @@
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/lyh20073/orca-intelligent-ui/releases) · [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui)
 
-Interactive diagrams between paragraphs in Orca native chat. The sidebar offers two demos and a local library of reusable templates. Move the sun to explore shadows, or tap the cost chart to compare pay-per-visit pricing with a monthly pass.
+Place a small interactive diagram next to the paragraph it explains in Orca native chat. Change a price and see when the recommendation flips.
 
-Sidebar previews using sample settings
+> [!IMPORTANT]
+> **After installing the plugin, install the shared skill from Intelligent UI → Set up chat → Install / upgrade skill to use it in chat.** Sidebar demos work immediately. Plugin 4.0.3 ships with Skill 4.0.1. Skip reinstalling if you already have it. MCP is optional.
 
-<img src="docs/panel.png" alt="Sun and shadow" width="320"> <img src="docs/pass.png" alt="Cost comparison" width="320">
+## Highlights and examples
+
+| Explain motion · [Sun and shadow](examples/sun-shadow.jsx) | Compare options · [Monthly pass](examples/break-even.jsx) | Reuse a template · [Progress](examples/project-progress.jsx) |
+| --- | --- | --- |
+| Move the sun or press play. At 45°, the shadow of a 2 m pole is 2 m long. | Adjust prices and visits. At 30 per visit vs 180 monthly, six visits tie and seven save 30. | Import once, then ask “Show 80% using project-progress.” Copy the JSX or save it as a file. |
+| <img src="docs/panel.png" alt="Sun angle" width="250"> | <img src="docs/pass.png" alt="Break-even point" width="250"> | <img src="docs/export.png" alt="Export progress template" width="250"> |
+
+<details><summary>Sidebar help (all screenshots use sample data)</summary>
+
+<img src="docs/help.png" alt="Setup / 使用帮助" width="350">
+
+</details>
 
 ## Quick start
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install from Git using `lyh20073/orca-intelligent-ui@v4.0.1`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install from Git using `lyh20073/orca-intelligent-ui@v4.0.3`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.0.1
+   orca plugin install lyh20073/orca-intelligent-ui@v4.0.3
    ```
 
-2. Open **Intelligent UI** in the sidebar. Try a demo, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
-3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to show how two four-page reading windows can overlap or leave a gap. Let me change the step.” Automatic use depends on the agent. The sidebar follows English or Chinese UI language, and the bundled demo labels and detailed skill reference are in Chinese.
+2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
+3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. The sidebar follows English or Chinese UI language, and the bundled demo labels and detailed skill reference are in Chinese.
 4. **Optional MCP.** After installing the v4 skill, enable intelligent-ui in Settings → MCP servers → From plugins for the desired agent and workspace. The local stdio server requires Node on PATH. It exposes `visual_list` and `visual_render`. Rendering needs a per-chat process with the current chat's inherited `ORCA_CHAT_SCRATCH_DIR`. For clients that filter environment variables or share a server across chats, use the skill's renderer in the current shell instead. Never supply another chat's directory.
 
 ## Standalone and skill-only use
@@ -32,17 +44,17 @@ Open the printed file in a browser. For a shared skill install with links for ot
 
 ## Design a figure once
 
-Save a reviewed generic template from the sidebar or run:
+Choose **Import a template → Fill example → Save locally**, or run the commands below. Select the local template under **Export template** to copy or save JSX. Review defaults before sharing. Slider changes are temporary.
 
 ```sh
-node intelligent-ui/scripts/render.mjs --save window-overlap examples/window-overlap.jsx
-node intelligent-ui/scripts/render.mjs --list window
+node intelligent-ui/scripts/render.mjs --save project-progress examples/project-progress.jsx
+node intelligent-ui/scripts/render.mjs --list progress
 ```
 
-Use the following JSON inside a top-level `ui` fence in a draft. The sample has 12 positions. Use an integer width from 1 to 11 and a step from 0 to 12 minus the width.
+Use the following JSON inside a top-level `ui` fence in a draft. Set done from 0 to 100.
 
 ```json
-{"use":"window-overlap","params":{"width":3,"step":5,"unit":" pages"}}
+{"use":"project-progress","params":{"done":80}}
 ```
 
 In a writable Orca chat, pass the draft to `node intelligent-ui/scripts/render.mjs --reply draft.md`. Return the resulting directives between the matching paragraphs. Up to eight independent pages per answer. See the [sample draft](intelligent-ui/references/reply.md), [JSX syntax](intelligent-ui/references/jsx.md) and [examples](examples). Native inline HTML is used after generation. No streaming interception.
