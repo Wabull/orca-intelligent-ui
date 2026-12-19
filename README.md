@@ -5,7 +5,9 @@
 Place a small interactive diagram next to the paragraph it explains in Orca native chat. Change a price and see when the recommendation flips.
 
 > [!IMPORTANT]
-> **After installing the plugin, install the shared skill from Intelligent UI → Set up chat → Install / upgrade skill to use it in chat.** Sidebar demos work immediately. Plugin 4.0.3 ships with Skill 4.0.1. Skip reinstalling if you already have it. MCP is optional.
+> **After installing the plugin, install the shared skill from Intelligent UI → Set up chat → Install / upgrade skill to use it in chat.** Sidebar demos work immediately. Upgrading? Check that the sidebar shows Skill 4.1.0. MCP is optional.
+
+**New in 4.1** · Render 1–8 figures in one call and return only the inline directives to the agent. If a reply shows raw JSX, [paste it into the sidebar](#recovery) to preview it without another model call.
 
 ## Highlights and examples
 
@@ -22,15 +24,29 @@ Place a small interactive diagram next to the paragraph it explains in Orca nati
 
 ## Quick start
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install from Git using `lyh20073/orca-intelligent-ui@v4.0.3`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.1.0`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.0.3
+   orca plugin install lyh20073/orca-intelligent-ui@v4.1.0
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
 3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. The sidebar follows English or Chinese UI language, and the bundled demo labels and detailed skill reference are in Chinese.
 4. **Optional MCP.** After installing the v4 skill, enable intelligent-ui in Settings → MCP servers → From plugins for the desired agent and workspace. The local stdio server requires Node on PATH. It exposes `visual_list` and `visual_render`. Rendering needs a per-chat process with the current chat's inherited `ORCA_CHAT_SCRATCH_DIR`. For clients that filter environment variables or share a server across chats, use the skill's renderer in the current shell instead. Never supply another chat's directory.
+
+<a id="recovery"></a>
+
+## Seeing raw UI code on a follow-up?
+
+Open **Seeing UI code? Preview it here** and paste one complete JSX figure or Markdown with 1–8 top-level ui fences containing JSX. Switch temporary previews in the dropdown. Clear them when done. This local preview neither saves templates nor changes chat history. JSON, scripts and HTML are unsupported here.
+
+For visual replies, run `node intelligent-ui/scripts/render.mjs --reply --compact draft.md` once to get only the ordered directives. Omit `--compact` to keep prose. The local check processes the supplied draft without polling history or calling a model. It cannot intercept a final answer that bypasses the renderer.
+
+<details><summary>See the multi-figure recovery preview</summary>
+
+<img src="docs/recovery.png" alt="JSX preview / 恢复预览" width="350">
+
+</details>
 
 ## Standalone and skill-only use
 

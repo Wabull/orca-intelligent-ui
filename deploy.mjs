@@ -13,10 +13,11 @@ const legacy={
 }
 export const files=[...Object.keys(legacy),'package.json','package-lock.json','references/jsx.md','references/reply.md',
   ...['compiler.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
-  'scripts/mcp.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
+  'scripts/mcp.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
+  '4.0.1':'29fa86dc430cdfcaa55661f4d86def08a81e9ecf284d330f62873153da46c76b',
   '4.0':'f16e81d119490e022068e8ad03556edb4bb54016c3942f5de6dd52b8e0972ac6',
   '3.0':'355455d10b837b438bc4b664e1717ec4d33e15cfcd4ed56a0bf5ba57d41eaeac',
   '2.0':'4b9a3a0978855b6e4203e22fe359988b7f94155f33b8940e6c834b7a2763037d',
@@ -51,7 +52,8 @@ export function deploy(home,action) {
   if (restore!==null) assert(Object.hasOwn(releases,restore),'Unknown backup version')
   const rollback=action==='--rollback' || !!restore
   const backupVersion=rollback?restore:from
-  const saved=join(backups,backupVersion?'intelligent-ui-v'+backupVersion+'.0':'intelligent-ui-v1')
+  const suffix=backupVersion?.split('.').length===2?'.0':''
+  const saved=join(backups,backupVersion?'intelligent-ui-v'+backupVersion+suffix:'intelligent-ui-v1')
   let expected=rollback?legacy:release
   if (restore) {
     expected=inventory(saved)

@@ -5,7 +5,9 @@
 让 Agent 在解释到关键处时插入一张可操作的小图。读到费用比较时，直接改价格就能看到结论何时改变。
 
 > [!IMPORTANT]
-> **安装插件后，还需在侧边栏「Intelligent UI → 聊天接入 → 安装或升级共享技能」安装 Skill，才能在聊天里使用。** 仅预览示例无需安装 Skill。插件 4.0.3 配套 Skill 4.0.1，已有此版本无需重装。MCP 可选。
+> **安装插件后，还需在侧边栏「Intelligent UI → 聊天接入 → 安装或升级共享技能」安装 Skill，才能在聊天里使用。** 仅预览示例无需安装 Skill。从旧版升级时，请确认面板顶部显示 Skill 4.1.0。MCP 可选。
+
+**4.1 新功能** · 追问时可一次渲染 1–8 张图，只向 Agent 返回内联指令。如果聊天里出现 JSX，[粘贴到侧边栏恢复预览](#recovery)，无需再次调用模型。
 
 ## 功能亮点与示例
 
@@ -22,10 +24,24 @@
 
 ## 使用插件
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.0.3`。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.1.0`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请展开顶部「使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在设置的 MCP servers → From plugins 中为对应 Agent 和工作区启用 intelligent-ui。先安装 V4 Skill，确保 Node 在 PATH。服务器只从本机共享目录启动，提供 visual_list 和 visual_render。没有继承 ORCA_CHAT_SCRATCH_DIR 时改用当前会话的脚本。不要手填其他会话的路径。多图使用 --reply。
+
+<a id="recovery"></a>
+
+## 追问里显示代码怎么办？
+
+在侧边栏展开「聊天显示了代码？粘贴恢复预览」，粘贴完整 JSX，或包含 1–8 个顶格 ui 围栏的 JSX 回复。用下拉框切换临时图。点「清除临时预览」移除。仅在本机预览，不保存模板、不修改历史消息。JSON、任意脚本及 HTML 不支持此入口。
+
+每轮有图时，Agent 可一次调用 `node intelligent-ui/scripts/render.mjs --reply --compact draft.md`，只取回按顺序排列的内联指令。省略 `--compact` 可保留正文。检查限于传入的草稿，不轮询聊天、不调用模型。若 Agent 跳过工具，插件无法拦截最终回复。
+
+<details><summary>查看多图恢复预览示例</summary>
+
+<img src="docs/recovery.png" alt="JSX preview / 恢复预览" width="350">
+
+</details>
 
 ## 单独安装 Skill
 

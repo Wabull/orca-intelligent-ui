@@ -1,3 +1,4 @@
+import {splitReply} from '../engine/reply.mjs'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
@@ -122,9 +123,10 @@ if (process.argv[2]==='--list' || process.argv[2]==='--save') {
 async function generate() {
   const standalone = process.argv[2] === '--standalone'
   const reply = process.argv[2] === '--reply'
+  const compact = reply && process.argv[3] === '--compact'
   const scratch = process.env.ORCA_CHAT_SCRATCH_DIR
   if (!standalone) assert(scratch && isAbsolute(scratch), 'No Orca chat scratch directory. Reply in plain text.')
-  const raw = readFileSync(process.argv[standalone || reply ? 3 : 2] ?? 0,'utf8')
+  const raw = readFileSync(process.argv[compact ? 4 : standalone || reply ? 3 : 2] ?? 0,'utf8')
   assert(Buffer.byteLength(raw) < 512*1024, 'Input too large')
   function legacy(spec) {
     fields(spec,['title','body','source'])
@@ -150,37 +152,9 @@ async function generate() {
       </style>`) : html
   }
 
-  // Keep prose in the native transcript. Only top-level ui fences become pages.
-  function splitReply(text) {
-    const parts=[]
-    let fence='', start=0, inVisual=false
-    for(const line of text.matchAll(/^(`{3,}|~{3,})(.*)$/gm)) {
-      const [,marker,info]=line
-      if (!fence) {
-        fence=marker
-        inVisual=info.trim()==='ui'
-        if (inVisual) {
-          parts.push(text.slice(start,line.index))
-          start=line.index+line[0].length
-        }
-      } else if (!info.trim() && marker.startsWith(fence)) {
-        if (inVisual) {
-          parts.push(text.slice(start,line.index).trim())
-          start=line.index+line[0].length
-        }
-        fence=''
-      }
-    }
-    assert(!fence, 'Close every fenced block in the reply')
-    assert(parts.length>=2 && parts.length<=16, 'Use 1–8 ui fences per reply')
-    parts.push(text.slice(start))
-    assert(!parts.some((part,i)=>i%2===0 && /^\s*::orca-visual/m.test(part)), 'Use ui fences instead of prewritten directives')
-    return parts
-  }
-
   const input=raw.trim()
   const parts=reply ? splitReply(input) : ['',input,'']
-  if (reply) {
+  if (reply && !compact) {
     const prose=parts.filter((_,i)=>i%2===0).join('\n')
     const diagrams=/^[ \t]*(?:[┌┬├└│─╭╰]{2,}|[↓↑][ \t]*$)|[─━]{2,}[┐┬→]|(?:→|->)[^\r\n→>]*(?:→|->)/m.test(prose)
     const tables=prose.match(/^\|[ :|-]+\|[ \t]*\r?$/gm)
@@ -197,5 +171,5 @@ async function generate() {
   }
   const dir = standalone ? mkdtempSync(join(tmpdir(),'intelligent-ui-')) : scratch
   for (const {file,html} of pages) writeFileSync(join(dir,file),html,{flag:'wx'})
-  console.log(standalone ? join(dir,parts[1]) : parts.join(''))
+  console.log(standalone ? join(dir,parts[1]) : compact ? parts.filter((_,i)=>i%2).join('\n') : parts.join(''))
 }

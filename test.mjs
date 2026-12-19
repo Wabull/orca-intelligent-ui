@@ -49,8 +49,8 @@ test('no scratch means text fallback unless a separate page is requested',()=>{
   finally { rmSync(file); rmSync(dirname(file),{recursive:true}) }
 })
 
-function reply(input) {
-  return spawnSync(process.execPath,['intelligent-ui/scripts/render.mjs','--reply'],{
+function reply(input,...flags) {
+  return spawnSync(process.execPath,['intelligent-ui/scripts/render.mjs','--reply',...flags],{
     input,encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:scratch}
   })
 }
@@ -88,4 +88,32 @@ test('validate all figures before writing, including the Orca eight-figure limit
     assert.notEqual(reply(input).status,0)
   assert.deepEqual(readdirSync(scratch),before)
   assert.equal(reply(block.repeat(8)).status,0)
+})
+
+test('compact follow-ups emit fresh directives only and reject leftover UI before writing',()=>{
+  const jsx='<UI title="test"><Text>ok</Text></UI>'
+  const block='~~~ui\n'+jsx+'\n~~~\n'
+  const draft='intro\n'+block+'explanation\n'+block
+  const first=reply(draft,'--compact')
+  const next=reply(draft,'--compact')
+  const files=new Set()
+  for(const result of [first,next]){
+    assert.equal(result.status,0,result.stderr)
+    const lines=result.stdout.trim().split('\n')
+    assert.equal(lines.length,2)
+    for(const line of lines){
+      const file=line.match(/^::orca-visual\{file="(ui-[a-f0-9-]+\.html)"\}$/)?.[1]
+      assert(file && readdirSync(scratch).includes(file))
+      files.add(file)
+    }
+  }
+  assert.equal(files.size,4)
+  const before=readdirSync(scratch)
+  for(const tail of [jsx,'  ~~~ui\n'+jsx+'\n  ~~~','~~~ui extra\n'+jsx+'\n~~~',first.stdout]){
+    const result=reply(block+tail,'--compact')
+    assert.notEqual(result.status,0)
+    assert.equal(result.stdout,'')
+  }
+  assert.deepEqual(readdirSync(scratch),before)
+  assert.equal(reply(block+'~~~~md\n'+block+'~~~~').status,0)
 })

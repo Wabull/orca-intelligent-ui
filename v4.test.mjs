@@ -23,7 +23,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.0.1')
+    assert.equal(catalog.version,'4.1.0')
     assert.deepEqual(catalog.samples,['sun-shadow','break-even'])
     assert.equal(JSON.parse(readFileSync('orca-plugin.json','utf8')).contributes.settings[0].default,catalog.samples[0])
     for(const id of catalog.samples) assert((await methods.preview({id,sample:true})).ok)
@@ -76,4 +76,18 @@ test('manifest MCP command isolates chats, refuses paths and works without the s
   call(b,'only-second')
   call('','no-chat')
   for(const dir of [a,b])assert.equal(readdirSync(dir).length,1)
+})
+
+test('sidebar recovers only restricted JSX, without installing or saving',async t=>{
+  const {default:activate}=await import('./plugin/worker.mjs')
+  const methods={}
+  activate({panels:{handle:(name,fn)=>methods[name]=fn}})
+  const jsx='<UI title="one"><Text>hello</Text></UI>'
+  const block='~~~ui\n'+jsx+'\n~~~\n'
+  const recover=text=>methods.recover({text})
+  assert.equal((await recover(jsx)).value[0].ui.p.title,'one')
+  const both=await recover('intro\n'+block+'next\n'+block.replace('one','two'))
+  assert.deepEqual(both.value.map(p=>p.ui.p.title),['one','two'])
+  for(const text of ['no draft',block.repeat(9),'<script/>',jsx.replace('hello','{process.exit()}'),block+'~~~ui\n','x'.repeat(524288)])
+    assert.equal((await recover(text)).ok,false)
 })

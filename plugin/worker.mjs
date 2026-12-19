@@ -1,6 +1,7 @@
 import {homedir} from 'node:os'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {splitReply} from '../intelligent-ui/engine/reply.mjs'
 import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
 import {deploy} from '../deploy.mjs'
@@ -21,6 +22,12 @@ export default function activate(orca) {
     if(sample && !samples.includes(id)) throw Error('Unknown example')
     const src=sample?readFileSync(new URL('../examples/'+id+'.jsx',import.meta.url),'utf8'):load(id)
     return {page:compile(src,params),source:src}
+  })
+  handle('recover',({text})=>{
+    if(typeof text!=='string' || Buffer.byteLength(text)>=512*1024) throw Error('Expected a draft under 512 KiB')
+    const draft=text.trim()
+    const sources=draft.startsWith('<UI')?[draft]:splitReply(draft).filter((_,i)=>i%2)
+    return sources.map(source=>compile(source))
   })
   handle('add',({id,source})=>save(id,source))
   handle('archive',({id,source})=>{archive(id,source);return id})

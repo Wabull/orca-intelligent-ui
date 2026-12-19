@@ -98,6 +98,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #remove{color:var(--destructive,#de7152)}
 #params{font:12px monospace;white-space:pre-wrap}
 
+#recovery{margin-bottom:16px}
 #help{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:0 13px;margin:0 0 16px}
 #help[open]{padding-bottom:12px}
 #help h3{font-size:13px;margin:14px 0 3px}
@@ -105,7 +106,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.0.3</span></header>
+<header><h1>Intelligent UI</h1><span>v4.1.0</span></header>
 <div id="status" role="status">Loading…</div>
 <details id="help">
 <summary id="helpTitle"></summary>
@@ -114,6 +115,13 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <h3 id="daily"></h3><p id="ask"></p><p id="prompt"></p>
 <h3 id="reuse"></h3><p id="importHelp"></p><p id="exportHelp"></p>
 <h3 id="trouble"></h3><p id="check"></p>
+</details>
+<details id="recovery">
+<summary id="recoverTitle"></summary>
+<p id="recoverHelp"></p>
+<textarea id="draft" rows="3" aria-labelledby="recoverTitle" spellcheck="false" maxlength="524288"></textarea>
+<button id="recover"></button> <button id="clear"></button>
+<p id="result" role="status"></p>
 </details>
 <nav><b id="caption"></b><button id="reload"></button></nav>
 <div id="demos" role="group" aria-label="Examples"></div>
@@ -578,7 +586,10 @@ const labels={
   importHelp:['Import a template → Fill example → Save locally. Then ask the agent to show 80% using project-progress.','打开「导入组件 → 填入示例 → 存入本机库」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.0.1. Plugin and skill versions differ. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.0.1。插件和技能版本可以不同。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.1.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.1.0。检查内联显示开关，再到新聊天试用上面的提问。'],
+  recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
+  recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
+  recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
   caption:['Templates','组件库'],reload:['Refresh','刷新'],addTitle:['Import a template','导入组件'],
   hint:['Paste the complete JSX template with Param defaults. Review it first. No personal data or scripts.','粘贴从 <UI> 到 </UI> 的完整模板，须含 Param。不要粘贴调用 JSON、私有数据或脚本。'],
   idLabel:['ID · start with a lowercase letter, then a–z, 0–9 or -','组件名 · 小写字母开头，可含数字和连字符'],
@@ -590,7 +601,7 @@ const labels={
   next:['Use Node 22+. Enable Inline visuals. Optional MCP in Settings → MCP servers → From plugins. Start a new chat.','需要 Node 22+。开启内联可视化。可在设置 → MCP 服务器 → 来自插件中启用 MCP，再新建聊天。']
 }
 for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
-let dispose,active,serial=0,confirming=false
+let dispose,active,serial=0,confirming=false,temporary=[],attempt=0
 const status=msg=>$('status').textContent=msg
 const run=fn=>async()=>{try{await fn()}catch(e){status(e.message)}}
 async function request(name,data){
@@ -613,8 +624,8 @@ async function preview(){
   document.querySelector('main').replaceChildren()
   const [kind,id]=$('items').value.split(':')
   for(const btn of $('demos').children)btn.setAttribute('aria-pressed',String(btn.value===$('items').value))
-  const sample=kind==='demo'
-  const {page,source}=await request('preview',{id,sample})
+  const sample=kind!=='local'
+  const {page,source}=kind==='draft'?{page:temporary[id]}:await request('preview',{id,sample})
   if(n!==serial)return
   dispose=mount(page,evaluate,drawPlot,drawRelation)
   active={id,source}
@@ -643,15 +654,41 @@ async function refresh(target){
     $('demos').append(btn)
     select.add(new Option(t('Demo · ','示例 · ')+names[id],btn.value))
   }
-  select.hidden=!items.length
+  temporary.forEach((page,i)=>select.add(new Option(t('Preview ','临时预览 ')+(i+1)+' · '+page.ui.p.title,'draft:'+i)))
+  select.hidden=!items.length&&!temporary.length
   for(const {title,example} of items)select.add(new Option(title+' · '+example.use,'local:'+example.use))
   select.value=target||'demo:'+first
   if(select.selectedIndex<0)select.selectedIndex=0
   status((version?'Skill '+version:t('Skill not installed','技能未安装'))+'   ·   '+items.length+t(' local',' 个本机组件'))
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.0.1'
+  $('setup').open=version!=='4.1.0'
   await preview()
 }
+$('recover').onclick=async()=>{
+  const n=++attempt
+  try{
+    const pages=await request('recover',{text:$('draft').value})
+    if(n!==attempt)return
+    temporary=pages
+    $('draft').value=''
+    await refresh('draft:0')
+    if(n===attempt)$('result').textContent=t('Local previews · ','已恢复预览 · ')+pages.length
+  }catch(e){
+    if(n===attempt)$('result').textContent=t('Could not preview. Paste one complete JSX block. ','未能预览，请单独粘贴一段完整 JSX。')+e.message
+  }
+}
+$('draft').oninput=e=>{
+  ++attempt
+  $('result').textContent=''
+  if(e.inputType==='insertFromPaste')$('recover').click()
+}
+$('clear').onclick=run(async()=>{
+  ++attempt
+  temporary=[]
+  $('draft').value=''
+  $('result').textContent=''
+  await refresh()
+})
 $('jump').onclick=()=>{
   $('setup').open=true
   $('install').focus()
