@@ -1,0 +1,61 @@
+{
+  "manifestVersion": 2,
+  "id": "intelligent-ui",
+  "publisher": "lyh20073",
+  "name": "Intelligent UI",
+  "version": "4.0.0",
+  "description": "Inline interactive diagrams for Orca chat. Preview, import and reuse JSX templates with a shared skill and a local MCP server.",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.314"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "plugin/worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "library",
+        "title": "Intelligent UI",
+        "icon": "blocks",
+        "entry": "plugin/panel.html"
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "intelligent-ui",
+        "command": "node",
+        "args": [
+          "--input-type=module",
+          "-e",
+          "import {homedir} from 'node:os';import {join} from 'node:path';import {pathToFileURL} from 'node:url';await import(pathToFileURL(join(homedir(),'.agents','skills','intelligent-ui','scripts','mcp.mjs')).href)"
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "key": "sample",
+        "title": "Opening preview / 首屏预览",
+        "type": "string",
+        "enum": [
+          "window-overlap",
+          "wave",
+          "parabola",
+          "relations"
+        ],
+        "enumLabels": [
+          "Sliding window · 滑窗",
+          "Waves · 波形",
+          "Parabola · 抛物线",
+          "Messages · 消息合并"
+        ],
+        "default": "window-overlap"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

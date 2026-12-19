@@ -1,0 +1,109 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+/*theme*/
+body{--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
+header,nav{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+header{padding:4px 0 0}
+h1{font-size:18px;letter-spacing:-.5px;margin:0}
+header span{background:var(--surface);padding:3px 8px;border-radius:6px}
+details label{display:block;margin-top:12px}
+select,textarea,input:not([type=range]){background:var(--surface);color:var(--fg);border:1px solid var(--rule);border-radius:8px;padding:8px;width:100%;font:inherit}
+option{background:var(--bg)}
+textarea{resize:vertical;font:12px/1.5 monospace}
+button{padding:6px 10px;font-size:12px}
+main{margin:20px 0;gap:12px}
+main h2{font-size:15px}
+summary{padding:12px 0}
+#install{margin:6px 0}
+main:empty{display:none}
+nav{margin-bottom:12px}
+#status{color:var(--sub);margin:6px 0 18px;white-space:pre-wrap}
+details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
+#install,#save{background:var(--fg);color:var(--bg)}
+#remove{color:var(--destructive,#de7152)}
+#params{font:12px monospace;white-space:pre-wrap}
+</style></head><body>
+<header><h1>Intelligent UI</h1><span>v4.0</span></header>
+<div id="status" role="status">Loading…</div>
+<nav><b id="caption"></b><button id="reload"></button></nav>
+<select id="items" aria-label="Templates"></select>
+<main></main>
+<div id="params"></div>
+<button id="remove" hidden></button>
+<details><summary id="addTitle"></summary>
+<p id="hint"></p>
+<input id="key" aria-label="Template ID" placeholder="template-id">
+<label>JSX<textarea rows="6" id="src" spellcheck="false"></textarea></label>
+<button id="save"></button></details>
+<details id="setup"><summary id="setupTitle"></summary>
+<p id="note"></p><button id="install"></button><p id="next"></p></details>
+<script>
+/*engine*/
+const $=id=>document.getElementById(id)
+const zh=orca.locale?.startsWith('zh')
+const t=(en,cn)=>zh?cn:en
+const labels={
+  caption:['Templates','组件库'],reload:['Refresh','刷新'],addTitle:['Import a template','导入组件'],
+  hint:['Paste reviewed JSX with Param defaults. No personal data or scripts.','粘贴已检查且含 Param 的通用 JSX。请勿包含私有数据或脚本。'],
+  save:['Save locally','存入本机库'],setupTitle:['Set up chat','聊天接入'],
+  note:['Install or upgrade the shared skill in ~/.agents/skills/intelligent-ui. Earlier releases are backed up. No global rules are edited.','安装或升级到 ~/.agents/skills/intelligent-ui。已知旧版会备份，不修改全局提示。'],
+  install:['Install / upgrade skill','安装或升级共享技能'],
+  next:['Use Node 22+. Enable Inline visuals. Optional MCP in Settings → MCP servers → From plugins. Start a new chat.','需要 Node 22+。开启内联可视化。可在设置 → MCP 服务器 → 来自插件中启用 MCP，再新建聊天。']
+}
+for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
+let dispose,active,serial=0,confirming=false
+const status=msg=>$('status').textContent=msg
+const run=fn=>async()=>{try{await fn()}catch(e){status(e.message)}}
+async function request(name,data){
+  const res=await orca.plugin.request(name,data)
+  if(!res.ok) throw Error(res.error)
+  return res.value
+}
+async function preview(){
+  const n=++serial
+  active=null
+  confirming=false
+  $('remove').hidden=true
+  $('params').textContent=''
+  dispose?.()
+  document.querySelector('main').replaceChildren()
+  const [kind,id]=$('items').value.split(':')
+  const sample=kind==='demo'
+  const {page,source}=await request('preview',{id,sample})
+  if(n!==serial)return
+  dispose=mount(page,evaluate,drawPlot,drawRelation)
+  active={id,source}
+  $('remove').hidden=sample
+  $('remove').textContent=t('Archive','移出组件库')
+  if(!sample)$('params').textContent=JSON.stringify({use:id,params:page.defaults},null,2)
+}
+async function refresh(target){
+  const {version,samples,items}=await request('catalog',{})
+  const first=await orca.settings.get('sample')
+  const select=$('items')
+  select.replaceChildren()
+  const names=[t('Sliding window','滑动窗口'),t('Waves','波形'),t('Parabola','抛物线'),t('Combining messages','消息合并')]
+  samples.forEach((id,i)=>select.add(new Option(t('Demo · ','示例 · ')+names[i],'demo:'+id)))
+  for(const {title,example} of items)select.add(new Option(title+' · '+example.use,'local:'+example.use))
+  select.value=target||'demo:'+first
+  if(select.selectedIndex<0)select.selectedIndex=0
+  status((version?'Skill '+version:t('Skill not installed','技能未安装'))+'   ·   '+items.length+t(' local',' 个本机组件'))
+  $('setup').open=version!=='4.0.0'
+  await preview()
+}
+$('reload').onclick=run(()=>refresh())
+$('items').onchange=run(preview)
+$('install').onclick=run(async()=>{await request('install',{});await refresh();status(t('Skill ready. Start a new chat.','技能已就绪，请新建聊天。'))})
+$('save').onclick=run(async()=>{
+  const result=await request('add',{id:$('key').value.trim(),source:$('src').value})
+  $('key').value=$('src').value=''
+  await refresh('local:'+result.use)
+})
+$('remove').onclick=run(async()=>{
+  if(!active)return
+  if(!confirming){confirming=true;$('remove').textContent=t('Confirm archive · keeps backup','确认移出并保留备份');return}
+  await request('archive',active)
+  await refresh()
+})
+run(()=>refresh())()
+</script></body></html>

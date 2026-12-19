@@ -1,0 +1,7 @@
+{
+  "name": "intelligent-ui",
+  "version": "4.0.0",
+  "private": true,
+  "engines": {"node": ">=22"},
+  "dependencies": {"acorn":"8.15.0", "acorn-jsx":"5.3.2"}
+}

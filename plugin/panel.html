@@ -1,0 +1,602 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{
+  --bg:var(--background,#fff);--fg:var(--foreground,#202631);--sub:var(--muted-foreground,#596574);
+  --surface:var(--muted,#f4f6f8);--rule:var(--border,#dfe4ea);--tone:var(--chart-1,#087a77);
+  --corner:var(--radius,14px);margin:0;background:var(--bg);color:var(--fg);
+  font:14px/1.55 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+[hidden]{display:none!important}
+main,.box,.show,.grid,.fold[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+h2,p{margin:0}
+h2{font-size:17px;line-height:1.4}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
+.grid:has(>.metric:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.box,.metric{background:var(--surface);border-radius:var(--corner);padding:16px}
+small,footer,.legend,.plot text{color:var(--sub);font-size:12px}
+strong{display:block;font-weight:600;letter-spacing:-.03em;font-size:clamp(19px,4vw,25px)}
+.formula{overflow-x:auto;text-align:center;padding-block:6px}
+math{font-size:1.3em;math-style:normal}
+mtext{white-space:pre;font-family:Georgia,serif}
+.control,.options,.legend,.legend>span{display:flex;gap:8px;align-items:center}
+.options,.legend{flex-wrap:wrap}
+.legend{gap:6px 20px;margin-bottom:10px}
+.legend b{color:var(--fg)}
+.legend i{width:10px;height:10px;border-radius:50%}
+.legend>span:nth-child(even) i{border-radius:2px}
+label{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 8px}
+output{font-weight:650}
+input{width:100%;margin:0;height:24px;accent-color:var(--tone);grid-column:1/-1;cursor:pointer}
+button{cursor:pointer;max-width:100%;padding:7px 15px;background:var(--bg);color:var(--fg);
+  border:1px solid var(--rule);border-radius:999px;font:inherit;font-size:13px;justify-self:start}
+.grid>button{width:100%}
+button:disabled{opacity:.5;cursor:default}
+button:hover,summary:hover{background:var(--accent,#eef1f7);color:var(--accent-foreground,#19202a)}
+button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+:focus-visible{outline:2px solid var(--ring,#4267d9);outline-offset:2px}
+main>svg,.plot>svg,.box>svg,.grid>svg,.fold>svg,.show>svg{display:block;width:100%;height:auto}
+.plot text{fill:currentColor;font-size:11px}
+.plot .guide{stroke:var(--rule)}
+.pick{touch-action:pan-y;cursor:crosshair;user-select:none}
+.band>div,.nodes{display:flex;gap:6px;justify-content:space-between;align-items:baseline}
+.band b{white-space:nowrap;font-weight:600}
+.band .track{margin-top:6px;gap:clamp(1px,.28vw,3px)}
+.band i{flex:1;height:18px;border-radius:3px;
+  background:linear-gradient(to right,var(--ink) var(--fill),color-mix(in srgb,var(--fg) 14%,transparent) var(--fill))}
+.band i:only-child{height:10px;border-radius:6px}
+.flow{font-size:13px;text-align:center;line-height:1.4}
+.nodes{align-items:stretch;justify-content:center;gap:0}
+.nodes span,.junction,.flow li{
+  padding:9px 4px;border:1px solid color-mix(in srgb,var(--ink) 48%,var(--rule));
+  background:color-mix(in srgb,var(--ink) 8%,var(--bg));border-radius:9px}
+.nodes span{flex:1;min-width:0;margin-inline:3px;display:grid;place-content:center}
+.nodes span:only-child,.flow li{padding-inline:14px;max-width:100%;flex:none}
+.nodes .off{background:transparent;border-color:var(--rule);border-style:dashed;color:var(--sub)}
+.flow svg{display:block;width:100%;height:40px}
+.flow path{fill:none;stroke:var(--ink);stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.junction{width:fit-content;max-width:100%;margin:auto;min-width:40px;font-size:17px;font-weight:600;padding:6px 12px;border-radius:24px}
+.flow ol{margin:0;padding:0;list-style:none;display:flex;justify-content:center;gap:24px}
+.flow li{position:relative;display:grid;align-items:center;flex:1;min-width:0;padding-inline:5px}
+.flow li+li:before{content:'→';position:absolute;right:100%;width:24px;color:var(--ink)}
+.flow{container-type:inline-size}
+.flow ol:has(li:nth-child(6)){flex-direction:column;gap:21px}
+.flow ol:has(li:nth-child(6)) li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}
+@container (max-width:520px){
+  .flow ol{flex-direction:column;gap:21px}
+  .flow li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}
+}
+details{border-top:1px solid var(--rule)}
+summary{padding:10px 0;cursor:pointer;font-weight:550}
+details[open]>*+*{margin-top:10px}
+@media(max-width:340px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr))}
+  .grid:has(>.metric:nth-child(3):last-child){grid-template-columns:1fr}
+}
+
+body{--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
+header,nav{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+header{padding:4px 0 0}
+h1{font-size:18px;letter-spacing:-.5px;margin:0}
+header span{background:var(--surface);padding:3px 8px;border-radius:6px}
+details label{display:block;margin-top:12px}
+select,textarea,input:not([type=range]){background:var(--surface);color:var(--fg);border:1px solid var(--rule);border-radius:8px;padding:8px;width:100%;font:inherit}
+option{background:var(--bg)}
+textarea{resize:vertical;font:12px/1.5 monospace}
+button{padding:6px 10px;font-size:12px}
+main{margin:20px 0;gap:12px}
+main h2{font-size:15px}
+summary{padding:12px 0}
+#install{margin:6px 0}
+main:empty{display:none}
+nav{margin-bottom:12px}
+#status{color:var(--sub);margin:6px 0 18px;white-space:pre-wrap}
+details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
+#install,#save{background:var(--fg);color:var(--bg)}
+#remove{color:var(--destructive,#de7152)}
+#params{font:12px monospace;white-space:pre-wrap}
+</style></head><body>
+<header><h1>Intelligent UI</h1><span>v4.0</span></header>
+<div id="status" role="status">Loading…</div>
+<nav><b id="caption"></b><button id="reload"></button></nav>
+<select id="items" aria-label="Templates"></select>
+<main></main>
+<div id="params"></div>
+<button id="remove" hidden></button>
+<details><summary id="addTitle"></summary>
+<p id="hint"></p>
+<input id="key" aria-label="Template ID" placeholder="template-id">
+<label>JSX<textarea rows="6" id="src" spellcheck="false"></textarea></label>
+<button id="save"></button></details>
+<details id="setup"><summary id="setupTitle"></summary>
+<p id="note"></p><button id="install"></button><p id="next"></p></details>
+<script>
+function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
+  const main = document.querySelector('main')
+  const state = {...initial}
+  const read = tree=>evaluate(tree,state)
+  const updates = []
+  const players = [], cleanup = []
+  const ns = {math:'http://www.w3.org/1998/Math/MathML', svg:'http://www.w3.org/2000/svg'}
+  const format = v=>typeof v==='string' ? v : Number.isFinite(v) ? String(+v.toPrecision(7)) : '—'
+  const palette = ['#087a77','#c25a23','#565ccc','#a83672','#3073ab']
+  const color = n=>Number.isInteger(n) && n>=1 && n<=5 ? 'var(--chart-'+n+','+palette[n-1]+')' : 'currentColor'
+  function element(parent,tag,text,space) {
+    const el = space ? document.createElementNS(ns[space],tag) : document.createElement(tag)
+    if (text!==undefined) el.textContent = text
+    parent.append(el)
+    return el
+  }
+  function refresh() {
+    for (const [key,tree] of derived) state[key]=read(tree)
+    for (const update of updates) update()
+  }
+  function set(key,v) {
+    if (!Number.isFinite(v)) return
+    const {min,max,step}=controls[key]
+    const value = min+Math.round((v-min)/step)*step
+    state[key] = Math.min(max,Math.max(min,+value.toPrecision(14)))
+    refresh()
+  }
+  function button(parent,label,click) {
+    const btn = element(parent,'button',label)
+    btn.type='button'
+    btn.onclick=click
+    return btn
+  }
+  function bindText(el,tree,suffix='') {
+    updates.push(()=>{
+      const value = format(read(tree))+suffix
+      if (el.textContent!==value) el.textContent=value
+    })
+  }
+  function playback(parent,p) {
+    let timer
+    const stop=()=>{
+      clearInterval(timer)
+      timer=null
+      btn.textContent='播放'
+      btn.setAttribute('aria-pressed','false')
+    }
+    const btn=button(parent,'播放',()=>{
+      if (timer) return stop()
+      players.forEach(fn=>fn())
+      if (state[p.bind]>=p.max) set(p.bind,p.min)
+      btn.textContent='暂停'
+      btn.setAttribute('aria-pressed','true')
+      timer=setInterval(()=>{
+        set(p.bind,state[p.bind]+p.step)
+        if (state[p.bind]>=p.max) stop()
+      },Math.max(40,Math.min(850,5000*p.step/(p.max-p.min))))
+    })
+    players.push(stop)
+  }
+  function drag(svg,pick) {
+    svg.classList.add('pick')
+    const update=event=>{
+      const rect=svg.getBoundingClientRect()
+      pick((event.clientX-rect.left)/rect.width,1-(event.clientY-rect.top)/rect.height)
+    }
+    svg.onpointerdown=e=>{
+      if (!e.isPrimary || e.button!==0) return
+      players.forEach(stop=>stop())
+      svg.setPointerCapture(e.pointerId)
+      update(e)
+    }
+    svg.onpointermove=e=>{if(svg.hasPointerCapture(e.pointerId)) update(e)}
+  }
+  function diagram(parent,p,children) {
+    const svg=element(parent,'svg',undefined,'svg')
+    svg.setAttribute('viewBox','0 0 '+p.width+' '+p.height)
+    svg.setAttribute('role','img')
+    svg.setAttribute('aria-label',p.label)
+    if (p.bindX || p.bindY) {
+      if (p.bindY) svg.style.touchAction=p.bindX?'none':'pan-x'
+      drag(svg,(x,y)=>{
+        for (const [key,fraction] of [[p.bindX,x],[p.bindY,y]]) if (key) {
+          const {min,max}=controls[key]
+          set(key,min+fraction*(max-min))
+        }
+      })
+    }
+    for (const {tag,p:s} of children) {
+      const shape=element(svg,({Dot:'circle',Line:'line',Rect:'rect',Label:'text',Trace:'path'})[tag],undefined,'svg')
+      const map={size:'font-size',stroke:'stroke-width'}
+      if (tag==='Dot') Object.assign(map,{x:'cx',y:'cy'})
+      if (tag==='Label') {
+        shape.setAttribute('text-anchor','middle')
+        shape.setAttribute('dominant-baseline','central')
+        bindText(shape,s.text)
+      }
+      if (tag==='Trace') {
+        shape.setAttribute('fill','none')
+        shape.setAttribute('stroke-linecap','round')
+        const scope={...state}
+        updates.push(()=>{
+          Object.assign(scope,state)
+          let d='',move=true
+          for(let i=0;i<=180;i++){
+            scope.x=i/180
+            const x=evaluate(s.x,scope), y=evaluate(s.y,scope)
+            if (!Number.isFinite(x) || !Number.isFinite(y) || Math.max(Math.abs(x),Math.abs(y))>1e6) {move=true;continue}
+            d+=(move?'M':'L')+x.toFixed(2)+' '+y.toFixed(2)
+            move=false
+          }
+          shape.setAttribute('d',d)
+        })
+      }
+      updates.push(()=>{
+        let valid=true
+        for (const [key,tree] of Object.entries(s)) {
+          if (key==='color'||key==='text'||(tag==='Trace' && (key==='x'||key==='y'))) continue
+          const value=read(tree)
+          if (!Number.isFinite(value) || Math.abs(value)>1e6 || (['r','width','height','size','stroke'].includes(key) && value<0)) { valid=false; break }
+          shape.setAttribute(map[key]??key,value)
+        }
+        shape.setAttribute(tag==='Line'||tag==='Trace'?'stroke':'fill',color(read(s.color)))
+        shape.style.display=valid?'':'none'
+      })
+    }
+  }
+  function build(parent,item) {
+    const {tag,p,children}=item
+    if (tag==='Band' || tag==='Flow') return drawRelation(parent,tag,p,{element,updates,read,format,color})
+    if (tag==='Slider') {
+      const row=element(parent,'div')
+      row.className='control'
+      const label=element(row,'label')
+      element(label,'span',p.label)
+      const output=element(label,'output')
+      const input=element(label,'input')
+      Object.assign(input,{type:'range',min:p.min,max:p.max,step:p.step})
+      input.setAttribute('aria-label',p.label)
+      input.oninput=()=>{
+        players.forEach(stop=>stop())
+        set(p.bind,input.valueAsNumber)
+      }
+      updates.push(()=>{
+        input.value=state[p.bind]
+        output.value=format(state[p.bind])+(p.unit??'')
+        input.setAttribute('aria-valuetext',output.value)
+      })
+      if (p.play) playback(row,p)
+      return
+    }
+    if (tag==='Choice') {
+      const nav=element(parent,'div')
+      nav.className='options'
+      nav.setAttribute('role','group')
+      nav.setAttribute('aria-label',p.label)
+      p.options.forEach((label,i)=>{
+        const btn=button(nav,label,()=>set(p.bind,i))
+        updates.push(()=>btn.setAttribute('aria-pressed',String(state[p.bind]===i)))
+      })
+      return
+    }
+    if (tag==='Button') {
+      const btn=button(parent,p.label,()=>set(p.bind,read(p.value)))
+      updates.push(()=>btn.disabled=!Number.isFinite(read(p.value)))
+      return
+    }
+    if (tag==='Reset') {
+      button(parent,p.label??'重置',()=>{
+        players.forEach(stop=>stop())
+        Object.assign(state,initial)
+        refresh()
+      })
+      return
+    }
+    if (tag==='Metric') {
+      const box=element(parent,'div')
+      box.className='metric'
+      element(box,'small',p.label)
+      const strong=element(box,'strong')
+      bindText(strong,p.value,p.unit)
+      if (p.color!==undefined) updates.push(()=>strong.style.color=color(read(p.color)))
+      return
+    }
+    if (tag==='Plot') return drawPlot(parent,p,children,{element,updates,read,state,set,format,color,evaluate,drag,cleanup})
+    if (tag==='Diagram') return diagram(parent,p,children)
+    if (tag==='Text') {
+      const text=element(parent,'p')
+      for (const tree of children) bindText(element(text,'span'),tree)
+      return
+    }
+    const math={Math:'math',Sup:'msup',Term:'mrow',Frac:'mfrac'}
+    if (Object.hasOwn(math,tag)) {
+      if (tag==='Math') {
+        parent=element(parent,'div')
+        parent.className='formula'
+      }
+      const block=element(parent,math[tag],undefined,'math')
+      for (const child of children) {
+        if (child?.tag) build(block,child)
+        else bindText(element(block,'mtext',undefined,'math'),child)
+      }
+      return
+    }
+    const box=element(parent,tag==='Fold'?'details':'div')
+    box.className=tag.toLowerCase()
+    if (tag==='Show') updates.push(()=>box.hidden=!read(p.when))
+    if (tag==='Fold') element(box,'summary',p.label)
+    for (const child of children) build(box,child)
+  }
+  document.title=ui.p.title
+  element(main,'h2',ui.p.title)
+  for (const item of ui.children) build(main,item)
+  if (ui.p.source) element(main,'footer',ui.p.source)
+  const stop=()=>players.forEach(fn=>fn())
+  const hide=()=>{if(document.hidden) stop()}
+  document.addEventListener('visibilitychange',hide)
+  window.addEventListener('pagehide',stop)
+  refresh()
+  return ()=>{
+    stop()
+    cleanup.forEach(fn=>fn())
+    document.removeEventListener('visibilitychange',hide)
+    window.removeEventListener('pagehide',stop)
+  }
+}
+function drawRelation(parent,tag,p,{element,updates,read,format,color}) {
+  const root=element(parent,'div')
+  root.className=tag.toLowerCase()
+  updates.push(()=>root.style.setProperty('--ink',color(read(p.color??1))))
+  if(tag==='Band') {
+    const title=element(root,'div')
+    element(title,'span',p.label)
+    const value=element(title,'b')
+    const track=element(root,'div')
+    track.className='track'
+    track.setAttribute('aria-hidden','true')
+    const cells=Array.from({length:p.cells??1},()=>element(track,'i'))
+    updates.push(()=>{
+      const n=read(p.value)
+      const valid=Number.isFinite(n) && n>=0 && n<=p.max
+      value.textContent=valid ? format(n)+(p.cells?' / '+format(p.max):'')+(p.unit??'') : '—'
+      const filled=valid?n/p.max*cells.length:0
+      cells.forEach((cell,i)=>cell.style.setProperty('--fill',100*Math.min(1,Math.max(0,filled-i))+'%'))
+    })
+    return
+  }
+  if(p.steps) {
+    const list=element(root,'ol')
+    for(const step of p.steps) element(list,'li',step)
+    return
+  }
+  function row(labels) {
+    const group=element(root,'div')
+    group.className='nodes'
+    return labels.map(label=>element(group,'span',label))
+  }
+  const center=(i,n)=>(i+0.5)*360/n
+  const paths=[]
+  function connectors(n,m,arrow) {
+    const svg=element(root,'svg',undefined,'svg')
+    svg.setAttribute('aria-hidden','true')
+    svg.setAttribute('viewBox','0 0 360 40')
+    svg.setAttribute('preserveAspectRatio','none')
+    for(let i=0;i<Math.max(n,m);i++) {
+      const a=center(i%n,n), b=center(i%m,m)
+      const path=element(svg,'path',undefined,'svg')
+      const tip=arrow ? ' M'+(b-4)+' 34 L'+b+' 39 L'+(b+4)+' 34' : ''
+      path.setAttribute('d','M'+a+' 0 C'+a+' 21 '+b+' 14 '+b+' 32 V39'+tip)
+      if(arrow) paths.push(path)
+    }
+  }
+  row(p.from)
+  if(p.via) {
+    connectors(p.from.length,1,false)
+    element(root,'div',p.via).className='junction'
+  }
+  connectors(p.via?1:p.from.length,p.to.length,true)
+  const targets=row(p.to)
+  if(p.active!==undefined) {
+    updates.push(()=>{
+      const n=read(p.active)
+      const valid=Number.isInteger(n) && n>=0 && n<=targets.length
+      targets.forEach((target,i)=>{
+        const off=!valid || i>=n
+        paths[i].style.display=off?'none':''
+        target.classList.toggle('off',off)
+        target.setAttribute('aria-hidden',String(off))
+      })
+    })
+  }
+}
+function drawPlot(parent,p,children,{element,updates,read,state,set,format,color,evaluate,drag,cleanup}) {
+  const chart=element(parent,'div')
+  chart.className='plot'
+  const legend=element(chart,'div')
+  legend.className='legend'
+  const svg=element(chart,'svg',undefined,'svg')
+  svg.setAttribute('role','img')
+  svg.setAttribute('aria-label',[p.xLabel,p.yLabel,...children.map(line=>line.p.label)].filter(Boolean).join(' · '))
+  const scale=p.logY?Math.log10:v=>v
+  const bottom=scale(p.yMin), top=scale(p.yMax)
+  const lines=children.map(({p:line},i)=>{
+    const label=element(legend,'span')
+    const sample=element(label,'i')
+    element(label,'span',line.label)
+    const output=element(label,'b')
+    return {line,sample,output,index:i}
+  })
+  function add(tag,attrs,text,host=svg) {
+    const el=element(host,tag,text,'svg')
+    for (const [key,v] of Object.entries(attrs)) el.setAttribute(key,v)
+    return el
+  }
+  const width=()=>Math.max(220,Math.floor(chart.clientWidth))
+  const left=58, right=18, y0=22, height=157
+  const compact=v=>v===0?'0':Math.abs(v)<0.001||Math.abs(v)>=10000?v.toExponential(1):String(+v.toPrecision(4))
+  let last
+  function draw() {
+    if (!chart.clientWidth) return
+    const w=width(), span=w-left-right
+    const xpx=x=>left+span*((x-p.xMin)/(p.xMax-p.xMin))
+    const ypx=y=>y0+height*(1-(scale(y)-bottom)/(top-bottom))
+    const inside=(x,y)=>x>=p.xMin && x<=p.xMax && y>=p.yMin && y<=p.yMax
+    const graphs=lines.map(({line,index})=>{
+      const stroke=color(read(line.color??index+1))
+      const y=x=>evaluate(line.y,{...state,x})
+      const points=line.points??Array.from({length:241},(_,i)=>{
+        const x=p.xMin+(p.xMax-p.xMin)*(i/240)
+        return [x,y(x)]
+      })
+      const picked=state[p.bind]
+      const value=p.bind ? (line.points?points.find(([x])=>x===picked)?.[1]:y(picked)) : undefined
+      return {points,stroke,value}
+    })
+    const key=JSON.stringify([w,graphs,state[p.bind]])
+    if (key===last) return
+    last=key
+    svg.replaceChildren()
+    svg.setAttribute('viewBox','0 0 '+w+' 224')
+    const text=(x,y,value,anchor='middle')=>add('text',{x,y,'text-anchor':anchor},value)
+    const grid=(x1,y1,x2,y2)=>add('line',{x1,y1,x2,y2,class:'guide'})
+    text(left,11,(p.yLabel??'')+(p.logY?' · log₁₀':''),'start')
+    text(left+span/2,219,p.xLabel??'')
+    const ticks=w<450?2:4
+    for(let i=0;i<=ticks;i++){
+      const x=left+i*span/ticks
+      grid(x,y0,x,y0+height)
+      text(x,197,compact(p.xMin+(p.xMax-p.xMin)*i/ticks),i===ticks?'end':i?'middle':'start')
+    }
+    for(let i=0;i<=4;i++){
+      const y=y0+height*i/4, value=top-(top-bottom)*i/4
+      grid(left,y,w-right,y)
+      text(left-7,y+4,compact(p.logY?10**value:value),'end')
+    }
+    const layer=add('svg',{x:left,y:y0,width:span,height,viewBox:[left,y0,span,height].join(' '),overflow:'hidden'})
+    const selected=state[p.bind]
+    if (p.bind && selected>=p.xMin && selected<=p.xMax)
+      add('line',{x1:xpx(selected),x2:xpx(selected),y1:y0,y2:y0+height,stroke:'currentColor','stroke-dasharray':'3 3'},null,layer)
+    graphs.forEach(({points,stroke,value},index)=>{
+      const {line,sample,output}=lines[index]
+      sample.style.background=stroke
+      output.textContent=p.bind?format(value):''
+      let d='', move=true
+      for (const [x,y] of points) {
+        const a=xpx(x),b=ypx(y)
+        if (!Number.isFinite(y) || !Number.isFinite(a+b) || Math.max(Math.abs(a),Math.abs(b))>1e7) {move=true;continue}
+        d+=(move?'M':'L')+a.toFixed(2)+' '+b.toFixed(2)
+        move=false
+      }
+      add('path',{d,fill:'none',stroke,'stroke-width':2.5,'stroke-dasharray':index%2?'6 4':'none'},null,layer)
+      if (line.points && points.length<=100) {
+        for(const [x,y] of points) if (inside(x,y)) add('circle',{cx:xpx(x),cy:ypx(y),r:3,fill:stroke})
+      }
+      if (inside(selected,value)) add('circle',{cx:xpx(selected),cy:ypx(value),r:5,fill:stroke,stroke:'var(--bg)','stroke-width':2})
+    })
+  }
+  if (p.bind) drag(svg,x=>{
+    const frac=(x*width()-left)/(width()-left-right)
+    set(p.bind,p.xMin+(p.xMax-p.xMin)*Math.min(1,Math.max(0,frac)))
+  })
+  updates.push(draw)
+  const observer=new ResizeObserver(draw)
+  observer.observe(chart)
+  cleanup.push(()=>observer.disconnect())
+}
+function evaluate(tree,state) {
+  if (!Array.isArray(tree)) return tree
+  const [op,a,b,c] = tree
+  if (op === 'get') return state[a]
+  const read = x => evaluate(x,state)
+  const num = x => typeof x === 'number' && Number.isFinite(x) ? x : NaN
+  if (op === 'fn') {
+    const args = tree.slice(2).map(x=>num(read(x)))
+    return args.every(Number.isFinite) ? num(Math[a](...args)) : NaN
+  }
+  const l = read(a)
+  if (Number.isNaN(l)) return NaN
+  if (op === '?') return read(l ? b : c)
+  if (op === 'u!') return Number(!l)
+  if (op === 'u-') return -num(l)
+  if (op === 'u+') return num(l)
+  if (op === '&&') return l ? read(b) : l
+  if (op === '||') return l || read(b)
+  const r = read(b)
+  if (!Number.isFinite(l) || !Number.isFinite(r)) return NaN
+  switch (op) {
+    case '+': return num(l+r)
+    case '-': return num(l-r)
+    case '*': return num(l*r)
+    case '/': return num(l/r)
+    case '%': return num(l%r)
+    case '**': return num(l**r)
+    case '===': return Number(l===r)
+    case '!==': return Number(l!==r)
+    case '<': return Number(l<r)
+    case '<=': return Number(l<=r)
+    case '>': return Number(l>r)
+    case '>=': return Number(l>=r)
+    default: throw Error('Unknown operation')
+  }
+}
+const $=id=>document.getElementById(id)
+const zh=orca.locale?.startsWith('zh')
+const t=(en,cn)=>zh?cn:en
+const labels={
+  caption:['Templates','组件库'],reload:['Refresh','刷新'],addTitle:['Import a template','导入组件'],
+  hint:['Paste reviewed JSX with Param defaults. No personal data or scripts.','粘贴已检查且含 Param 的通用 JSX。请勿包含私有数据或脚本。'],
+  save:['Save locally','存入本机库'],setupTitle:['Set up chat','聊天接入'],
+  note:['Install or upgrade the shared skill in ~/.agents/skills/intelligent-ui. Earlier releases are backed up. No global rules are edited.','安装或升级到 ~/.agents/skills/intelligent-ui。已知旧版会备份，不修改全局提示。'],
+  install:['Install / upgrade skill','安装或升级共享技能'],
+  next:['Use Node 22+. Enable Inline visuals. Optional MCP in Settings → MCP servers → From plugins. Start a new chat.','需要 Node 22+。开启内联可视化。可在设置 → MCP 服务器 → 来自插件中启用 MCP，再新建聊天。']
+}
+for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
+let dispose,active,serial=0,confirming=false
+const status=msg=>$('status').textContent=msg
+const run=fn=>async()=>{try{await fn()}catch(e){status(e.message)}}
+async function request(name,data){
+  const res=await orca.plugin.request(name,data)
+  if(!res.ok) throw Error(res.error)
+  return res.value
+}
+async function preview(){
+  const n=++serial
+  active=null
+  confirming=false
+  $('remove').hidden=true
+  $('params').textContent=''
+  dispose?.()
+  document.querySelector('main').replaceChildren()
+  const [kind,id]=$('items').value.split(':')
+  const sample=kind==='demo'
+  const {page,source}=await request('preview',{id,sample})
+  if(n!==serial)return
+  dispose=mount(page,evaluate,drawPlot,drawRelation)
+  active={id,source}
+  $('remove').hidden=sample
+  $('remove').textContent=t('Archive','移出组件库')
+  if(!sample)$('params').textContent=JSON.stringify({use:id,params:page.defaults},null,2)
+}
+async function refresh(target){
+  const {version,samples,items}=await request('catalog',{})
+  const first=await orca.settings.get('sample')
+  const select=$('items')
+  select.replaceChildren()
+  const names=[t('Sliding window','滑动窗口'),t('Waves','波形'),t('Parabola','抛物线'),t('Combining messages','消息合并')]
+  samples.forEach((id,i)=>select.add(new Option(t('Demo · ','示例 · ')+names[i],'demo:'+id)))
+  for(const {title,example} of items)select.add(new Option(title+' · '+example.use,'local:'+example.use))
+  select.value=target||'demo:'+first
+  if(select.selectedIndex<0)select.selectedIndex=0
+  status((version?'Skill '+version:t('Skill not installed','技能未安装'))+'   ·   '+items.length+t(' local',' 个本机组件'))
+  $('setup').open=version!=='4.0.0'
+  await preview()
+}
+$('reload').onclick=run(()=>refresh())
+$('items').onchange=run(preview)
+$('install').onclick=run(async()=>{await request('install',{});await refresh();status(t('Skill ready. Start a new chat.','技能已就绪，请新建聊天。'))})
+$('save').onclick=run(async()=>{
+  const result=await request('add',{id:$('key').value.trim(),source:$('src').value})
+  $('key').value=$('src').value=''
+  await refresh('local:'+result.use)
+})
+$('remove').onclick=run(async()=>{
+  if(!active)return
+  if(!confirming){confirming=true;$('remove').textContent=t('Confirm archive · keeps backup','确认移出并保留备份');return}
+  await request('archive',active)
+  await refresh()
+})
+run(()=>refresh())()
+</script></body></html>

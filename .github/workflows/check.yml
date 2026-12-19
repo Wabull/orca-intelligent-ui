@@ -1,0 +1,27 @@
+name: Verify and package
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - run: node plugin/build.mjs
+      - run: git diff --exit-code -- plugin/panel.html
+      - run: node --test test.mjs v2.test.mjs v3.test.mjs v4.test.mjs
+      - if: runner.os == 'Linux'
+        run: git archive --format=zip --prefix=orca-intelligent-ui/ --output=orca-intelligent-ui.zip HEAD
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: orca-intelligent-ui
+          path: orca-intelligent-ui.zip

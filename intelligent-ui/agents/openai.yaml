@@ -1,0 +1,4 @@
+interface:
+  display_name: "Intelligent UI"
+  short_description: "在 Orca 讲解中随文设计图形和交互，按需复用本机组件"
+  default_prompt: "使用 $intelligent-ui 解释两种方案，把图放在对应的讲解中，让我一眼看出差别。"

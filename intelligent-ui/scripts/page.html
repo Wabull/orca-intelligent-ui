@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@title@@</title>
+<style>
+*{box-sizing:border-box}
+body{
+  --fg:var(--foreground,#19202a);--sub:var(--muted-foreground,#586374);
+  --bg:var(--background,#fff);--soft:var(--muted,#f1f4f6);--line:var(--border,#dce1e7);
+  --tone:var(--chart-1,#087e78);--round:var(--radius,12px);
+  margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 var(--font-sans,system-ui,sans-serif);
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+main,section,.panel,.bars{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+[hidden]{display:none!important}
+h2,p{margin:0}
+h2{font-size:17px;letter-spacing:-.02em}
+p{white-space:pre-line}
+small,footer,.metrics span{font-size:12px;color:var(--sub)}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+button{
+  border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--fg);
+  font:inherit;font-size:13px;cursor:pointer;padding:7px 14px;max-width:100%
+}
+button:hover,summary:hover{background:var(--accent,#edf2f7);color:var(--accent-foreground,#19202a)}
+button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+:focus-visible{outline:2px solid var(--ring,#3674d9);outline-offset:2px}
+.metrics{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr))}
+.metrics>div{padding:16px;border-radius:var(--round);background:var(--soft)}
+strong{display:block;font-size:clamp(20px,4vw,26px);letter-spacing:-.03em;line-height:1.3;margin-top:3px;font-weight:600}
+i{display:inline-block;background:var(--ink);border-radius:99px}
+.metrics i{width:10px;height:10px;margin-right:6px}
+.plot .metrics>div:nth-child(even) i{border-radius:1px}
+.bars>div,label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}
+.bars>div>div{grid-column:1/-1;border-radius:10px;height:9px;background:var(--soft)}
+.bars i{display:block;height:100%}
+.graph{display:flex;height:156px;gap:12px;margin:0 9px 0 0}
+.axis{display:flex;flex-direction:column;justify-content:space-between;max-width:25%}
+.canvas{position:relative;flex:1;margin:9px 0;cursor:crosshair;touch-action:pan-y}
+svg{display:block;width:100%;height:100%;overflow:visible;fill:none}
+path,polyline{vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+path{stroke:var(--line)}
+polyline{stroke-width:2.5}
+.cursor{position:absolute;top:0;height:100%;width:1px;background:var(--sub)}
+.cursor i{position:absolute;width:12px;height:12px;border:2px solid var(--bg);transform:translate(-50%,-50%)}
+.cursor i:nth-child(even){border-radius:3px}
+input{grid-column:1/-1;width:100%;margin:0;height:24px;cursor:pointer;accent-color:var(--tone)}
+output{font-weight:650}
+label small:last-child{text-align:right}
+.plot p,.quiz p{padding:16px;background:var(--soft);border-radius:var(--round)}
+details{border-top:1px solid var(--line)}
+details>*+*{margin-top:12px}
+summary{cursor:pointer;padding:10px 0 2px;font-weight:550}
+</style>
+<main><h2>@@title@@</h2>@@body@@</main>
+<script>
+for (const section of document.querySelectorAll('section')) {
+  const panels = section.querySelectorAll(':scope > .panel, :scope.plot > div > .panel')
+  const buttons = section.querySelectorAll(':scope > nav > button')
+  const slider = section.querySelector(':scope > label > input')
+  function select(index) {
+    buttons.forEach((button,i) => button.setAttribute('aria-pressed', String(i === index)))
+    if (section.classList.contains('quiz')) {
+      const explanation = section.querySelector('p')
+      explanation.querySelector('b').textContent = Number(section.dataset.answer) === index ? '答对了。' : '再想一想。'
+      explanation.hidden = false
+      return
+    }
+    panels.forEach((panel,i) => panel.hidden = i !== index)
+    if (!slider) return
+    const label = panels[index].firstElementChild.textContent
+    slider.setAttribute('aria-valuetext',label)
+    slider.previousElementSibling.value = label
+    if (!section.classList.contains('plot')) return
+    section.querySelector('.cursor').style.left = 100*index/slider.max+'%'
+    const unit = section.querySelector('.unit').textContent
+    section.querySelectorAll('[data-values]').forEach(el => el.textContent = el.dataset.values.split(',')[index]+unit)
+    section.querySelectorAll('[data-y]').forEach(el => el.style.top = el.dataset.y.split(',')[index]+'%')
+  }
+  buttons.forEach((button,i)=>button.addEventListener('click',()=>select(i)))
+  if (slider) slider.addEventListener('input',()=>select(slider.valueAsNumber))
+  if (section.classList.contains('plot')) {
+    const canvas = section.querySelector('.canvas')
+    const pick = e => {
+      const box = canvas.getBoundingClientRect()
+      slider.value = Math.round((e.clientX-box.left)/box.width*slider.max)
+      select(slider.valueAsNumber)
+    }
+    canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pick(e)})
+    canvas.addEventListener('pointermove',e=>{if(canvas.hasPointerCapture(e.pointerId)) pick(e)})
+  }
+}
+</script>
+</html>

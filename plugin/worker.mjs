@@ -1,0 +1,27 @@
+import {homedir} from 'node:os'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {compile} from '../intelligent-ui/engine/compiler.mjs'
+import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
+import {deploy} from '../deploy.mjs'
+
+const samples=['window-overlap','wave','parabola','relations']
+function version(){
+  try {return JSON.parse(readFileSync(join(homedir(),'.agents','skills','intelligent-ui','package.json'),'utf8')).version}
+  catch {return null}
+}
+export default function activate(orca) {
+  const handle=(method,fn)=>orca.panels.handle(method,async data=>{
+    try { return {ok:true,value:fn(data)} }
+    catch (e) {return {ok:false,error:e.message}}
+  })
+  handle('catalog',()=>({version:version(),samples,items:list('',Infinity)}))
+  handle('preview',({id,sample,params})=>{
+    if(sample && !samples.includes(id)) throw Error('Unknown example')
+    const src=sample?readFileSync(new URL('../examples/'+id+'.jsx',import.meta.url),'utf8'):load(id)
+    return {page:compile(src,params),source:src}
+  })
+  handle('add',({id,source})=>save(id,source))
+  handle('archive',({id,source})=>{archive(id,source);return id})
+  handle('install',()=>deploy(homedir(),'--upgrade'))
+}

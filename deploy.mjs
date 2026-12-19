@@ -1,0 +1,98 @@
+import { copyFileSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,renameSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { dirname,join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+
+const source=fileURLToPath(new URL('./intelligent-ui/',import.meta.url))
+const legacy={
+  'SKILL.md':'99a6eb9c131a4caa9a09825343b40cb00d6f4d8f750c41c5c5770d77067de26a',
+  'agents/openai.yaml':'3364ee40796ae46d4c9ade90ebf2625b3645e21b7ae51e7988295aaa6411a963',
+  'scripts/page.html':'d11e5a7933a810a2ba4d4d2f4e04c058cb7a2833fb927a3f3f9934d92773dbd9',
+  'scripts/render.mjs':'f293f67c577bdd72cef649fcacda3bb5585c57e711e069fe2340f55a95166e13'
+}
+export const files=[...Object.keys(legacy),'package.json','package-lock.json','references/jsx.md','references/reply.md',
+  ...['compiler.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
+  'scripts/mcp.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
+const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
+// Fingerprints include the bundled parsers. Do not trust a version number alone.
+const releases={
+  '3.0':'355455d10b837b438bc4b664e1717ec4d33e15cfcd4ed56a0bf5ba57d41eaeac',
+  '2.0':'4b9a3a0978855b6e4203e22fe359988b7f94155f33b8940e6c834b7a2763037d',
+  '2.1':'e8a0ba6ee601031c375ee430b03b660427815d14a0d0bb22ec1edcae95b80324',
+  '2.2':'8c84f5aa26163b7c82aeb019df0c370a66915916e1e3a6787f973beb3bb4d80a'
+}
+function version(manifest) {
+  const hash=createHash('sha256').update(JSON.stringify(Object.entries(manifest).sort())).digest('hex')
+  return Object.keys(releases).find(key=>releases[key]===hash)
+}
+
+function inventory(dir,prefix='',result={}) {
+  assert(lstatSync(dir).isDirectory(),'Expected a directory, not a link: '+dir)
+  for (const entry of readdirSync(dir,{withFileTypes:true})) {
+    const file=join(dir,entry.name)
+    if(entry.isDirectory()) inventory(file,prefix+entry.name+'/',result)
+    else {
+      assert(entry.isFile() && entry.name!=='__proto__','Refusing unexpected entry: '+file)
+      result[prefix+entry.name]=hash(file)
+    }
+  }
+  return result
+}
+
+export function deploy(home,action) {
+  const shared=join(home,'.agents','skills','intelligent-ui')
+  const backups=join(home,'.agents','.orca-skill-backups')
+  const release=Object.fromEntries(files.map(f=>[f,hash(join(source,f))]))
+  const current=lstatSync(shared,{throwIfNoEntry:false}) ? inventory(shared) : null
+  const from=current && version(current)
+  const restore=action?.startsWith('--restore-') ? action.slice(10) : null
+  if (restore!==null) assert(Object.hasOwn(releases,restore),'Unknown backup version')
+  const rollback=action==='--rollback' || !!restore
+  const backupVersion=rollback?restore:from
+  const saved=join(backups,backupVersion?'intelligent-ui-v'+backupVersion+'.0':'intelligent-ui-v1')
+  let expected=rollback?legacy:release
+  if (restore) {
+    expected=inventory(saved)
+    assert.equal(version(expected),restore,'Verify backup before restoring')
+  }
+  if(current) {
+    const matches=manifest=>Object.keys(current).length===Object.keys(manifest).length &&
+      Object.entries(manifest).every(([f,h])=>current[f]===h)
+    if (matches(expected)) return 'Kept'
+    assert(from || matches(legacy) || matches(release),'Different installed files. Original retained.')
+    assert(rollback || action==='--upgrade','Earlier release detected. Run node install.mjs --upgrade')
+  }
+  if (rollback) assert.deepEqual(inventory(saved),expected,'Verify backup before restoring')
+  mkdirSync(dirname(shared),{recursive:true})
+  mkdirSync(backups,{recursive:true})
+  const temp=mkdtempSync(join(backups,'intelligent-ui-'))
+  const stage=join(temp,'next')
+  for (const file of Object.keys(expected)) {
+    const target=join(stage,file)
+    mkdirSync(dirname(target),{recursive:true})
+    copyFileSync(join(rollback?saved:source,file),target)
+  }
+  assert.deepEqual(inventory(stage),expected)
+  if(current && !rollback) {
+    if (!lstatSync(saved,{throwIfNoEntry:false})) {
+      for(const f of Object.keys(current)) {
+        mkdirSync(dirname(join(saved,f)),{recursive:true})
+        copyFileSync(join(shared,f),join(saved,f))
+      }
+    }
+    assert.deepEqual(inventory(saved),current)
+  }
+  const previous=join(temp,'previous')
+  if(current) {
+    assert.deepEqual(inventory(shared),current,'Concurrent change, installation cancelled')
+    renameSync(shared,previous)
+  }
+  try { renameSync(stage,shared) }
+  catch(err) {
+    if (current) renameSync(previous,shared)
+    throw err
+  }
+  if(restore) return 'Restored V'+restore
+  return rollback?'Restored V1':'Installed V4'
+}
