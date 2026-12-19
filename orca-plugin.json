@@ -3,7 +3,7 @@
   "id": "intelligent-ui",
   "publisher": "lyh20073",
   "name": "Intelligent UI",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Inline interactive diagrams for Orca chat. Preview, import and reuse JSX templates with a shared skill and a local MCP server.",
   "license": "MIT",
   "engines": {
@@ -38,18 +38,14 @@
         "title": "Opening preview / 首屏预览",
         "type": "string",
         "enum": [
-          "window-overlap",
-          "wave",
-          "parabola",
-          "relations"
+          "sun-shadow",
+          "break-even"
         ],
         "enumLabels": [
-          "Sliding window · 滑窗",
-          "Waves · 波形",
-          "Parabola · 抛物线",
-          "Messages · 消息合并"
+          "Sun & shadow · 太阳与影子",
+          "Day pass or membership · 单次与月卡"
         ],
-        "default": "window-overlap"
+        "default": "sun-shadow"
       }
     ]
   },

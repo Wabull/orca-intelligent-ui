@@ -89,6 +89,9 @@ summary{padding:12px 0}
 #install{margin:6px 0}
 main:empty{display:none}
 nav{margin-bottom:12px}
+#demos{display:flex;gap:6px;margin-bottom:10px}
+#demos button{flex:1;border-radius:9px;font-weight:600}
+#demos button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
 #status{color:var(--sub);margin:6px 0 18px;white-space:pre-wrap}
 details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #install,#save{background:var(--fg);color:var(--bg)}
@@ -98,6 +101,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <header><h1>Intelligent UI</h1><span>v4.0</span></header>
 <div id="status" role="status">Loading…</div>
 <nav><b id="caption"></b><button id="reload"></button></nav>
+<div id="demos" role="group" aria-label="Examples"></div>
 <select id="items" aria-label="Templates"></select>
 <main></main>
 <div id="params"></div>
@@ -561,6 +565,7 @@ async function preview(){
   dispose?.()
   document.querySelector('main').replaceChildren()
   const [kind,id]=$('items').value.split(':')
+  for(const btn of $('demos').children)btn.setAttribute('aria-pressed',String(btn.value===$('items').value))
   const sample=kind==='demo'
   const {page,source}=await request('preview',{id,sample})
   if(n!==serial)return
@@ -575,13 +580,22 @@ async function refresh(target){
   const first=await orca.settings.get('sample')
   const select=$('items')
   select.replaceChildren()
-  const names=[t('Sliding window','滑动窗口'),t('Waves','波形'),t('Parabola','抛物线'),t('Combining messages','消息合并')]
-  samples.forEach((id,i)=>select.add(new Option(t('Demo · ','示例 · ')+names[i],'demo:'+id)))
+  $('demos').replaceChildren()
+  const names={'sun-shadow':t('Sun & shadow','太阳与影子'),'break-even':t('Pass or pay per visit','单次与月卡')}
+  for(const id of samples){
+    const btn=document.createElement('button')
+    btn.textContent=names[id]
+    btn.value='demo:'+id
+    btn.onclick=run(async()=>{select.value=btn.value;await preview()})
+    $('demos').append(btn)
+    select.add(new Option(t('Demo · ','示例 · ')+names[id],btn.value))
+  }
+  select.hidden=!items.length
   for(const {title,example} of items)select.add(new Option(title+' · '+example.use,'local:'+example.use))
   select.value=target||'demo:'+first
   if(select.selectedIndex<0)select.selectedIndex=0
   status((version?'Skill '+version:t('Skill not installed','技能未安装'))+'   ·   '+items.length+t(' local',' 个本机组件'))
-  $('setup').open=version!=='4.0.0'
+  $('setup').open=version!=='4.0.1'
   await preview()
 }
 $('reload').onclick=run(()=>refresh())

@@ -40,7 +40,7 @@ function handle(req) {
   let result
   if(method==='initialize') result={
     protocolVersion:versions.includes(params?.protocolVersion)?params.protocolVersion:versions[0],
-    capabilities:{tools:{}},serverInfo:{name:'intelligent-ui',version:'4.0.0'},
+    capabilities:{tools:{}},serverInfo:{name:'intelligent-ui',version:'4.0.1'},
     instructions:'Use inline figures when they reduce reading effort. Follow the intelligent-ui skill. Never share files between chats.'
   }
   else if(method==='ping') result={}

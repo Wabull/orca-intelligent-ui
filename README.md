@@ -2,16 +2,18 @@
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/lyh20073/orca-intelligent-ui/releases) · [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui)
 
-Interactive diagrams between paragraphs in Orca native chat. Adjust a sliding window, move a point along a curve, or compare two structures without leaving the explanation. The sidebar previews four examples and manages a local library of reusable templates.
+Interactive diagrams between paragraphs in Orca native chat. The sidebar offers two demos and a local library of reusable templates. Move the sun to explore shadows, or tap the cost chart to compare pay-per-visit pricing with a monthly pass.
 
-<img src="docs/panel.png" alt="Orca sidebar previewing a sliding window before upgrading a shared skill" width="340">
+Sidebar previews using sample settings
+
+<img src="docs/panel.png" alt="Sun and shadow" width="320"> <img src="docs/pass.png" alt="Cost comparison" width="320">
 
 ## Quick start
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install from Git using `lyh20073/orca-intelligent-ui@v4.0.0`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install from Git using `lyh20073/orca-intelligent-ui@v4.0.1`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.0.0
+   orca plugin install lyh20073/orca-intelligent-ui@v4.0.1
    ```
 
 2. Open **Intelligent UI** in the sidebar. Try a demo, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.

@@ -2,13 +2,15 @@
 
 [English](README.md) · [发布包](https://github.com/lyh20073/orca-intelligent-ui/releases) · [语法](intelligent-ui/references/jsx.md)
 
-在 Orca 原生聊天里，Agent 可以把可操作的小图放在对应段落。每幅图都可以独立阅读和操作。试试问「每次读 4 页，翻 2 页与翻 5 页分别会怎样？请让我拖动试试」。
+在 Orca 原生聊天里，Agent 可以把可操作的小图放在对应段落。试试问「为什么傍晚的影子更长？」或「单次 30 元，包月 180 元，去几次才值得办卡？」
 
-![侧边栏里的滑动窗口示例](docs/panel.png)
+侧边栏预览（示例环境）。拖动太阳看影子变化，或切换到月卡示例，点按曲线比较费用。
+
+<img src="docs/panel.png" alt="太阳与影子" width="320"> <img src="docs/pass.png" alt="单次与月卡" width="320">
 
 ## 使用插件
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.0.0`。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.0.1`。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。在「聊天接入」中按需安装或升级共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在设置的 MCP servers → From plugins 中为对应 Agent 和工作区启用 intelligent-ui。先安装 V4 Skill，确保 Node 在 PATH。服务器只从本机共享目录启动，提供 visual_list 和 visual_render。没有继承 ORCA_CHAT_SCRATCH_DIR 时改用当前会话的脚本。不要手填其他会话的路径。多图使用 --reply。

@@ -68,6 +68,16 @@ function runChecks(name) {
       if(active.length!==i+1 || +all('strong')[0].textContent!==6*(i+1) || +all('strong')[1].textContent!==6)
         throw Error('Flow failed to update')
     }
+  } else if(name==='sun-shadow') {
+    const length=()=>Number(all('svg text')[3].textContent)
+    slider(0,20)
+    if(length()!==5.49) throw Error('Low sun')
+    button(1)
+    if(length()!==2) throw Error('Equal length')
+    slider(0,75)
+    if(length()!==0.54) throw Error('High sun')
+    button(2)
+    if(length()!==3.46) throw Error('Shadow reset')
   } else if(name==='window-overlap') {
     text('重复覆盖 2块')
     if(all('svg.pick rect').length!==44) throw Error('Incorrect number of cells')
@@ -136,7 +146,7 @@ try {
     assert.equal(figures.length,names.length)
     names.forEach((name,i)=>pages[name]=figures[i])
   }
-  for(const name of ['window-overlap','relations','wave','parabola','break-even','series','demo']){
+  for(const name of ['sun-shadow','window-overlap','relations','wave','parabola','break-even','series','demo']){
     const file=name==='demo'?'demo.json':'examples/'+name+'.jsx'
     pages[name]=generate(file).match(/file="(ui-[\w-]+\.html)"/)[1]
   }

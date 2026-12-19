@@ -5,7 +5,8 @@ import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
 import {deploy} from '../deploy.mjs'
 
-const samples=['window-overlap','wave','parabola','relations']
+const manifest=JSON.parse(readFileSync(new URL('../orca-plugin.json',import.meta.url),'utf8'))
+const samples=manifest.contributes.settings.find(s=>s.key==='sample').enum
 function version(){
   try {return JSON.parse(readFileSync(join(homedir(),'.agents','skills','intelligent-ui','package.json'),'utf8')).version}
   catch {return null}
