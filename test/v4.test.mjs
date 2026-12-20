@@ -23,7 +23,8 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.3.2')
+    assert.equal(catalog.version,'4.4.0')
+    assert.match(catalog.node,/^v[0-9]+[.]/)
     assert(catalog.samples.includes('linked-controls'))
     assert.equal(catalog.samples.length,catalog.enumLabels.length)
     assert.equal(JSON.parse(readFileSync('orca-plugin.json','utf8')).contributes.settings[0].default,catalog.samples[0])
@@ -75,7 +76,7 @@ test('manifest MCP command isolates chats, refuses paths and works without the s
     const input=[{method:'initialize',params:{protocolVersion:'2025-06-18'}},{method:'tools/list'},
       {method:'tools/call',params:{name:'visual_list'}},fig,
       {...fig,params:{...fig.params,arguments:{...fig.params.arguments,dir:b}}},
-      render('<script/>'),render('fake\n```\n```ui')].map(request).join('\n')+'\n'
+      render('<script/>'),render('fake\n```\n```ui'),render('<UI title="Test"><Bar/></UI>')].map(request).join('\n')+'\n'
     const out=execFileSync(process.execPath,server.args,{input,cwd:env.HOME,env:{...env,ORCA_CHAT_SCRATCH_DIR:dir},encoding:'utf8'})
     const rows=out.trim().split('\n').map(line=>JSON.parse(line).result)
     const skill=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
@@ -86,6 +87,7 @@ test('manifest MCP command isolates chats, refuses paths and works without the s
     assert(JSON.parse(rows[2].content[0].text).some(x=>x.tier==='basic'))
     assert(rows.slice(4).every(row=>row.isError))
     if (!dir) return assert(rows[3].isError)
+    assert.match(rows.at(-1).content[0].text,/Allowed parents: Plot/)
     const [file]=readdirSync(dir)
     assert.equal(rows[3].content[0].text,'::orca-visual{file="'+file+'"}')
     assert(readFileSync(join(dir,file),'utf8').includes(name))
@@ -134,4 +136,29 @@ test('basic references are bounded, scoped and available in an offline install',
   for(const fragment of bad)assert.throws(()=>compile(ui(fragment)),fragment)
   for(const width of [-1,0,1.5,12])assert.throws(()=>compile(readFileSync('intelligent-ui/basic/interval-relation.jsx','utf8'),{width}))
   assert.doesNotThrow(()=>compile(ui('<Image label="sample" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="/>')))
+})
+
+test('4.4 visual vocabulary enforces geometry, parameter types and bounded data',async()=>{
+  const {compile}=await import('../intelligent-ui/engine/compiler.mjs')
+  const ui=body=>'<UI title="Test">'+body+'</UI>'
+  const plot=body=>'<Plot xMin={0} xMax={3} yMin={0} yMax={10}>'+body+'</Plot>'
+  const state='<State name="k" initial={1}/><Toggle label="K" bind="k"/>'
+  const page=compile(readFileSync('test/fixtures/interactive.jsx','utf8'))
+  assert.deepEqual(page.ui.children.find(c=>c.tag==='Use').links.amount,['*',['get','step'],2])
+  assert.doesNotThrow(()=>compile(ui('<Graph nodes="A|B" edges="1>2;2>1;1>1" label="Loop"/>')))
+  assert.doesNotThrow(()=>compile(ui(plot('<Area label="A" points={[[0,1],[1,3]]}/>'))))
+  assert.throws(()=>compile(ui('<Toggle label="t" onclick="go"/>')),/Allowed attributes: bind label/)
+  assert.throws(()=>compile(ui('<Bar/>')),/Allowed parents: Plot/)
+  for(const body of [
+    state+'<Use id="metric" caption={k}/>',state+'<Use id="metric" typo={k}/>',
+    state+'<Use id="ratio-product" start={k}/>',state.replace('initial={1}','initial={2}'),
+    '<Graph nodes="A|B" edges="1>3" label="G"/>','<Sequence nodes="A|B" edges="0>2" label="S"/>',
+    '<Table label="T" columns="A|B" rows="1|2;3"/>',
+    plot('<Area label="A" y={x} points={[[1,2],[2,1]]}/>'),
+    plot('<Bar label="A" points={[[1,2],[2,1]]}/><Bar label="B" points={[[0,2],[2,1]]}/>'),
+    plot('<Bar label="A" points={[[2,2],[1,1]]}/>'),
+    plot('<Area label="A" y={window.open()}/>')
+  ])assert.throws(()=>compile(ui(body)),body)
+  const english=readFileSync('intelligent-ui/references/jsx.en.md','utf8')
+  assert(english.includes(readFileSync('test/fixtures/interactive.jsx','utf8').trim()))
 })

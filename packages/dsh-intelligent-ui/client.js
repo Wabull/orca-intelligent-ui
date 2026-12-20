@@ -7021,6 +7021,8 @@ const parser = acorn.Parser.extend(jsx())
 const textTags=['Text','Heading','Note','Badge']
 const icons=['desktop','terminal','server','cloud','phone','message','memory','check','clock','layers']
 const tags = {
+  Graph:'label nodes edges active',Sequence:'label nodes edges active',Table:'label columns rows active filter',
+  Toggle:'bind label',Bar:'label points color stack when',Area:'label points y color when',
   Plane:'bindX bindY label color',Use:'',Row:'',Stack:'',Heading:'',Note:'',Badge:'color',Divider:'',Icon:'name color',Image:'src label',
   Stars:'label value color',Steps:'done',Network:'layout label',Layer:'',Node:'label detail note color',
   Matrix:'label pattern layers',
@@ -7029,16 +7031,17 @@ const tags = {
   Slider:'bind label min max step unit play ticks', Choice:'bind label options', Button:'bind value label', Reset:'label',
   Band:'label value max start bind cells unit color percent inline slim rating fraction', Flow:'from to via steps active color',
   Legend:'', Key:'label mark color opacity',
-  Plot:'xMin xMax yMin yMax xLabel yLabel logY bind', Curve:'label y color', Series:'label points color',
+  Plot:'xMin xMax yMin yMax xLabel yLabel logY bind', Curve:'label y color when', Series:'label points color when',
   Diagram:'width height label bindX bindY', Line:'x1 y1 x2 y2 color opacity stroke', Dot:'x y r color opacity anchor',
   Rect:'x y width height color opacity anchor', Label:'x y text color opacity size',Trace:'x y color opacity stroke',
   Arc:'from to rise color opacity stroke'
 }
 const shapes = ['Line','Dot','Rect','Label','Trace','Arc']
-const leaves = ['Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
-const special = {Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
+const leaves = ['Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
+const special = {Area:['Plot'],Bar:['Plot'],Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
 const mathTags = ['Math','Term','Sup','Frac']
 const required = {
+  Graph:'nodes edges label',Sequence:'nodes edges label',Table:'label columns rows',Toggle:'bind label',Bar:'label points',Area:'label',
   Plane:'bindX bindY label',Image:'src label',Icon:'name',Stars:'label value',Network:'layout label',Node:'label',Matrix:'label pattern',
   UI:'title', State:'name initial',Let:'name value',Show:'when',Fold:'label',Metric:'label value',
   Band:'label value max',Key:'label',
@@ -7106,7 +7109,7 @@ function evaluate(tree,state,text=false) {
     default: throw Error('Unknown operation')
   }
 }
-function compile(source,params={},embedded=false,localize) {
+function compile(source,params={},embedded=false,localize,inputs={}) {
   if (new TextEncoder().encode(source).length>128*1024) throw Error('JSX exceeds 128 KiB')
   const program = parser.parse(source,{ecmaVersion:2022,locations:true})
   const root = program.body[0]?.expression
@@ -7136,19 +7139,23 @@ function compile(source,params={},embedded=false,localize) {
       n.trim() && n.length<=512 : Number.isFinite(n) && Math.abs(n)<=1e100)) throw Error('Invalid parameter '+key)
     names.add(key)
     defaults[key]=sample
-    values[key]=value
+    if(Object.hasOwn(inputs,key)){
+      if(typeof sample!=='number')throw Error('Dynamic Use requires a numeric parameter: '+key)
+      initial[key]=sample
+    }else values[key]=value
   }
   for(const key of Object.keys(params)) if(!Object.hasOwn(defaults,key)) throw Error('Unknown parameter '+key)
 
+  for(const key of Object.keys(inputs)) if(!Object.hasOwn(defaults,key)) throw Error('Unknown dynamic parameter '+key)
   function node(el,parent,depth) {
     const tag = el.openingElement?.name.name
     const fail = message => { throw Error('Line '+el.loc.start.line+' <'+tag+'> '+message) }
-    count+=['Trace','Curve'].includes(tag)?16:1
+    count+=['Trace','Curve','Area'].includes(tag)?16:1
     if (count>400 || depth>16) fail('UI too complex')
-    if (!Object.hasOwn(tags,tag) || (tag==='UI' && parent)) fail('Unsupported component')
-    if (Object.hasOwn(special,tag) && !special[tag].includes(parent)) fail('Invalid parent')
-    if (shapes.includes(tag) !== (parent==='Diagram')) fail('Use drawing elements inside Diagram')
-    if (parent==='Plot' && !['Curve','Series'].includes(tag)) fail('Expected Curve or Series')
+    if (!Object.hasOwn(tags,tag) || (tag==='UI' && parent)) fail('Unsupported component. Allowed: '+Object.keys(tags).join(', '))
+    if (Object.hasOwn(special,tag) && !special[tag].includes(parent)) fail('Invalid parent. Allowed parents: '+special[tag].join(', '))
+    if (shapes.includes(tag) !== (parent==='Diagram')) fail('Use drawing elements inside Diagram. Allowed children: '+shapes.join(', '))
+    if (parent==='Plot' && !['Curve','Series','Bar','Area'].includes(tag)) fail('Expected Curve, Series, Bar or Area')
     if (parent==='Legend' && tag!=='Key') fail('Expected Key')
     if (parent==='Layer' && tag!=='Node') fail('Expected Node')
     if (parent==='Network' && !['Layer','Node'].includes(tag)) fail('Expected Layer or Node')
@@ -7157,18 +7164,22 @@ function compile(source,params={},embedded=false,localize) {
     const p = Object.create(null)
     if (tag==='Use') {
       if(embedded || !el.openingElement.selfClosing || ++uses>16) fail('Use up to 16 direct basic references')
+      const links=Object.create(null)
+      const dynamic=t=>Array.isArray(t) && (t[0]==='get' || t.some(dynamic))
       for(const attr of el.openingElement.attributes) {
         const key=attr.name?.name
-        if(!key || Object.hasOwn(p,key) || !attr.value) fail('Invalid component input')
-        p[key]=evaluate(expression(attr.value.expression??attr.value,new Set(),budget),{})
+        if(!key || Object.hasOwn(p,key) || Object.hasOwn(links,key) || !attr.value) fail('Invalid component input')
+        const tree=expression(attr.value.expression??attr.value,names,budget)
+        if(dynamic(tree))links[key]=tree
+        else p[key]=evaluate(tree,{})
       }
       const {id,...args}=p
       if(typeof id!=='string'||/^(con|prn|aux|nul|com\d|lpt\d)$/.test(id)||!/^[a-z][a-z0-9-]{0,47}$/.test(id)) fail('Invalid basic id')
       let template
       try { template=basicSource(id) } catch { fail('Unknown basic component') }
       if(typeof template!=='string') fail('Unknown basic component')
-      const page=compile(template,args,true,localize)
-      return {tag,page}
+      const page=compile(template,args,true,localize,links)
+      return {tag,page,links}
     }
     const allowed = tags[tag].split(' ')
     const expr = (ast,curve=false) => {
@@ -7177,7 +7188,7 @@ function compile(source,params={},embedded=false,localize) {
     }
     for (const attr of el.openingElement.attributes) {
       const key = attr.name?.name
-      if (!allowed.includes(key) || Object.hasOwn(p,key)) fail('Unexpected or duplicate attribute '+key)
+      if (!allowed.includes(key) || Object.hasOwn(p,key)) fail('Unexpected or duplicate attribute '+key+'. Allowed attributes: '+(tags[tag]||'(none)'))
       const ast = attr.value?.expression ?? attr.value
       if (key==='anchor' || (tag==='Arc' && (key==='from' || key==='to'))) {
         if (!ast) fail('Missing '+key)
@@ -7195,11 +7206,11 @@ function compile(source,params={},embedded=false,localize) {
             return value
           })
         })
-      } else if (['pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
+      } else if (['nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
         const text=ast?.type==='Literal'?ast.value:ast?.type==='Identifier' && values[ast.name]
         if (typeof text!=='string' || !text.trim()) fail('Expected text for '+key)
         p[key] = text
-      } else if (['inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
+      } else if (['stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
         if (ast) fail('Use bare '+key)
         p[key] = true
       } else {
@@ -7207,16 +7218,38 @@ function compile(source,params={},embedded=false,localize) {
         if (tag==='Key' || ['layers','min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
             (tag==='Diagram' && ['width','height'].includes(key))) {
           const num = evaluate(expression(ast,new Set(),budget),{})
-          if (!Number.isFinite(num) || Math.abs(num)>1e100) fail('Invalid constant '+key)
+          if (!Number.isFinite(num) || Math.abs(num)>1e100) fail('Invalid constant '+key+'. Use a literal or static Param, not State.')
           p[key] = num
         } else {
-          const tree = expr(ast,(tag==='Curve' && key==='y') || (tag==='Trace' && ['x','y'].includes(key)))
+          const tree = expr(ast,(['Curve','Area'].includes(tag) && key==='y') || (tag==='Trace' && ['x','y'].includes(key)))
           if (typeof tree==='string' && !['text','value'].includes(key)) fail('Use a numeric expression for '+key)
           p[key] = tree
         }
       }
     }
     for (const key of required[tag]?.split(' ') ?? []) if (!Object.hasOwn(p,key)) fail('Missing '+key)
+    if(tag==='Area' && (p.points!==undefined)===(p.y!==undefined))fail('Provide either points or y for Area')
+    if(tag==='Graph' || tag==='Sequence' || tag==='Table'){
+      const split=(text,sep,min,max)=>{
+        const items=text.split(sep).map(v=>v.trim())
+        if(items.length<min || items.length>max || items.some(v=>!v))fail('Expected '+min+'–'+max+' nonempty items separated by '+sep)
+        return items
+      }
+      if(tag==='Table'){
+        p.columns=split(p.columns,'|',1,10)
+        p.rows=split(p.rows,';',1,80).map(row=>split(row,'|',p.columns.length,p.columns.length))
+        points+=p.rows.length*p.columns.length
+      }else{
+        p.nodes=split(p.nodes,'|',2,12)
+        p.edges=split(p.edges,';',1,32).map(edge=>{
+          const match=/^(\d+)\s*>\s*(\d+)(?::(.+))?$/.exec(edge)
+          if(!match || [match[1],match[2]].some(n=>+n<1||+n>p.nodes.length))fail('Use 1-based edges such as 1>2:request;2>1:reply')
+          return [+match[1]-1,+match[2]-1,match[3]?.trim()??'']
+        })
+        points+=p.nodes.length+p.edges.length
+      }
+      if(points>2500)fail('Too many cells or edges')
+    }
     if(tag==='Image' && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]{1,65536}={0,2}$/.test(p.src)) fail('Use a small embedded PNG or JPEG')
     if(tag==='Icon' && !icons.includes(p.name)) fail('Unknown icon')
     if(tag==='Stars' && (typeof p.value==='string' || typeof p.value==='number' && (p.value<0||p.value>5))) fail('Expected 0–5')
@@ -7266,10 +7299,11 @@ function compile(source,params={},embedded=false,localize) {
     }
     if (p.bindX && p.bindX===p.bindY) fail('Use different states for each axis')
     for (const key of [p.bind,p.bindX,p.bindY]) if (key) {
-      if (!Object.hasOwn(initial,key) || ['pi','e'].includes(key)) fail('Bind to an earlier State')
+      if (!Object.hasOwn(initial,key) || Object.hasOwn(inputs,key) || ['pi','e'].includes(key)) fail('Bind to an earlier State')
       bindings.push(key)
     }
-    if (tag==='Choice' || tag==='Slider') {
+    if (tag==='Choice' || tag==='Slider' || tag==='Toggle') {
+      if(tag==='Toggle'){p.min=0;p.max=1}
       if (controls[p.bind]) fail('Only one range or choice per State')
       if (tag==='Choice') {
         p.options = p.options.split('|').map(s=>s.trim())
@@ -7345,6 +7379,13 @@ function compile(source,params={},embedded=false,localize) {
     }
     if (tag==='Plot') {
       if (children.length>5) fail('At most 5 lines per chart')
+      const bars=children.filter(c=>c.tag==='Bar')
+      if(bars.length){
+        if(p.logY || p.yMin>0 || p.yMax<0)fail('Bar requires a linear axis including zero')
+        if(bars.some(c=>c.p.stack!==bars[0].p.stack))fail('Set stack on all bars or none')
+        const xs=bars[0].p.points
+        if(bars.some(c=>c.p.points.length!==xs.length || c.p.points.some(([x],i)=>x!==xs[i][0])))fail('Align Bar x values')
+      }
       for (const series of children) {
         const data=series.p.points
         if (data?.some(([x,y],i)=>(i && x<=data[i-1][0]) || (p.logY && y<=0)))
@@ -7354,8 +7395,122 @@ function compile(source,params={},embedded=false,localize) {
     return {tag,p,children}
   }
   const ui = node(root,null,0)
-  for (const key of bindings) if (!controls[key]) throw Error('Provide a Slider or Choice for '+key)
+  for (const key of bindings) if (!controls[key]) throw Error('Provide a Slider, Choice or Toggle for '+key)
   return {ui,initial,derived,controls,defaults}
+}
+function exportTools(main,en){
+  const bar=document.createElement('div')
+  bar.className='iui-export'
+  main.append(bar)
+  const svgNS='http://www.w3.org/2000/svg'
+  const snapshot=()=>{
+    const width=Math.ceil(main.getBoundingClientRect().width)+Math.max(0,
+      ...Array.from(main.querySelectorAll('.scroll'),el=>el.scrollWidth-el.clientWidth))
+    const height=main.scrollHeight
+    if(!width || !height || width*height>16000000 || Math.max(width,height)>16000)throw Error('size')
+    const copy=main.cloneNode(true)
+    copy.querySelector('.iui-export').remove()
+    const keys=('display position top left right bottom width height padding margin box-sizing overflow opacity '+
+      'border border-radius color background-color background-image box-shadow font-family font-size font-weight '+
+      'font-style line-height text-align white-space letter-spacing overflow-wrap vertical-align text-decoration '+
+      'flex-direction flex-wrap align-items align-self justify-content justify-self gap grid-template-columns '+
+      'grid-column grid-row list-style border-collapse text-anchor fill stroke stroke-width stroke-dasharray '+
+      'vector-effect z-index accent-color').split(' ')
+    const sources=[main,...main.querySelectorAll('*')]
+    const targets=[copy,...copy.querySelectorAll('*')]
+    for(const [i,el] of targets.entries()){
+      const src=sources[i],style=getComputedStyle(src)
+      if(src.localName==='input')el.setAttribute('value',src.value)
+      for(const key of keys){
+        const value=style.getPropertyValue(key)
+        if(!value || value.includes('url('))continue
+        if(src.namespaceURI===svgNS && key!=='display' && /^(width|height|top|left|bottom|right|position|background.*|border.*)$/.test(key))continue
+        el.style.setProperty(key,value)
+      }
+      if(src.namespaceURI===svgNS && src.localName==='svg' && !src.ownerSVGElement){
+        el.setAttribute('width',src.clientWidth)
+        el.setAttribute('height',src.clientHeight)
+      }
+      if(src.matches('button'))el.style.whiteSpace='nowrap'
+      if(src.matches('.scroll')){
+        el.style.overflow='visible'
+        el.style.width=src.scrollWidth+'px'
+      }
+      if(src.closest('table') && src.localName!=='table'){
+        el.style.width='auto'
+        el.style.height='auto'
+      }
+      if(src.matches('table')){
+        el.style.height='auto'
+        el.style.borderSpacing='0'
+      }
+      if(src.matches('.flow li+li')) {
+        const arrow=document.createElement('span')
+        const vertical=getComputedStyle(src.parentElement).flexDirection==='column'
+        arrow.textContent=vertical?'↓':'→'
+        arrow.style.cssText='position:absolute;width:24px;text-align:center;'+(vertical?'bottom:100%;left:calc(50% - 12px)':'right:100%')
+        el.prepend(arrow)
+      }
+    }
+    copy.querySelectorAll('script,style,[hidden]').forEach(el=>el.remove())
+    if(main.querySelector('h2')?.clientHeight===1)copy.querySelector('h2').remove()
+    copy.style.margin='0'
+    copy.style.width=width+'px'
+    const svg=document.createElementNS(svgNS,'svg')
+    const pad=12
+    const w=width+2*pad,h=height+2*pad
+    svg.setAttribute('width',w)
+    svg.setAttribute('height',h)
+    svg.setAttribute('viewBox','0 0 '+w+' '+h)
+    const bg=document.createElementNS(svgNS,'rect')
+    bg.setAttribute('width','100%');bg.setAttribute('height','100%')
+    const [r,g,b]=getComputedStyle(main).color.match(/[\d.]+/g).map(Number)
+    bg.setAttribute('fill',.3*r+.59*g+.11*b>140?'#191b20':'#fff')
+    const content=document.createElementNS(svgNS,'foreignObject')
+    for(const [k,v] of Object.entries({x:pad,y:pad,width,height}))content.setAttribute(k,v)
+    content.append(copy)
+    svg.append(bg,content)
+    return {xml:new XMLSerializer().serializeToString(svg),w,h}
+  }
+  async function download(type){
+    await new Promise(requestAnimationFrame)
+    const {xml,w,h}=snapshot()
+    let blob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'})
+    if(type==='PNG'){
+      const image=new Image()
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)
+      await image.decode()
+      const scale=Math.min(2,16000/Math.max(w,h),Math.sqrt(16000000/(w*h)))
+      const canvas=document.createElement('canvas')
+      canvas.width=Math.ceil(w*scale)
+      canvas.height=Math.ceil(h*scale)
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+      blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+      if(!blob)throw Error('png')
+    }
+    const filename='intelligent-ui.'+type.toLowerCase()
+    if(window.orca?.files?.saveAs){
+      return window.orca.files.saveAs({suggestedName:filename,mimeType:blob.type.split(';')[0],data:await blob.arrayBuffer()})
+    }
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(blob)
+    a.download=filename
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  for(const type of ['PNG','SVG']){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=type
+    button.title=(en?'Export ':'导出 ')+type
+    button.onclick=async()=>{
+      button.disabled=true
+      try{await download(type);button.textContent=type}
+      catch{button.textContent=type+(en?' failed':' 失败')}
+      finally{button.disabled=false}
+    }
+    bar.append(button)
+  }
 }
 function drawPlot(parent,p,children,{element,updates,read,state,set,format,color,evaluate,drag,cleanup}) {
   const chart=element(parent,'div')
@@ -7367,12 +7522,12 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
   svg.setAttribute('aria-label',[p.xLabel,p.yLabel,...children.map(line=>line.p.label)].filter(Boolean).join(' · '))
   const scale=p.logY?Math.log10:v=>v
   const bottom=scale(p.yMin), top=scale(p.yMax)
-  const lines=children.map(({p:line},i)=>{
+  const lines=children.map(({tag,p:line},i)=>{
     const label=element(legend,'span')
     const sample=element(label,'i')
     element(label,'span',line.label)
     const output=element(label,'b')
-    return {line,sample,output,index:i}
+    return {tag,line,label,sample,output,index:i}
   })
   function add(tag,attrs,text,host=svg) {
     const el=element(host,tag,text,'svg')
@@ -7382,29 +7537,58 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
   const width=()=>Math.max(220,Math.floor(chart.clientWidth))
   const left=58, right=18, y0=22
   const compact=v=>v===0?'0':Math.abs(v)<0.001||Math.abs(v)>=10000?v.toExponential(1):String(+v.toPrecision(4))
-  let last
-  function draw() {
-    if (!chart.clientWidth) return
-    const w=width(), span=w-left-right
+  // Only expression dependencies invalidate the expensive sampled paths.
+  const deps=new Set()
+  function watch(tree){
+    if(!Array.isArray(tree))return
+    if(tree[0]==='get' && tree[1]!=='x')deps.add(tree[1])
+    else tree.forEach(watch)
+  }
+  for(const {line} of lines)Object.values(line).forEach(watch)
+  const keys=[...deps]
+  const nearest=(xs,x)=>{
+    let a=0,b=xs.length
+    while(a<b){
+      const mid=(a+b)>>1
+      if(xs[mid]<x)a=mid+1
+      else b=mid
+    }
+    return a && (a===xs.length || x-xs[a-1]<=xs[a]-x)?a-1:a
+  }
+  let last,markers,samples=[]
+  function draw(){
+    if(!chart.clientWidth)return
+    const w=width(),next=[w,...keys.map(k=>state[k])]
+    if(!last || next.some((v,i)=>!Object.is(v,last[i]))){
+      last=next
+      layout(w)
+    }
+    markers()
+  }
+  function layout(w) {
+    const span=w-left-right
     const height=Math.max(157,Math.min(300,Math.round(span/2.4)))
     const baseline=y0+height
     const xpx=x=>left+span*((x-p.xMin)/(p.xMax-p.xMin))
     const ypx=y=>y0+height*(1-(scale(y)-bottom)/(top-bottom))
     const inside=(x,y)=>x>=p.xMin && x<=p.xMax && y>=p.yMin && y<=p.yMax
-    const graphs=lines.map(({line,index})=>{
+    const graphs=[]
+    for(const item of lines){
+      const {line,label,index,sample}=item
+      label.hidden=line.when!==undefined && !read(line.when)
+      if(label.hidden)continue
       const stroke=color(read(line.color??index+1))
+      sample.style.background=stroke
       const y=x=>evaluate(line.y,{...state,x})
       const points=line.points??Array.from({length:241},(_,i)=>{
         const x=p.xMin+(p.xMax-p.xMin)*(i/240)
         return [x,y(x)]
       })
-      const picked=state[p.bind]
-      const value=p.bind ? (line.points?points.find(([x])=>x===picked)?.[1]:y(picked)) : undefined
-      return {points,stroke,value}
-    })
-    const key=JSON.stringify([w,graphs,state[p.bind]])
-    if (key===last) return
-    last=key
+      const xs=line.points?.map(pair=>pair[0])
+      graphs.push({...item,points,stroke,y,xs})
+    }
+    samples=graphs.length && graphs.every(g=>g.xs)?
+      [...new Set(graphs.flatMap(g=>g.xs))].filter(x=>x>=p.xMin && x<=p.xMax).sort((a,b)=>a-b):[]
     svg.replaceChildren()
     svg.setAttribute('viewBox','0 0 '+w+' '+(baseline+45))
     const text=(x,y,value,anchor='middle')=>add('text',{x,y,'text-anchor':anchor},value)
@@ -7423,37 +7607,178 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
       text(left-7,y+4,compact(p.logY?10**value:value),'end')
     }
     const layer=add('svg',{x:left,y:y0,width:span,height,viewBox:[left,y0,span,height].join(' '),overflow:'hidden'})
-    const selected=state[p.bind]
-    if (p.bind && selected>=p.xMin && selected<=p.xMax)
-      add('line',{x1:xpx(selected),x2:xpx(selected),y1:y0,y2:baseline,stroke:'currentColor','stroke-dasharray':'3 3'},null,layer)
-    graphs.forEach(({points,stroke,value},index)=>{
-      const {line,sample,output}=lines[index]
-      sample.style.background=stroke
-      output.textContent=p.bind?format(value):''
-      let d='', move=true
-      for (const [x,y] of points) {
+    const bars=graphs.filter(g=>g.tag==='Bar')
+    const sums=new Map()
+    for(const graph of graphs){
+      const {tag,line,points,stroke,index}=graph
+      if(tag==='Bar'){
+        const slots=line.stack?1:bars.length
+        const gap=Math.min(96,...points.slice(1).map(([x],i)=>xpx(x)-xpx(points[i][0])))
+        const bw=gap*.78/slots
+        graph.offset=line.stack?0:(bars.indexOf(graph)-(slots-1)/2)*bw
+        graph.ends=points.map(([x,y])=>{
+          const key=x+':'+(y<0)
+          const start=line.stack?(sums.get(key)??0):0,end=start+y
+          sums.set(key,end)
+          const a=ypx(start),b=ypx(end)
+          if(Number.isFinite(a+b+xpx(x)))add('rect',{x:xpx(x)+graph.offset-bw*.46,y:Math.min(a,b),
+            width:bw*.92,height:Math.abs(a-b),fill:stroke,opacity:.85},null,layer)
+          return end
+        })
+        continue
+      }
+      let d='',area='',start,end
+      const close=()=>{
+        if(start===undefined)return
+        const base=ypx(Math.max(p.yMin,Math.min(0,p.yMax)))
+        if(tag==='Area')add('path',{d:area+'L'+end+' '+base+'L'+start+' '+base+'Z',fill:stroke,opacity:.2},null,layer)
+        area='';start=undefined
+      }
+      for(const [x,y] of points){
         const a=xpx(x),b=ypx(y)
-        if (!Number.isFinite(y) || !Number.isFinite(a+b) || Math.max(Math.abs(a),Math.abs(b))>1e7) {move=true;continue}
-        d+=(move?'M':'L')+a.toFixed(2)+' '+b.toFixed(2)
-        move=false
+        if(!Number.isFinite(a+b) || Math.max(Math.abs(a),Math.abs(b))>1e7){close();continue}
+        const part=(start===undefined?'M':'L')+a.toFixed(2)+' '+b.toFixed(2)
+        d+=part
+        if(tag==='Area')area+=part
+        start??=a;end=a
       }
+      close()
       add('path',{d,fill:'none',stroke,'stroke-width':2.5,'stroke-dasharray':index%2?'6 4':'none'},null,layer)
-      if (line.points && points.length<=100) {
-        for(const [x,y] of points) if (inside(x,y)) add('circle',{cx:xpx(x),cy:ypx(y),r:3,fill:stroke})
+      if(line.points && points.length<=100)
+        for(const [x,y] of points)if(inside(x,y))add('circle',{cx:xpx(x),cy:ypx(y),r:3,fill:stroke})
+    }
+    if(!p.bind){markers=()=>{};return}
+    const guide=add('line',{y1:y0,y2:baseline,stroke:'currentColor','stroke-dasharray':'3 3'},null,layer)
+    for(const g of graphs)g.dot=add('circle',{r:5,fill:g.stroke,stroke:'var(--bg)','stroke-width':2})
+    markers=()=>{
+      const selected=state[p.bind]
+      const picked=samples.length?samples[nearest(samples,selected)]:selected
+      guide.setAttribute('x1',xpx(picked))
+      guide.setAttribute('x2',xpx(picked))
+      for(const {xs,y,points,dot,output,offset=0,ends} of graphs){
+        const i=xs?nearest(xs,selected):0
+        const x=xs?xs[i]:selected,value=xs?points[i][1]:y(x)
+        const end=ends?ends[i]:value
+        output.textContent=(xs && x!==selected?'x='+format(x)+' · ':'')+format(value)
+        const visible=inside(x,end)
+        dot.style.display=visible?'':'none'
+        if(visible){
+          dot.setAttribute('cx',xpx(x)+offset)
+          dot.setAttribute('cy',ypx(end))
+        }
       }
-      if (inside(selected,value)) add('circle',{cx:xpx(selected),cy:ypx(value),r:5,fill:stroke,stroke:'var(--bg)','stroke-width':2})
-    })
+    }
   }
-  if (p.bind) drag(svg,x=>{
-    const frac=(x*width()-left)/(width()-left-right)
-    set(p.bind,p.xMin+(p.xMax-p.xMin)*Math.min(1,Math.max(0,frac)))
+  if (p.bind) drag(svg,fraction=>{
+    const frac=(fraction*width()-left)/(width()-left-right)
+    const x=p.xMin+(p.xMax-p.xMin)*Math.min(1,Math.max(0,frac))
+    set(p.bind,samples.length?samples[nearest(samples,x)]:x)
   })
-  updates.push(draw)
+  let frame
+  updates.push(()=>{
+    if(!last)draw()
+    else frame??=requestAnimationFrame(()=>{frame=undefined;draw()})
+  })
+  cleanup.push(()=>{if(frame!==undefined)cancelAnimationFrame(frame)})
   const observer=new ResizeObserver(draw)
   observer.observe(chart)
   cleanup.push(()=>observer.disconnect())
 }
 function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en}) {
+  if(tag==='Graph' || tag==='Sequence'){
+    const figure=element(parent,'figure')
+    const scroll=element(figure,'div')
+    scroll.className='scroll'
+    const svg=element(scroll,'svg',undefined,'svg')
+    svg.setAttribute('role','img')
+    svg.setAttribute('aria-label',p.label)
+    const add=(tag,attrs,text)=>{
+      const el=element(svg,tag,text,'svg')
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v)
+      return el
+    }
+    const text=(x,y,label,cap)=>{
+      const el=add('text',{x,y,'text-anchor':'middle',fill:'currentColor','font-size':13},label)
+      if(label.replace(/[^\x00-\x7f]/g,'xx').length*7>cap){
+        el.setAttribute('lengthAdjust','spacingAndGlyphs')
+        el.setAttribute('textLength',cap)
+      }
+    }
+    const seq=tag==='Sequence',n=p.nodes.length
+    const ranks=p.nodes.map(()=>0)
+    if(!seq){
+      // Longest path through the acyclic part. Arrange remaining cycles on a ring.
+      const degree=p.nodes.map(()=>0)
+      for(const [a,b] of p.edges)if(a!==b)degree[b]++
+      const queue=degree.flatMap((d,i)=>d?[]:[i])
+      for(const a of queue)for(const [u,v] of p.edges)if(u===a && u!==v){
+        ranks[v]=Math.max(ranks[v],ranks[u]+1)
+        if(!--degree[v])queue.push(v)
+      }
+      if(queue.length<n)ranks.fill(-1)
+    }
+    const ring=ranks[0]<0
+    const rows=Array.from({length:Math.max(...ranks)+1},(_,i)=>ranks.flatMap((r,j)=>r===i?[j]:[]))
+    const w=seq?n*128:ring?Math.max(340,n*72):Math.max(300,...rows.map(r=>r.length*130))
+    const h=seq?70+p.edges.length*56:ring?w*.78:rows.length*101+24
+    svg.setAttribute('viewBox','0 0 '+w+' '+h)
+    svg.style.cssText='display:block;width:100%;min-width:'+Math.round(w*.86)+'px;max-width:'+Math.round(w*1.35)+'px;margin:auto'
+    const coords=p.nodes.map((_,i)=>{
+      if(seq)return [64+i*128,26]
+      const a=i*2*Math.PI/n
+      if(ring)return [w/2+(w/2-64)*Math.sin(a),h/2-(h/2-54)*Math.cos(a)]
+      const row=rows[ranks[i]]
+      return [(row.indexOf(i)+.5)*w/row.length,57+ranks[i]*101]
+    })
+    if(seq)for(const [x] of coords)add('line',{x1:x,x2:x,y1:45,y2:h-8,stroke:'var(--sub)','stroke-dasharray':'4 5'})
+    const highlights=[],list=!seq && p.edges.some(e=>e[2])?element(figure,'ol'):null
+    p.edges.forEach(([a,b,label],i)=>{
+      let [x,y]=coords[a],[u,v]=coords[b]
+      if(seq)y=v=84+i*56
+      const ink=color(1),self=a===b
+      let d,angle,mx,my
+      if(self){
+        const side=seq && a===n-1?-1:1
+        if(seq){
+          d='M'+x+' '+y+'h'+48*side+'v16H'+x
+          u=x;v=y+16;angle=side===1?Math.PI:0;mx=x+side*25;my=y-7
+        }else{
+          d='M'+(x-14)+' '+(y-18)+'v-24h28v24'
+          u=x+14;v=y-18;angle=Math.PI/2;mx=x;my=y-45
+        }
+      }else{
+        const dx=u-x,dy=v-y
+        angle=Math.atan2(dy,dx)
+        const t=seq?0:Math.min(54/Math.abs(dx),18/Math.abs(dy))
+        const offset=!seq && p.edges.some(([c,d])=>c===b && d===a)?7:0
+        x+=t*dx-offset*Math.sin(angle);y+=t*dy+offset*Math.cos(angle)
+        u-=t*dx+offset*Math.sin(angle);v-=t*dy-offset*Math.cos(angle)
+        d='M'+x+' '+y+'L'+u+' '+v
+        mx=(x+u)/2;my=(y+v)/2-7
+      }
+      const path=add('path',{d,fill:'none',stroke:ink,'stroke-width':1.8})
+      add('path',{d:'M0 0L-9 -4L-9 4Z',fill:ink,transform:'translate('+u+' '+v+') rotate('+angle*180/Math.PI+')'})
+      if(seq){
+        text(mx,my,label||String(i+1),Math.max(84,Math.abs(u-x)-6))
+        highlights.push(path)
+      }else if(list)element(list,'li',p.nodes[a]+' → '+p.nodes[b]+(label?' · '+label:''))
+    })
+    p.nodes.forEach((label,i)=>{
+      const [x,y]=coords[i]
+      const box=add('rect',{x:x-54,y:y-18,width:108,height:36,rx:9,fill:'var(--surface)',stroke:color(1)})
+      text(x,y+4,label,96)
+      if(!seq)highlights.push(box)
+    })
+    if(p.active!==undefined)updates.push(()=>{
+      const active=read(p.active)
+      highlights.forEach((el,i)=>{
+        el.setAttribute('stroke',color(active===i+1?2:1))
+        el.setAttribute('stroke-width',active===i+1?3.5:1.5)
+      })
+    })
+    element(figure,'figcaption',p.label)
+    return
+  }
   if(tag==='Matrix'){
     const figure=element(parent,'figure')
     figure.className='matrix'
@@ -7788,6 +8113,14 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
     const {tag,p,children}=item
     if(tag==='Use'){
       const child=mount(item.page,evaluate,drawPlot,drawRelation,parent,true,previous?.nested[nested.length],en)
+      const inputs=Object.entries(item.links??{})
+      if(inputs.length)updates.push(()=>{
+        for(const [name,tree] of inputs){
+          const value=read(tree)
+          child.state[name]=Number.isFinite(value)?value:NaN
+        }
+        child.refresh()
+      })
       nested.push(child)
       cleanup.push(child)
       return
@@ -7812,7 +8145,7 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
       })
       return
     }
-    if (['Band','Flow','Network','Matrix'].includes(tag))
+    if (['Band','Flow','Network','Matrix','Graph','Sequence'].includes(tag))
       return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en})
     if(tag==='Divider') return element(parent,'hr')
     if(tag==='Image'){
@@ -7882,6 +8215,43 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
         if (key.mark!=='empty') swatch.style.background=color(key.color)
         if (key.opacity!==undefined) swatch.style.opacity=key.opacity
       }
+      return
+    }
+    if(tag==='Table'){
+      const box=element(parent,'div')
+      box.className='comparison'
+      const filter=p.filter && element(box,'input')
+      const scroll=element(box,'div')
+      scroll.className='scroll'
+      const table=element(scroll,'table')
+      element(table,'caption',p.label)
+      const head=element(element(table,'thead'),'tr')
+      for(const col of p.columns)element(head,'th',col).scope='col'
+      const body=element(table,'tbody')
+      const rows=p.rows.map(cells=>{
+        const row=element(body,'tr')
+        cells.forEach((v,i)=>element(row,i?'td':'th',v))
+        return row
+      })
+      if(filter){
+        filter.type='search'
+        filter.placeholder=en?'Filter rows':'筛选行'
+        filter.setAttribute('aria-label',filter.placeholder+' · '+p.label)
+        filter.oninput=()=>rows.forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(filter.value.trim().toLowerCase()))
+      }
+      if(p.active!==undefined)updates.push(()=>{
+        const active=read(p.active)
+        rows.forEach((row,i)=>row.classList.toggle('selected',i+1===active))
+      })
+      return
+    }
+    if(tag==='Toggle'){
+      const el=button(parent,p.label,()=>set(p.bind,1-state[p.bind]))
+      el.setAttribute('role','switch')
+      updates.push(()=>{
+        el.setAttribute('aria-checked',String(!!state[p.bind]))
+        el.textContent=p.label+' · '+(state[p.bind]?(en?'On':'开'):(en?'Off':'关'))
+      })
       return
     }
     if (tag==='Slider') {
@@ -7983,13 +8353,14 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
   document.addEventListener('visibilitychange',hide)
   window.addEventListener('pagehide',stop)
   refresh()
+  if(!embedded && main.querySelectorAll)exportTools(main,en)
   const dispose=()=>{
     stop()
     cleanup.forEach(fn=>fn())
     document.removeEventListener('visibilitychange',hide)
     window.removeEventListener('pagehide',stop)
   }
-  return Object.assign(dispose,{state,nested})
+  return Object.assign(dispose,{state,nested,refresh})
 }
 return (function client(React,compile,templates,demos,aliases,css,mount,evaluate,drawPlot,drawRelation,registerUpdates,version) {
   function parse(code) {
@@ -8009,6 +8380,7 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     throw Error('Unknown template')
   }
   function Figure({code,streaming}) {
+    const en=!!document.documentElement?.lang && !document.documentElement.lang.startsWith('zh')
     const ref=React.useRef(null)
     React.useLayoutEffect(()=>{
       if (streaming) return
@@ -8018,14 +8390,14 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
       const content=document.createElement('section')
       root.replaceChildren(style,content)
       try {
-        const dispose=mount(parse(code),evaluate,drawPlot,drawRelation,content)
+        const dispose=mount(parse(code),evaluate,drawPlot,drawRelation,content,false,undefined,en)
         return ()=>{dispose();root.replaceChildren()}
       } catch(e) {
         content.setAttribute('role','status')
-        content.textContent='图解未能显示 · '+String(e.message).slice(0,140)
+        content.textContent=(en?'Unable to display figure · ':'图解未能显示 · ')+String(e.message).slice(0,512)
       }
-    },[code,streaming])
-    return streaming ? React.createElement('span',{role:'status'},'正在生成图解…') :
+    },[code,streaming,en])
+    return streaming ? React.createElement('span',{role:'status'},en?'Drawing…':'正在生成图解…') :
       React.createElement('div',{ref,'data-intelligent-ui':'',style:{minWidth:0}})
   }
   const name='conversation.chat.markdown.fence'
@@ -8033,7 +8405,7 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     ctx.slots.inject(name,()=>ctx.slots.register({name,key:'intelligent-ui',id:'dsh-intelligent-ui/figure'},Figure))
     ctx.inject?.(['remote','remote.pluginManager'],scope=>registerUpdates(scope,React,version))
   }}
-})(require('react'),compile,templates,{"sun-shadow":"<UI title=\"太阳越低，影子为什么越长？\">\n  <State name=\"angle\" initial={30}/>\n  <Let name=\"a\" value={angle*pi/180}/>\n  <Let name=\"sx\" value={137-103*cos(a)}/>\n  <Let name=\"sy\" value={117-103*sin(a)}/>\n  <Let name=\"length\" value={2*cos(a)/sin(a)}/>\n  <Let name=\"tip\" value={137+31*length}/>\n  <Diagram label=\"上下拖动改变太阳高度，光线经过杆顶落到影子末端\" width={340} height={208} bindY=\"angle\">\n    <Rect x={0} y={179} width={340} height={28} color={1} opacity={0.09}/>\n    <Line x1={0} y1={179} x2={340} y2={179} opacity={0.35}/>\n    <Trace x={137-103*cos((20+55*x)*pi/180)} y={117-103*sin((20+55*x)*pi/180)} color={2} opacity={0.3} stroke={1.5}/>\n    <Line x1={sx} y1={sy} x2={tip} y2={179} color={2} stroke={2}/>\n    <Dot x={sx} y={sy} r={20} opacity={0.12} color={2}/>\n    <Line repeat={12} x1={sx+14*cos(i*pi/6)} y1={sy+14*sin(i*pi/6)} x2={sx+18*cos(i*pi/6)} y2={sy+18*sin(i*pi/6)} stroke={2} color={2}/>\n    <Dot x={sx} y={sy} r={10} color={2}/>\n    <Line x1={137} y1={179} x2={tip} y2={179} stroke={6} color={1}/>\n    <Line x1={137} y1={117} x2={137} y2={179} stroke={5}/>\n    <Dot x={137} y={117} r={4}/>\n    <Dot x={tip} y={179} r={4} color={1}/>\n    <Label x={102} y={149} text=\"杆高 2 m\" size={12}/>\n    <Label x={max(172,(137+tip)/2)} y={194} text=\"影子\" size={12}/>\n    <Label x={259} y={36} text=\"影长（米）\" size={12} opacity={0.8}/>\n    <Label x={259} y={62} text={round(100*length)/100} size={26} color={1}/>\n  </Diagram>\n  <Slider label=\"太阳高度角\" bind=\"angle\" min={20} max={75} unit=\"°\" play/>\n  <Text>阳光越斜，越过杆顶后就要走得越远才会碰到地面。</Text>\n  <Grid><Button label=\"影长等于杆高\" bind=\"angle\" value={45}/><Reset/></Grid>\n  <Fold label=\"影长怎么算？\"><Math>影长 = 2 × cos({angle}°) / sin({angle}°)</Math><Text>假设地面水平、杆子直立，太阳光线平行。</Text></Fold>\n</UI>\n","break-even":"<UI title=\"按次付费还是办月卡？\" source=\"示例价格 · 月卡不限次，每月最多比较 12 次。\">\n  <State name=\"price\" initial={30}/>\n  <State name=\"pass\" initial={180}/>\n  <State name=\"visits\" initial={7}/>\n  <Let name=\"saving\" value={price*visits-pass}/>\n  <Text>{saving===0?'两者持平。':saving>0?'月卡更划算。':'按次更划算。'}本月相差 {abs(saving)} 元。</Text>\n  <Plot xMin={0} xMax={12} yMin={0} yMax={600} xLabel=\"每月到店次数\" yLabel=\"总费用（元）\" bind=\"visits\">\n    <Curve label=\"按次\" y={price*x}/>\n    <Curve label=\"包月\" y={pass}/>\n  </Plot>\n  <Slider label=\"每月到店\" bind=\"visits\" min={0} max={12} unit=\" 次\"/>\n  <Grid>\n    <Slider label=\"单次\" bind=\"price\" min={10} max={50} unit=\" 元\"/>\n    <Slider label=\"月卡\" bind=\"pass\" min={100} max={300} step={5} unit=\" 元\"/>\n  </Grid>\n  <Box>\n    <Text>月卡从第 {floor(pass/price)+1} 次开始省钱。</Text>\n    <Math>持平次数 = <Frac><Term>{pass}</Term><Term>{price}</Term></Frac> ≈ {round(100*pass/price)/100}</Math>\n  </Box>\n  <Reset/>\n</UI>\n","wave":"<UI title=\"圆周运动为什么能画出正弦波？\" source=\"示意图 · 半径为 1。拖动角度，或点播放观察一整圈。\">\n  <State name=\"angle\" initial={45}/>\n  <State name=\"mode\" initial={0}/>\n  <Let name=\"r\" value={angle*pi/180}/>\n  <Let name=\"v\" value={mode===0?sin(r):cos(r)}/>\n  <Let name=\"px\" value={108+78*cos(r)}/>\n  <Let name=\"py\" value={106-78*sin(r)}/>\n  <Let name=\"tx\" value={238+330*angle/360}/>\n  <Let name=\"ty\" value={106-78*v}/>\n  <Choice label=\"投影方式\" bind=\"mode\" options=\"看高度 · sin|看横坐标 · cos\"/>\n  <Legend><Key mark=\"dot\" color={2} label=\"圆周上的点\"/><Key mark=\"line\" color={1} label=\"投影值与波形\"/></Legend>\n  <Diagram label=\"左侧粗线是坐标轴上的投影。右侧竖线标出当前角度，实色曲线表示已经走过的部分，浅色曲线补全一个周期。\" width={600} height={228}>\n    <Line x1={15} y1={106} x2={200} y2={106} opacity={0.3}/>\n    <Line x1={108} y1={15} x2={108} y2={197} opacity={0.3}/>\n    <Trace x={108+78*cos(2*pi*x)} y={106-78*sin(2*pi*x)} stroke={2} opacity={0.4}/>\n    <Trace x={108+26*cos(r*x)} y={106-26*sin(r*x)} stroke={3} color={2}/>\n    <Line x1={108} y1={106} x2={px} y2={py} stroke={3} color={2}/>\n    <Line x1={px} y1={py} x2={mode===0?108:px} y2={mode===0?py:106} opacity={0.55} stroke={2}/>\n    <Line x1={108} y1={106} x2={mode===0?108:px} y2={mode===0?py:106} color={1} stroke={5}/>\n    <Dot x={108} y={106} r={4}/>\n    <Line x1={238} y1={28} x2={568} y2={28} opacity={0.15}/>\n    <Line x1={238} y1={184} x2={568} y2={184} opacity={0.15}/>\n    <Line x1={238} y1={106} x2={568} y2={106} opacity={0.4}/>\n    <Line x1={238} y1={28} x2={238} y2={184} opacity={0.4}/>\n    <Line x1={tx} y1={28} x2={tx} y2={184} opacity={0.45}/>\n    <Trace x={238+330*x} y={106-78*(mode===0?sin(x*2*pi):cos(x*2*pi))} stroke={3} color={1} opacity={0.25}/>\n    <Trace x={238+(tx-238)*x} y={106-78*(mode===0?sin(x*r):cos(x*r))} stroke={4} color={1}/>\n    <Line x1={px} y1={py} x2={tx} y2={ty} color={1} stroke={2} opacity={mode===0?0.55:0}/>\n    <Dot x={px} y={py} color={2} r={7}/>\n    <Dot x={tx} y={ty} color={1} r={7}/>\n    <Label x={218} y={28} text=\"1\" size={18}/>\n    <Label x={218} y={184} text=\"−1\" size={18}/>\n    <Label x={108} y={212} text=\"单位圆\" size={19}/>\n    <Label x={238} y={212} text=\"0°\" size={18}/>\n    <Label x={403} y={212} text=\"180°\" size={18}/>\n    <Label x={568} y={212} text=\"360°\" size={18}/>\n  </Diagram>\n  <Slider label=\"旋转角度\" bind=\"angle\" min={0} max={360} step={1} unit=\"°\" play/>\n  <Box>\n    <Math>{mode===0?'sin':'cos'}({angle}°) ≈ {round(v*1000)/1000}</Math>\n    <Text>{mode===0?'右图把圆上动点的高度按角度依次画出来。':'把横坐标当成右图的高度，就得到余弦波。'}{abs(v)<0.00001?'此处波形经过零点。':v>0?'此时波形在零线上方。':'此时波形在零线下方。'}</Text>\n  </Box>\n  <Grid><Button label=\"转过 90°\" bind=\"angle\" value={(angle+90)%360}/><Reset/></Grid>\n</UI>\n","anchored-arcs":"<UI title=\"三个窗内块读取了哪些窗外阶段？\">\n  <State name=\"focus\" initial={0}/>\n  <Choice label=\"按来源查看\" bind=\"focus\" options=\"全部 6 条|t+8|t+9|t+10\"/>\n  <Legend>\n    <Key mark=\"line\" color={1} label=\"t+8 读取 1 个阶段\"/>\n    <Key mark=\"line\" color={2} label=\"t+9 读取 2 个阶段\"/>\n    <Key mark=\"line\" color={3} label=\"t+10 读取 3 个阶段\"/>\n  </Legend>\n  <Diagram label=\"从左往右读。每条弧线表示一次跨窗读取，线色对应左端的块。交叉处没有连接，选中来源后其余线变淡。\" width={360} height={152}>\n    <Arc repeat={3} from={8+i} to={11+i} rise={82} color={1+i} stroke={2.4} opacity={!focus || focus===i+1?1:0.08}/>\n    <Arc repeat={2} from={9+i} to={11+i} rise={34} color={2+i} stroke={2.4} opacity={!focus || focus===i+2?1:0.08}/>\n    <Arc from={10} to={11} rise={12} color={3} stroke={2.4} opacity={!focus || focus===3?1:0.08}/>\n    <Rect repeat={6} x={5+60*i} y={92} width={50} height={30} color={i<3?i+1:5} opacity={0.12}/>\n    <Dot repeat={6} anchor={8+i} x={30+60*i} y={92} r={3.5} color={i<3?i+1:5}/>\n    <Label repeat={6} x={30+60*i} y={107} size={14} text={\"t+\"+(i+8)}/>\n    <Label x={90} y={140} size={12} text=\"窗内分量块\"/>\n    <Label x={270} y={140} size={12} text=\"窗外接收阶段\"/>\n  </Diagram>\n  <Text>{focus===0?\"6 条边指向 3 个不同阶段。\":focus===1?\"t+8 读取 t+11。\":focus===2?\"t+9 读取 t+11、t+12。\":\"t+10 读取 t+11、t+12、t+13。\"}</Text>\n</UI>\n","summary-card":"<UI title=\"信息卡片\">\n  <Box>\n    <Row><Use id=\"heading\" caption=\"资料整理\"/><Use id=\"badge\" caption=\"已更新\"/><Note>本周</Note></Row>\n    <Grid>\n      <Use id=\"metric\" caption=\"收录条目\" amount={128}/>\n      <Metric label=\"校对完成\" value={94} unit=\"%\" color={1}/>\n    </Grid>\n    <Divider/>\n    <Row><Use id=\"icon\" symbol=\"desktop\"/><Use id=\"entry\" caption=\"本地浏览\" body=\"在当前设备查看资料和备注。\" hint=\"支持离线查看\"/></Row>\n    <Divider/>\n    <Row><Icon name=\"cloud\" color={5}/><Stack><Heading>共享目录</Heading><Note>团队工具 · 示例评分</Note><Stars label=\"便捷度\" value={4.5}/><Text>将审核过的内容提供给其他成员。</Text></Stack></Row>\n  </Box>\n</UI>\n","node-map":"<UI title=\"中心与分支\">\n  <Network layout=\"hub\" label=\"蓝底为中心。每条虚线表示一个模块与中心有关联，不区分方向。\">\n    <Node label=\"工作台\" detail=\"统一入口\"/>\n    <Node label=\"文档\" detail=\"共同编辑\"/><Node label=\"版本\" detail=\"变更记录\"/>\n    <Node label=\"计算\" detail=\"批量任务\"/><Node label=\"提醒\" detail=\"到期通知\"/>\n    <Node label=\"移动端\" detail=\"远程查看\"/><Node label=\"分享\" detail=\"按需授权\"/>\n  </Network>\n  <Divider/>\n  <Network layout=\"layers\" label=\"从上到下沿实线传递任务。三条绿色分支可并行，结果汇集后分给两个出口。\">\n    <Layer><Node label=\"任务入口\" detail=\"统一分配\"/></Layer>\n    <Layer><Node label=\"调度队列\"/></Layer>\n    <Layer><Node label=\"节点 A\" detail=\"清理\" note=\"2 个任务\" color={1}/><Node label=\"节点 B\" detail=\"分类\" note=\"3 个任务\" color={1}/><Node label=\"节点 C\" detail=\"校验\" note=\"1 个任务\" color={1}/></Layer>\n    <Layer><Node label=\"汇集结果\" detail=\"按批次整理\"/></Layer>\n    <Layer><Node label=\"查看明细\"/><Node label=\"生成报告\"/></Layer>\n  </Network>\n</UI>\n","scale-comparison":"<UI title=\"三种比较尺度\">\n  <Box>\n    <Heading>数量对比</Heading>\n    <Grid><Metric label=\"总计\" value={126}/><Metric label=\"最大一组\" value={72}/></Grid>\n    <Band label=\"第一组\" value={72} max={72} color={5} inline/>\n    <Band label=\"第二组\" value={42} max={72} color={5} inline/>\n    <Band label=\"第三组\" value={12} max={72} color={5} inline/>\n    <Note>以最大一组为满条，条长表示数量。</Note>\n  </Box>\n  <Stack>\n    <Heading>连续评分</Heading>\n    <Use id=\"progress\" caption=\"可读性\" amount={4.5} total={5}/>\n    <Note>实色长度代表评分，允许半分。</Note>\n  </Stack>\n  <Stack>\n    <Heading>分段等级</Heading>\n    <Band label=\"优先级\" value={4} max={5} cells={5} rating=\"高\" slim/>\n    <Note>从左向右每段代表一级，当前为第四级。</Note>\n  </Stack>\n</UI>\n","stage-list":"<UI title=\"阶段与说明\">\n  <State name=\"count\" initial={2}/>\n  <Slider bind=\"count\" label=\"完成阶段数\" min={0} max={4} ticks/>\n  <Steps done={count}>\n    <Use id=\"entry\" caption=\"收集\" body=\"明确范围，记录候选材料。\" hint=\"先确认来源\"/>\n    <Use id=\"entry\" caption=\"整理\" body=\"合并重复项，保留差异。\" hint=\"标出缺失项\"/>\n    <Use id=\"entry\" caption=\"验证\" body=\"检查数据和边界情况。\" hint=\"保留复核记录\"/>\n    <Use id=\"entry\" caption=\"交付\" body=\"生成清单与摘要。\" hint=\"注明适用范围\"/>\n  </Steps>\n  <Note>勾号代表完成，竖线表示先后顺序。</Note>\n</UI>\n","matrix-sum":"<UI title=\"分层与组合\">\n  <Box>\n    <Row>\n      <Use id=\"matrix\" caption=\"整体\" pattern=\"1111|1111|1111|1111\" depth={4}/>\n      <Heading>=</Heading>\n      <Matrix label=\"分量一\" pattern=\"0230|1204|1034|0230\"/>\n      <Heading>+</Heading>\n      <Matrix label=\"分量二\" pattern=\"1204|1034|0230|1204\"/>\n    </Row>\n    <Legend><Key color={1} label=\"第一列\"/><Key color={2} label=\"第二列\"/><Key color={3} label=\"第三列\"/><Key color={4} label=\"第四列\"/><Key mark=\"empty\" label=\"未选中\"/></Legend>\n    <Note>左侧叠层表示多层结构，右侧按列标色。等号与加号仅示意分解形式，省略其他分量。</Note>\n  </Box>\n</UI>\n","linked-controls":"<UI title=\"参数联动与覆盖\">\n  <State name=\"level\" initial={4}/><State name=\"size\" initial={576}/>\n  <Let name=\"copies\" value={level+1}/>\n  <Let name=\"total\" value={copies*size}/>\n  <Box>\n    <Heading>重复次数</Heading>\n    <Choice bind=\"level\" label=\"重复次数\" options=\"1|2|3|4|5\"/>\n    <Slider label=\"每次选取数量\" bind=\"size\" min={144} max={576} step={144} ticks/>\n    <Metric label=\"选取总次数（含重复）\" value={total}/>\n    <Band label=\"完全重叠\" value={size} max={6336} fraction percent/>\n    <Band label=\"部分重叠（示例）\" value={(size+total)/2} max={6336} fraction percent/>\n    <Band label=\"互不重叠\" value={total} max={6336} fraction percent/>\n    <Note>实色表示不同位置的覆盖比例，灰色表示未覆盖。中间一行取两端的平均值，仅供演示。互不重叠要求可以自由选择位置。</Note>\n  </Box>\n</UI>\n"},{"window-overlap":"interval-relation","area-ratio":"ratio-product"},"*{box-sizing:border-box}\n:host{\n  --bg:var(--background,#fff);--fg:var(--foreground,#202631);--sub:var(--muted-foreground,#596574);\n  --surface:var(--muted,#f4f6f8);--rule:var(--border,#dfe4ea);--tone:var(--chart-1,#087a77);\n  --empty:color-mix(in srgb,var(--fg) 14%,transparent);\n  --corner:var(--radius,14px);margin:0;background:var(--bg);color:var(--fg);\n  font:14px/1.55 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere\n}\n[hidden]{display:none!important}\nsection,.box,.show,.grid,.fold[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}\n:is(main,section,.show)>:is(.flow,figure,.plot,.grid,.box,.row,.steps)\n  +:is(.flow,figure,.plot,.grid,.box,.row,.steps){margin-block-start:1em}\nh2,p{margin:0}\nh2{font-size:17px;line-height:1.4}\n.grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}\n.grid:has(>.metric:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}\n.box,.metric{background:var(--surface);border-radius:var(--corner);padding:16px}\nsmall,footer,.legend,.plot text{color:var(--sub);font-size:12px}\nstrong{display:block;font-weight:600;letter-spacing:-.03em;font-size:clamp(19px,4vw,25px)}\n.formula{overflow-x:auto;text-align:center;padding-block:6px}\nmath{font-size:1.3em;math-style:normal}\nmtext{white-space:pre;font-family:Georgia,serif}\n.control,.options,.legend,.legend>span{display:flex;gap:8px;align-items:center}\n.options,.legend{flex-wrap:wrap}\n.legend{gap:6px 20px;margin-bottom:10px}\n.legend b{color:var(--fg)}\n.legend i{width:10px;height:10px;border-radius:50%}\n.plot .legend>span:nth-child(even) i{border-radius:2px}\n.keys{margin:0;color:var(--fg);gap:6px 16px;font-size:13px}\n.keys>span{max-width:100%;gap:6px}\n.keys i{flex:none;border-radius:2px;width:13px;height:11px}\n.keys .empty{background:var(--empty)}\n.keys .dot{width:10px;height:10px;border-radius:50%}\n.keys .line{width:22px;height:3px}\n.keys .rule{width:3px;height:15px}\nlabel{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 8px}\noutput{font-weight:650}\ninput{width:100%;margin:0;height:24px;accent-color:var(--tone);grid-column:1/-1;cursor:pointer}\nbutton{cursor:pointer;max-width:100%;padding:7px 15px;background:var(--bg);color:var(--fg);\n  border:1px solid var(--rule);border-radius:999px;font:inherit;font-size:13px;justify-self:start}\n.box .metric{background:color-mix(in srgb,var(--fg) 6%,var(--surface))}\n.grid>button{width:100%}\nbutton:disabled{opacity:.5;cursor:default}\nbutton:hover,summary:hover{background:var(--accent,#eef1f7);color:var(--accent-foreground,#19202a)}\nbutton[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}\n:focus-visible{outline:2px solid var(--ring,#4267d9);outline-offset:2px}\nfigure{margin:0;min-width:0}\nfigcaption{margin-top:6px;font-size:13px}\nfigure>svg,.plot>svg{display:block;width:100%;height:auto}\n.plot text{fill:currentColor;font-size:11px}\n.plot .guide{stroke:var(--rule)}\n.pick{touch-action:pan-y;cursor:crosshair;user-select:none}\n.band>div,.nodes{display:flex;gap:6px;justify-content:space-between;align-items:baseline}\n.band>div:first-child{flex-wrap:wrap;row-gap:2px}\n.band b{font-weight:600}\n.band .track{margin-top:6px;gap:clamp(1px,.28vw,3px)}\n.band i{flex:1;height:18px;border-radius:3px;\n  background:linear-gradient(to right,var(--empty) var(--start),var(--ink) var(--start) var(--fill),var(--empty) var(--fill))}\n.band i:only-child{height:10px;border-radius:6px}\n.flow{font-size:13px;text-align:center;line-height:1.4}\n.nodes{align-items:stretch;justify-content:center;gap:0}\n.nodes span,.junction,.flow li{\n  padding:9px 4px;border:1px solid color-mix(in srgb,var(--ink) 48%,var(--rule));\n  background:color-mix(in srgb,var(--ink) 8%,var(--bg));border-radius:9px}\n.nodes span{flex:1;min-width:0;margin-inline:3px;display:grid;place-content:center}\n.nodes span:only-child,.flow li{padding-inline:14px;max-width:100%;flex:none}\n.nodes .off{background:transparent;border-color:var(--rule);border-style:dashed;color:var(--sub)}\n.flow svg{display:block;width:100%;height:40px}\n.flow path{fill:none;stroke:var(--ink);stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}\n.junction{width:fit-content;max-width:100%;margin:auto;min-width:40px;font-size:17px;font-weight:600;padding:6px 12px;border-radius:24px}\n.flow ol{margin:0;padding:0;list-style:none;display:flex;justify-content:center;gap:24px}\n.flow li{position:relative;display:grid;align-items:center;flex:1;min-width:0;padding-inline:5px}\n.flow li+li:before{content:'→';position:absolute;right:100%;width:24px;color:var(--ink)}\n.flow{container-type:inline-size}\n.nodes span,.flow ol:not(:has(li:nth-child(6))) li{min-height:clamp(40px,8cqi,68px)}\n.flow ol:has(li:nth-child(6)){flex-direction:column;gap:21px}\n.flow ol:has(li:nth-child(6)) li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n@container (max-width:520px){\n  .flow ol{flex-direction:column;gap:21px}\n  .flow li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n}\ndetails{border-top:1px solid var(--rule)}\nsummary{padding:10px 0;cursor:pointer;font-weight:550}\ndetails[open]>*+*{margin-top:10px}\n@container (max-width:340px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr))}\n  .grid:has(>.metric:nth-child(3):last-child){grid-template-columns:1fr}\n}\n\n.stack{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:5px}\n.row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}\n.row>*{min-width:0;max-width:100%}\n.row>.stack{flex:1 1 132px}\n.row>.matrix{flex:1 1 56px}\n.row>small:last-child{margin-left:auto}\nhr{border:0;border-top:1px solid var(--rule);margin:0;width:100%}\nh3{margin:0;font-weight:650;font-size:16px;line-height:1.35}\n.badge{font-size:12px;font-weight:600;border-radius:20px;padding:2px 9px;width:fit-content;\n color:color-mix(in srgb,var(--ink) 70%,var(--fg));background:color-mix(in srgb,var(--ink) 14%,transparent)}\n.symbol{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;align-self:flex-start}\n.thumbnail{width:min(28%,118px);height:auto;max-height:100px;object-fit:contain;border-radius:10px}\n.stars,.ticks{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}\n.stars span:nth-child(2){font-size:16px;color:transparent;background:linear-gradient(to right,var(--ink) var(--fill),var(--empty) var(--fill));background-clip:text}\n.ticks{grid-column:1/-1;justify-content:space-between;color:var(--sub);font-size:11px}\n.band.inline{display:grid;align-items:center;grid-template-columns:minmax(0,30%) 1fr minmax(26px,auto);gap:8px;font-size:13px}\n.band.inline>div:first-child{display:contents}\n.band.inline b{grid-column:3;grid-row:1;text-align:right}\n.band.inline .track{grid-column:2;grid-row:1;margin:0}\n.band.slim i{height:7px;border-radius:4px}\n.steps{list-style:none;margin:0;padding:0}\n.steps li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}\n.steps li+li{margin-top:18px}\n.steps li:not(:last-child):before{content:\"\";position:absolute;top:34px;bottom:-14px;left:16px;border-left:2px solid var(--rule)}\n.steps li>span:first-child{display:grid;place-items:center;border-radius:18px;height:30px;background:var(--empty);font-size:12px}\n.steps li>span.done{background:#087a77;color:white}\nfigure:has(>.network){container-type:inline-size;width:100%}\n.network{position:relative;isolation:isolate;display:grid;gap:clamp(30px,6cqi,48px);font-size:13px;text-align:center;line-height:1.35}\n.network:not(:has(>div:nth-of-type(4))) .vertex{min-height:clamp(44px,10cqi,80px)}\n.network svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:var(--sub);stroke-width:1.5;fill:none}\n.network.layers>div{display:flex;gap:clamp(7px,2cqi,16px);justify-content:center}\n.vertex{min-width:0;display:grid;gap:3px;align-content:center;padding:10px 4px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 65%,var(--rule));background:color-mix(in srgb,var(--ink) 9%,var(--surface))}\n.layers .vertex{flex:1;max-width:62%}\n.network.hub{grid-template-columns:repeat(3,minmax(0,1fr));gap:5%;align-items:center}\n.hub>div:not(.vertex){display:grid;gap:24px}\n.hub path{stroke-dasharray:5 4}\n.hub>.vertex,.layers>div:first-of-type>.vertex:only-child{background:#275dd0;color:white;border:0}\n.hub>.vertex small,.layers>div:first-of-type>.vertex:only-child small{color:inherit}\n.matrix{text-align:center}\n.matrix>div{position:relative;aspect-ratio:1;max-width:170px;margin:auto}\n.matrix>div>div{position:absolute;display:grid;gap:2px}\n.matrix i{border-radius:2px}\n.matrix>div:has(>div+div)>div{gap:1px;border:1px solid var(--sub)}\n.matrix>div:has(>div+div) i{border-radius:0}\n\n.plane{position:relative;touch-action:none;margin:6px;aspect-ratio:2.3;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 10%);border:1px solid var(--rule)}\n.plane>div{position:absolute;bottom:0;left:0;background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}\n.plane>div:after{content:\"\";position:absolute;right:-6px;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--ink)}\n\n  :host{display:block;width:100%;container-type:inline-size;--background:transparent;--foreground:var(--dsw-alias-label-primary,inherit);\n    --muted-foreground:var(--dsw-alias-label-secondary,currentColor);\n    --muted:color-mix(in srgb,currentColor 7%,transparent);--border:color-mix(in srgb,currentColor 24%,transparent)}\n  button[aria-pressed=true]{background:#15645f;color:white;border-color:#15645f}\n  section{width:min(100%,65% + 220px,960px);margin-inline:auto;padding:clamp(8px,1.5cqi,16px);\n    gap:clamp(10px,1.2cqi,14px);font-size:clamp(14px,1.4cqi,16px)}\n  section>h2{font-size:1.2em}\n  section:has(.flow,.network){max-width:840px}\n  .flow,.network,figcaption{font-size:.9375em}\n  figure:has(>svg,>.plane){width:min(100%,640px);margin-inline:auto}\n",mount,evaluate,drawPlot,drawRelation,function registerUpdates(ctx,React,version){
+})(require('react'),compile,templates,{"sun-shadow":"<UI title=\"太阳越低，影子为什么越长？\">\n  <State name=\"angle\" initial={30}/>\n  <Let name=\"a\" value={angle*pi/180}/>\n  <Let name=\"sx\" value={137-103*cos(a)}/>\n  <Let name=\"sy\" value={117-103*sin(a)}/>\n  <Let name=\"length\" value={2*cos(a)/sin(a)}/>\n  <Let name=\"tip\" value={137+31*length}/>\n  <Diagram label=\"上下拖动改变太阳高度，光线经过杆顶落到影子末端\" width={340} height={208} bindY=\"angle\">\n    <Rect x={0} y={179} width={340} height={28} color={1} opacity={0.09}/>\n    <Line x1={0} y1={179} x2={340} y2={179} opacity={0.35}/>\n    <Trace x={137-103*cos((20+55*x)*pi/180)} y={117-103*sin((20+55*x)*pi/180)} color={2} opacity={0.3} stroke={1.5}/>\n    <Line x1={sx} y1={sy} x2={tip} y2={179} color={2} stroke={2}/>\n    <Dot x={sx} y={sy} r={20} opacity={0.12} color={2}/>\n    <Line repeat={12} x1={sx+14*cos(i*pi/6)} y1={sy+14*sin(i*pi/6)} x2={sx+18*cos(i*pi/6)} y2={sy+18*sin(i*pi/6)} stroke={2} color={2}/>\n    <Dot x={sx} y={sy} r={10} color={2}/>\n    <Line x1={137} y1={179} x2={tip} y2={179} stroke={6} color={1}/>\n    <Line x1={137} y1={117} x2={137} y2={179} stroke={5}/>\n    <Dot x={137} y={117} r={4}/>\n    <Dot x={tip} y={179} r={4} color={1}/>\n    <Label x={102} y={149} text=\"杆高 2 m\" size={12}/>\n    <Label x={max(172,(137+tip)/2)} y={194} text=\"影子\" size={12}/>\n    <Label x={259} y={36} text=\"影长（米）\" size={12} opacity={0.8}/>\n    <Label x={259} y={62} text={round(100*length)/100} size={26} color={1}/>\n  </Diagram>\n  <Slider label=\"太阳高度角\" bind=\"angle\" min={20} max={75} unit=\"°\" play/>\n  <Text>阳光越斜，越过杆顶后就要走得越远才会碰到地面。</Text>\n  <Grid><Button label=\"影长等于杆高\" bind=\"angle\" value={45}/><Reset/></Grid>\n  <Fold label=\"影长怎么算？\"><Math>影长 = 2 × cos({angle}°) / sin({angle}°)</Math><Text>假设地面水平、杆子直立，太阳光线平行。</Text></Fold>\n</UI>\n","break-even":"<UI title=\"按次付费还是办月卡？\" source=\"示例价格 · 月卡不限次，每月最多比较 12 次。\">\n  <State name=\"price\" initial={30}/>\n  <State name=\"pass\" initial={180}/>\n  <State name=\"visits\" initial={7}/>\n  <Let name=\"saving\" value={price*visits-pass}/>\n  <Text>{saving===0?'两者持平。':saving>0?'月卡更划算。':'按次更划算。'}本月相差 {abs(saving)} 元。</Text>\n  <Plot xMin={0} xMax={12} yMin={0} yMax={600} xLabel=\"每月到店次数\" yLabel=\"总费用（元）\" bind=\"visits\">\n    <Curve label=\"按次\" y={price*x}/>\n    <Curve label=\"包月\" y={pass}/>\n  </Plot>\n  <Slider label=\"每月到店\" bind=\"visits\" min={0} max={12} unit=\" 次\"/>\n  <Grid>\n    <Slider label=\"单次\" bind=\"price\" min={10} max={50} unit=\" 元\"/>\n    <Slider label=\"月卡\" bind=\"pass\" min={100} max={300} step={5} unit=\" 元\"/>\n  </Grid>\n  <Box>\n    <Text>月卡从第 {floor(pass/price)+1} 次开始省钱。</Text>\n    <Math>持平次数 = <Frac><Term>{pass}</Term><Term>{price}</Term></Frac> ≈ {round(100*pass/price)/100}</Math>\n  </Box>\n  <Reset/>\n</UI>\n","wave":"<UI title=\"圆周运动为什么能画出正弦波？\" source=\"示意图 · 半径为 1。拖动角度，或点播放观察一整圈。\">\n  <State name=\"angle\" initial={45}/>\n  <State name=\"mode\" initial={0}/>\n  <Let name=\"r\" value={angle*pi/180}/>\n  <Let name=\"v\" value={mode===0?sin(r):cos(r)}/>\n  <Let name=\"px\" value={108+78*cos(r)}/>\n  <Let name=\"py\" value={106-78*sin(r)}/>\n  <Let name=\"tx\" value={238+330*angle/360}/>\n  <Let name=\"ty\" value={106-78*v}/>\n  <Choice label=\"投影方式\" bind=\"mode\" options=\"看高度 · sin|看横坐标 · cos\"/>\n  <Legend><Key mark=\"dot\" color={2} label=\"圆周上的点\"/><Key mark=\"line\" color={1} label=\"投影值与波形\"/></Legend>\n  <Diagram label=\"左侧粗线是坐标轴上的投影。右侧竖线标出当前角度，实色曲线表示已经走过的部分，浅色曲线补全一个周期。\" width={600} height={228}>\n    <Line x1={15} y1={106} x2={200} y2={106} opacity={0.3}/>\n    <Line x1={108} y1={15} x2={108} y2={197} opacity={0.3}/>\n    <Trace x={108+78*cos(2*pi*x)} y={106-78*sin(2*pi*x)} stroke={2} opacity={0.4}/>\n    <Trace x={108+26*cos(r*x)} y={106-26*sin(r*x)} stroke={3} color={2}/>\n    <Line x1={108} y1={106} x2={px} y2={py} stroke={3} color={2}/>\n    <Line x1={px} y1={py} x2={mode===0?108:px} y2={mode===0?py:106} opacity={0.55} stroke={2}/>\n    <Line x1={108} y1={106} x2={mode===0?108:px} y2={mode===0?py:106} color={1} stroke={5}/>\n    <Dot x={108} y={106} r={4}/>\n    <Line x1={238} y1={28} x2={568} y2={28} opacity={0.15}/>\n    <Line x1={238} y1={184} x2={568} y2={184} opacity={0.15}/>\n    <Line x1={238} y1={106} x2={568} y2={106} opacity={0.4}/>\n    <Line x1={238} y1={28} x2={238} y2={184} opacity={0.4}/>\n    <Line x1={tx} y1={28} x2={tx} y2={184} opacity={0.45}/>\n    <Trace x={238+330*x} y={106-78*(mode===0?sin(x*2*pi):cos(x*2*pi))} stroke={3} color={1} opacity={0.25}/>\n    <Trace x={238+(tx-238)*x} y={106-78*(mode===0?sin(x*r):cos(x*r))} stroke={4} color={1}/>\n    <Line x1={px} y1={py} x2={tx} y2={ty} color={1} stroke={2} opacity={mode===0?0.55:0}/>\n    <Dot x={px} y={py} color={2} r={7}/>\n    <Dot x={tx} y={ty} color={1} r={7}/>\n    <Label x={218} y={28} text=\"1\" size={18}/>\n    <Label x={218} y={184} text=\"−1\" size={18}/>\n    <Label x={108} y={212} text=\"单位圆\" size={19}/>\n    <Label x={238} y={212} text=\"0°\" size={18}/>\n    <Label x={403} y={212} text=\"180°\" size={18}/>\n    <Label x={568} y={212} text=\"360°\" size={18}/>\n  </Diagram>\n  <Slider label=\"旋转角度\" bind=\"angle\" min={0} max={360} step={1} unit=\"°\" play/>\n  <Box>\n    <Math>{mode===0?'sin':'cos'}({angle}°) ≈ {round(v*1000)/1000}</Math>\n    <Text>{mode===0?'右图把圆上动点的高度按角度依次画出来。':'把横坐标当成右图的高度，就得到余弦波。'}{abs(v)<0.00001?'此处波形经过零点。':v>0?'此时波形在零线上方。':'此时波形在零线下方。'}</Text>\n  </Box>\n  <Grid><Button label=\"转过 90°\" bind=\"angle\" value={(angle+90)%360}/><Reset/></Grid>\n</UI>\n","anchored-arcs":"<UI title=\"三个窗内块读取了哪些窗外阶段？\">\n  <State name=\"focus\" initial={0}/>\n  <Choice label=\"按来源查看\" bind=\"focus\" options=\"全部 6 条|t+8|t+9|t+10\"/>\n  <Legend>\n    <Key mark=\"line\" color={1} label=\"t+8 读取 1 个阶段\"/>\n    <Key mark=\"line\" color={2} label=\"t+9 读取 2 个阶段\"/>\n    <Key mark=\"line\" color={3} label=\"t+10 读取 3 个阶段\"/>\n  </Legend>\n  <Diagram label=\"从左往右读。每条弧线表示一次跨窗读取，线色对应左端的块。交叉处没有连接，选中来源后其余线变淡。\" width={360} height={152}>\n    <Arc repeat={3} from={8+i} to={11+i} rise={82} color={1+i} stroke={2.4} opacity={!focus || focus===i+1?1:0.08}/>\n    <Arc repeat={2} from={9+i} to={11+i} rise={34} color={2+i} stroke={2.4} opacity={!focus || focus===i+2?1:0.08}/>\n    <Arc from={10} to={11} rise={12} color={3} stroke={2.4} opacity={!focus || focus===3?1:0.08}/>\n    <Rect repeat={6} x={5+60*i} y={92} width={50} height={30} color={i<3?i+1:5} opacity={0.12}/>\n    <Dot repeat={6} anchor={8+i} x={30+60*i} y={92} r={3.5} color={i<3?i+1:5}/>\n    <Label repeat={6} x={30+60*i} y={107} size={14} text={\"t+\"+(i+8)}/>\n    <Label x={90} y={140} size={12} text=\"窗内分量块\"/>\n    <Label x={270} y={140} size={12} text=\"窗外接收阶段\"/>\n  </Diagram>\n  <Text>{focus===0?\"6 条边指向 3 个不同阶段。\":focus===1?\"t+8 读取 t+11。\":focus===2?\"t+9 读取 t+11、t+12。\":\"t+10 读取 t+11、t+12、t+13。\"}</Text>\n</UI>\n","summary-card":"<UI title=\"信息卡片\">\n  <Box>\n    <Row><Use id=\"heading\" caption=\"资料整理\"/><Use id=\"badge\" caption=\"已更新\"/><Note>本周</Note></Row>\n    <Grid>\n      <Use id=\"metric\" caption=\"收录条目\" amount={128}/>\n      <Metric label=\"校对完成\" value={94} unit=\"%\" color={1}/>\n    </Grid>\n    <Divider/>\n    <Row><Use id=\"icon\" symbol=\"desktop\"/><Use id=\"entry\" caption=\"本地浏览\" body=\"在当前设备查看资料和备注。\" hint=\"支持离线查看\"/></Row>\n    <Divider/>\n    <Row><Icon name=\"cloud\" color={5}/><Stack><Heading>共享目录</Heading><Note>团队工具 · 示例评分</Note><Stars label=\"便捷度\" value={4.5}/><Text>将审核过的内容提供给其他成员。</Text></Stack></Row>\n  </Box>\n</UI>\n","node-map":"<UI title=\"中心与分支\">\n  <Network layout=\"hub\" label=\"蓝底为中心。每条虚线表示一个模块与中心有关联，不区分方向。\">\n    <Node label=\"工作台\" detail=\"统一入口\"/>\n    <Node label=\"文档\" detail=\"共同编辑\"/><Node label=\"版本\" detail=\"变更记录\"/>\n    <Node label=\"计算\" detail=\"批量任务\"/><Node label=\"提醒\" detail=\"到期通知\"/>\n    <Node label=\"移动端\" detail=\"远程查看\"/><Node label=\"分享\" detail=\"按需授权\"/>\n  </Network>\n  <Divider/>\n  <Network layout=\"layers\" label=\"从上到下沿实线传递任务。三条绿色分支可并行，结果汇集后分给两个出口。\">\n    <Layer><Node label=\"任务入口\" detail=\"统一分配\"/></Layer>\n    <Layer><Node label=\"调度队列\"/></Layer>\n    <Layer><Node label=\"节点 A\" detail=\"清理\" note=\"2 个任务\" color={1}/><Node label=\"节点 B\" detail=\"分类\" note=\"3 个任务\" color={1}/><Node label=\"节点 C\" detail=\"校验\" note=\"1 个任务\" color={1}/></Layer>\n    <Layer><Node label=\"汇集结果\" detail=\"按批次整理\"/></Layer>\n    <Layer><Node label=\"查看明细\"/><Node label=\"生成报告\"/></Layer>\n  </Network>\n</UI>\n","scale-comparison":"<UI title=\"三种比较尺度\">\n  <Box>\n    <Heading>数量对比</Heading>\n    <Grid><Metric label=\"总计\" value={126}/><Metric label=\"最大一组\" value={72}/></Grid>\n    <Band label=\"第一组\" value={72} max={72} color={5} inline/>\n    <Band label=\"第二组\" value={42} max={72} color={5} inline/>\n    <Band label=\"第三组\" value={12} max={72} color={5} inline/>\n    <Note>以最大一组为满条，条长表示数量。</Note>\n  </Box>\n  <Stack>\n    <Heading>连续评分</Heading>\n    <Use id=\"progress\" caption=\"可读性\" amount={4.5} total={5}/>\n    <Note>实色长度代表评分，允许半分。</Note>\n  </Stack>\n  <Stack>\n    <Heading>分段等级</Heading>\n    <Band label=\"优先级\" value={4} max={5} cells={5} rating=\"高\" slim/>\n    <Note>从左向右每段代表一级，当前为第四级。</Note>\n  </Stack>\n</UI>\n","stage-list":"<UI title=\"阶段与说明\">\n  <State name=\"count\" initial={2}/>\n  <Slider bind=\"count\" label=\"完成阶段数\" min={0} max={4} ticks/>\n  <Steps done={count}>\n    <Use id=\"entry\" caption=\"收集\" body=\"明确范围，记录候选材料。\" hint=\"先确认来源\"/>\n    <Use id=\"entry\" caption=\"整理\" body=\"合并重复项，保留差异。\" hint=\"标出缺失项\"/>\n    <Use id=\"entry\" caption=\"验证\" body=\"检查数据和边界情况。\" hint=\"保留复核记录\"/>\n    <Use id=\"entry\" caption=\"交付\" body=\"生成清单与摘要。\" hint=\"注明适用范围\"/>\n  </Steps>\n  <Note>勾号代表完成，竖线表示先后顺序。</Note>\n</UI>\n","matrix-sum":"<UI title=\"分层与组合\">\n  <Box>\n    <Row>\n      <Use id=\"matrix\" caption=\"整体\" pattern=\"1111|1111|1111|1111\" depth={4}/>\n      <Heading>=</Heading>\n      <Matrix label=\"分量一\" pattern=\"0230|1204|1034|0230\"/>\n      <Heading>+</Heading>\n      <Matrix label=\"分量二\" pattern=\"1204|1034|0230|1204\"/>\n    </Row>\n    <Legend><Key color={1} label=\"第一列\"/><Key color={2} label=\"第二列\"/><Key color={3} label=\"第三列\"/><Key color={4} label=\"第四列\"/><Key mark=\"empty\" label=\"未选中\"/></Legend>\n    <Note>左侧叠层表示多层结构，右侧按列标色。等号与加号仅示意分解形式，省略其他分量。</Note>\n  </Box>\n</UI>\n","linked-controls":"<UI title=\"参数联动与覆盖\">\n  <State name=\"level\" initial={4}/><State name=\"size\" initial={576}/>\n  <Let name=\"copies\" value={level+1}/>\n  <Let name=\"total\" value={copies*size}/>\n  <Box>\n    <Heading>重复次数</Heading>\n    <Choice bind=\"level\" label=\"重复次数\" options=\"1|2|3|4|5\"/>\n    <Slider label=\"每次选取数量\" bind=\"size\" min={144} max={576} step={144} ticks/>\n    <Metric label=\"选取总次数（含重复）\" value={total}/>\n    <Band label=\"完全重叠\" value={size} max={6336} fraction percent/>\n    <Band label=\"部分重叠（示例）\" value={(size+total)/2} max={6336} fraction percent/>\n    <Band label=\"互不重叠\" value={total} max={6336} fraction percent/>\n    <Note>实色表示不同位置的覆盖比例，灰色表示未覆盖。中间一行取两端的平均值，仅供演示。互不重叠要求可以自由选择位置。</Note>\n  </Box>\n</UI>\n"},{"window-overlap":"interval-relation","area-ratio":"ratio-product"},"*{box-sizing:border-box}\n:host{\n  --bg:var(--background,#fff);--fg:var(--foreground,#202631);--sub:var(--muted-foreground,#596574);\n  --surface:var(--muted,#f4f6f8);--rule:var(--border,#dfe4ea);--tone:var(--chart-1,#087a77);\n  --empty:color-mix(in srgb,var(--fg) 14%,transparent);\n  --corner:var(--radius,14px);margin:0;background:var(--bg);color:var(--fg);\n  font:14px/1.55 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere\n}\n[hidden]{display:none!important}\nsection,.box,.show,.grid,.fold[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}\n:is(main,section,.show)>:is(.flow,figure,.plot,.grid,.box,.row,.steps)\n  +:is(.flow,figure,.plot,.grid,.box,.row,.steps){margin-block-start:1em}\nh2,p{margin:0}\nh2{font-size:17px;line-height:1.4}\n.grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}\n.grid:has(>.metric:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}\n.box,.metric{background:var(--surface);border-radius:var(--corner);padding:16px}\nsmall,footer,.legend,.plot text{color:var(--sub);font-size:12px}\nstrong{display:block;font-weight:600;letter-spacing:-.03em;font-size:clamp(19px,4vw,25px)}\n.formula{overflow-x:auto;text-align:center;padding-block:6px}\nmath{font-size:1.3em;math-style:normal}\nmtext{white-space:pre;font-family:Georgia,serif}\n.control,.options,.legend,.legend>span{display:flex;gap:8px;align-items:center}\n.options,.legend{flex-wrap:wrap}\n.legend{gap:6px 20px;margin-bottom:10px}\n.legend b{color:var(--fg)}\n.legend i{width:10px;height:10px;border-radius:50%}\n.plot .legend>span:nth-child(even) i{border-radius:2px}\n.keys{margin:0;color:var(--fg);gap:6px 16px;font-size:13px}\n.keys>span{max-width:100%;gap:6px}\n.keys i{flex:none;border-radius:2px;width:13px;height:11px}\n.keys .empty{background:var(--empty)}\n.keys .dot{width:10px;height:10px;border-radius:50%}\n.keys .line{width:22px;height:3px}\n.keys .rule{width:3px;height:15px}\nlabel{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 8px}\noutput{font-weight:650}\ninput{width:100%;margin:0;height:24px;accent-color:var(--tone);grid-column:1/-1;cursor:pointer}\nbutton{cursor:pointer;max-width:100%;padding:7px 15px;background:var(--bg);color:var(--fg);\n  border:1px solid var(--rule);border-radius:999px;font:inherit;font-size:13px;justify-self:start}\n.box .metric{background:color-mix(in srgb,var(--fg) 6%,var(--surface))}\n.grid>button{width:100%}\nbutton:disabled{opacity:.5;cursor:default}\nbutton:hover,summary:hover{background:var(--accent,#eef1f7);color:var(--accent-foreground,#19202a)}\nbutton[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}\n:focus-visible{outline:2px solid var(--ring,#4267d9);outline-offset:2px}\nfigure{margin:0;min-width:0}\nfigcaption{margin-top:6px;font-size:13px}\nfigure>svg,.plot>svg{display:block;width:100%;height:auto}\n.plot text{fill:currentColor;font-size:11px}\n.plot .guide{stroke:var(--rule)}\n.pick{touch-action:pan-y;cursor:crosshair;user-select:none}\n.band>div,.nodes{display:flex;gap:6px;justify-content:space-between;align-items:baseline}\n.band>div:first-child{flex-wrap:wrap;row-gap:2px}\n.band b{font-weight:600}\n.band .track{margin-top:6px;gap:clamp(1px,.28vw,3px)}\n.band i{flex:1;height:18px;border-radius:3px;\n  background:linear-gradient(to right,var(--empty) var(--start),var(--ink) var(--start) var(--fill),var(--empty) var(--fill))}\n.band i:only-child{height:10px;border-radius:6px}\n.flow{font-size:13px;text-align:center;line-height:1.4}\n.nodes{align-items:stretch;justify-content:center;gap:0}\n.nodes span,.junction,.flow li{\n  padding:9px 4px;border:1px solid color-mix(in srgb,var(--ink) 48%,var(--rule));\n  background:color-mix(in srgb,var(--ink) 8%,var(--bg));border-radius:9px}\n.nodes span{flex:1;min-width:0;margin-inline:3px;display:grid;place-content:center}\n.nodes span:only-child,.flow li{padding-inline:14px;max-width:100%;flex:none}\n.nodes .off{background:transparent;border-color:var(--rule);border-style:dashed;color:var(--sub)}\n.flow svg{display:block;width:100%;height:40px}\n.flow path{fill:none;stroke:var(--ink);stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}\n.junction{width:fit-content;max-width:100%;margin:auto;min-width:40px;font-size:17px;font-weight:600;padding:6px 12px;border-radius:24px}\n.flow ol{margin:0;padding:0;list-style:none;display:flex;justify-content:center;gap:24px}\n.flow li{position:relative;display:grid;align-items:center;flex:1;min-width:0;padding-inline:5px}\n.flow li+li:before{content:'→';position:absolute;right:100%;width:24px;color:var(--ink)}\n.flow{container-type:inline-size}\n.nodes span,.flow ol:not(:has(li:nth-child(6))) li{min-height:clamp(40px,8cqi,68px)}\n.flow ol:has(li:nth-child(6)){flex-direction:column;gap:21px}\n.flow ol:has(li:nth-child(6)) li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n@container (max-width:520px){\n  .flow ol{flex-direction:column;gap:21px}\n  .flow li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n}\ndetails{border-top:1px solid var(--rule)}\nsummary{padding:10px 0;cursor:pointer;font-weight:550}\ndetails[open]>*+*{margin-top:10px}\n@container (max-width:340px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr))}\n  .grid:has(>.metric:nth-child(3):last-child){grid-template-columns:1fr}\n}\n\n.stack{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:5px}\n.row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}\n.row>*{min-width:0;max-width:100%}\n.row>.stack{flex:1 1 132px}\n.row>.matrix{flex:1 1 56px}\n.row>small:last-child{margin-left:auto}\nhr{border:0;border-top:1px solid var(--rule);margin:0;width:100%}\nh3{margin:0;font-weight:650;font-size:16px;line-height:1.35}\n.badge{font-size:12px;font-weight:600;border-radius:20px;padding:2px 9px;width:fit-content;\n color:color-mix(in srgb,var(--ink) 70%,var(--fg));background:color-mix(in srgb,var(--ink) 14%,transparent)}\n.symbol{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;align-self:flex-start}\n.thumbnail{width:min(28%,118px);height:auto;max-height:100px;object-fit:contain;border-radius:10px}\n.stars,.ticks{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}\n.stars span:nth-child(2){font-size:16px;color:transparent;background:linear-gradient(to right,var(--ink) var(--fill),var(--empty) var(--fill));background-clip:text}\n.ticks{grid-column:1/-1;justify-content:space-between;color:var(--sub);font-size:11px}\n.band.inline{display:grid;align-items:center;grid-template-columns:minmax(0,30%) 1fr minmax(26px,auto);gap:8px;font-size:13px}\n.band.inline>div:first-child{display:contents}\n.band.inline b{grid-column:3;grid-row:1;text-align:right}\n.band.inline .track{grid-column:2;grid-row:1;margin:0}\n.band.slim i{height:7px;border-radius:4px}\n.steps{list-style:none;margin:0;padding:0}\n.steps li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}\n.steps li+li{margin-top:18px}\n.steps li:not(:last-child):before{content:\"\";position:absolute;top:34px;bottom:-14px;left:16px;border-left:2px solid var(--rule)}\n.steps li>span:first-child{display:grid;place-items:center;border-radius:18px;height:30px;background:var(--empty);font-size:12px}\n.steps li>span.done{background:#087a77;color:white}\nfigure:has(>.network){container-type:inline-size;width:100%}\n.network{position:relative;isolation:isolate;display:grid;gap:clamp(30px,6cqi,48px);font-size:13px;text-align:center;line-height:1.35}\n.network:not(:has(>div:nth-of-type(4))) .vertex{min-height:clamp(44px,10cqi,80px)}\n.network svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:var(--sub);stroke-width:1.5;fill:none}\n.network.layers>div{display:flex;gap:clamp(7px,2cqi,16px);justify-content:center}\n.vertex{min-width:0;display:grid;gap:3px;align-content:center;padding:10px 4px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 65%,var(--rule));background:color-mix(in srgb,var(--ink) 9%,var(--surface))}\n.layers .vertex{flex:1;max-width:62%}\n.network.hub{grid-template-columns:repeat(3,minmax(0,1fr));gap:5%;align-items:center}\n.hub>div:not(.vertex){display:grid;gap:24px}\n.hub path{stroke-dasharray:5 4}\n.hub>.vertex,.layers>div:first-of-type>.vertex:only-child{background:#275dd0;color:white;border:0}\n.hub>.vertex small,.layers>div:first-of-type>.vertex:only-child small{color:inherit}\n.matrix{text-align:center}\n.matrix>div{position:relative;aspect-ratio:1;max-width:170px;margin:auto}\n.matrix>div>div{position:absolute;display:grid;gap:2px}\n.matrix i{border-radius:2px}\n.matrix>div:has(>div+div)>div{gap:1px;border:1px solid var(--sub)}\n.matrix>div:has(>div+div) i{border-radius:0}\n\n.plane{position:relative;touch-action:none;margin:6px;aspect-ratio:2.3;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 10%);border:1px solid var(--rule)}\n.plane>div{position:absolute;bottom:0;left:0;background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}\n.plane>div:after{content:\"\";position:absolute;right:-6px;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--ink)}\n\n.scroll{overflow-x:auto;min-width:0}\n.comparison{min-width:0}\n.comparison input{height:34px;padding:6px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--rule);border-radius:8px;cursor:text}\n.comparison table{width:100%;border-collapse:collapse;font-size:13px}\n.comparison caption{text-align:start;padding:8px 0;font-weight:600}\n.comparison :is(td,th){padding:7px 10px;border-bottom:1px solid var(--rule);text-align:start;min-width:5em}\n.comparison thead,.comparison .selected{background:var(--surface)}\n.comparison .selected{box-shadow:inset 3px 0 var(--tone);font-weight:600}\nbutton[role=switch][aria-checked=true]{background:#15645f;color:white;border-color:#15645f}\n\n:where(main,section):has(>.iui-export){position:relative}\n:where(main,section):has(>.iui-export)>h2{padding-inline-end:94px}\n.iui-export{position:absolute;right:6px;top:6px;display:flex;gap:4px;opacity:.4;z-index:2}\n.iui-export:is(:hover,:focus-within){opacity:1}\n.iui-export button{padding:3px 7px;font-size:11px;border-radius:8px;background:var(--surface);color:var(--fg)}\n\n  :host{display:block;width:100%;container-type:inline-size;--background:transparent;--foreground:var(--dsw-alias-label-primary,inherit);\n    --muted-foreground:var(--dsw-alias-label-secondary,currentColor);\n    --muted:color-mix(in srgb,currentColor 7%,transparent);--border:color-mix(in srgb,currentColor 24%,transparent)}\n  button[aria-pressed=true]{background:#15645f;color:white;border-color:#15645f}\n  section{width:min(100%,65% + 220px,960px);margin-inline:auto;padding:clamp(8px,1.5cqi,16px);\n    gap:clamp(10px,1.2cqi,14px);font-size:clamp(14px,1.4cqi,16px)}\n  section>h2{font-size:1.2em}\n  section:has(.flow,.network){max-width:840px}\n  .flow,.network,figcaption{font-size:.9375em}\n  figure:has(>svg,>.plane){width:min(100%,640px);margin-inline:auto}\n",mount,evaluate,drawPlot,drawRelation,function registerUpdates(ctx,React,version){
   const name='dsh-intelligent-ui'
   const url='https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json'
   const prefix=name+':updates:'
@@ -8165,5 +8537,5 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     const timer=setInterval(automatic,86400000)
     return ()=>{disposed=true;clearInterval(timer);listeners.clear()}
   })
-},"4.3.2")
+},"4.4.0")
 }});

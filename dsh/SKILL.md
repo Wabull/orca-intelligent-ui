@@ -1,8 +1,10 @@
 ---
 name: dsh-intelligent-ui
-description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与节点连接。
+description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与节点连接。 Inline figures, directed graphs, sequences, interactive tables and charts in DeepSeek Harness.
 ---
 在 DeepSeek Harness 中，解释关系、流程、趋势和参数时，若图解有帮助，在对应段落直接输出一个以三个反引号加 intelligent-ui 开始的 Markdown 代码块。追问也适用。块内只写一个受限 JSX 的 UI 或一个内置模板调用。生成这种图无需脚本、文件、Orca 指令或 HTML。纯文字要求优先。不同难点分别配图，先给核心答案，图外保留结论和数据边界。每组颜色和每种连线都说明含义。
+
+For English questions, use English labels and concise explanations. When a visual clarifies a relationship, comparison or change, place a fenced block tagged intelligent-ui at that point in your response, including on follow-ups. Put just one restricted <UI> or built-in JSON call inside. No script, external HTML or file is required. Use real values only when provided. Label illustrative data and respect text-only requests.
 
 例如讲滑窗时直接写
 
@@ -12,7 +14,9 @@ description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与�
 
 基础区包括卡片元素、量表、区间、二维选取、点阵和关系图。可在同一个 UI 中用 Row、Stack、Grid 搭配 Use 组合，联动用共享 State。需要检索其他基础组件、进阶组件或自己创建组件时先读 dsh-intelligent-ui 技能。只在展示绘图源码时用普通 jsx 代码块。
 
-当图形能帮助读者比较、理解关系或核对证据时，按问题查[用途索引 / Use-case guide](references/use-cases/README.md)，只读相关条目。简单问题直接用文字，用户指定的格式优先。
+For useful visuals, consult the [use-case guide](references/use-cases/README.md) and open only the entry that matches the question.
+
+按读者的问题查[用途索引](references/use-cases/README.md)，只读相关条目。
 
 ## 自定义图
 

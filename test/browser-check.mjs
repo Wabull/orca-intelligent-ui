@@ -14,7 +14,7 @@ function orca(...args) {
 async function runChecks(name) {
   // Let ResizeObserver redraw after the viewport and scrollbar have settled.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-  const all=sel=>document.querySelectorAll(sel)
+  const all=sel=>document.querySelectorAll(sel==='button'?'button:not(.iui-export button)':sel)
   const main=document.querySelector('main')
   const style=getComputedStyle(main)
   const pads=['Top','Right','Bottom','Left'].map(side=>parseFloat(style['padding'+side]))
@@ -35,7 +35,34 @@ async function runChecks(name) {
     el.value=value
     el.dispatchEvent(new Event('input'))
   }
-  if(name==='linked-controls'){
+  if(name==='interactive'){
+    const one=sel=>document.querySelector(sel)
+    const wait=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    if(one('[role=switch]').matches('[aria-checked=false]'))button(0)
+    await wait()
+    const path=one('.plot svg path')
+    if(all('.plot svg path').length!==3)throw Error('Missing area fill')
+    slider(0,3.9)
+    await wait()
+    if(one('.plot b').textContent!=='x=4 · 7' || one('strong').textContent!=='7.8' ||
+      path!==one('.plot svg path'))throw Error('Nearest sample, dependency cache or controlled input failed')
+    button(0)
+    await wait()
+    if(!all('.plot .legend>span')[1].hidden || all('.plot svg rect').length!==4)throw Error('Toggle or bars')
+    const bars=all('.plot svg rect')
+    if(Math.abs(bars[2].y.baseVal.value+bars[2].height.baseVal.value-bars[0].y.baseVal.value)>0.01)throw Error('Stack baseline')
+    const plot=one('svg.pick')
+    const r=plot.getBoundingClientRect()
+    plot.setPointerCapture=()=>{}
+    plot.dispatchEvent(new PointerEvent('pointerdown',{isPrimary:true,button:0,clientX:r.left+58+(r.width-76)*.72}))
+    await wait()
+    if(+one('input').value!==9 || one('.plot b').textContent!=='2')throw Error('Drag did not snap')
+    const input=one('input[type=search]')
+    input.value='pending'
+    input.dispatchEvent(new Event('input'))
+    if(all('tbody tr:not([hidden])').length!==1 || !one('tbody .selected') || all('figure svg path').length!==14)throw Error('Table or directed edges')
+    await checkExport(document)
+  } else if(name==='linked-controls'){
     text('2880')
     text('1728')
     button(1)
@@ -206,6 +233,31 @@ async function runChecks(name) {
   return 'passed'
 }
 
+async function checkExport(root){
+  const blobs=[]
+  const click=HTMLAnchorElement.prototype.click,create=URL.createObjectURL
+  HTMLAnchorElement.prototype.click=()=>{}
+  URL.createObjectURL=blob=>{blobs.push(blob);return create(blob)}
+  try{
+    for(const btn of root.querySelectorAll('.iui-export button')){
+      btn.click()
+      const limit=performance.now()+4500
+      while(btn.disabled && performance.now()<limit)await new Promise(r=>setTimeout(r,20))
+      if(btn.disabled || !blobs.length)throw Error('Export failed: '+btn.textContent)
+      const blob=blobs.pop()
+      if(blob.size<500)throw Error('Empty export')
+      if(btn.textContent==='SVG'){
+        const xml=await blob.text()
+        if(!xml.includes('foreignObject') || xml.includes('iui-export') || xml.includes('<script'))throw Error('Invalid SVG')
+      }else{
+        const bmp=await createImageBitmap(blob)
+        if(bmp.width<300 || bmp.height<100)throw Error('Invalid PNG')
+        bmp.close()
+      }
+    }
+    if(root.querySelectorAll('.iui-export button').length!==2)throw Error('Missing export actions')
+  }finally{HTMLAnchorElement.prototype.click=click;URL.createObjectURL=create}
+}
 async function checkDsh(){
   const host=document.querySelector('article'), root=host.shadowRoot
   const section=root.querySelector('section')
@@ -229,6 +281,7 @@ async function checkDsh(){
     const start=net.querySelector('path').getPointAtLength(0)
     if(Math.abs(start.x-net.clientWidth/2)>1)throw Error('Detached DSH edge')
   }
+  await checkExport(root)
   return 'passed'
 }
 
@@ -249,7 +302,7 @@ try {
     })}})
     </script>`)
   orca('goto','--page',page,'--url',pathToFileURL(dsh).href)
-  assert.equal(orca('eval','--page',page,'--expression','('+checkDsh.toString()+')()').result,'passed')
+  assert.equal(orca('eval','--page',page,'--expression','(()=>{'+checkExport+';return ('+checkDsh+')()})()').result,'passed')
   console.log('DSH responsive layout passed')
   const generate=(...args)=>execFileSync(process.execPath,[renderer,...args],{
     encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}
@@ -266,7 +319,7 @@ try {
       <Label repeat={8} x={0} y={i*21} size={14} text={n?"测试链 "+(i+1):"链"+(i+1)}/>
       <Label x={360} y={200} size={14} text={n?"右端参考位置 (t≈493)":"结束"}/>
     </Diagram></UI>`
-  for(const [name,input] of Object.entries({area,edges})) {
+  for(const [name,input] of Object.entries({interactive:readFileSync('test/fixtures/interactive.jsx','utf8'),area,edges})) {
     const markup=execFileSync(process.execPath,[renderer],{input,encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}})
     pages[name]=markup.match(/file="(ui-[\w-]+\.html)"/)[1]
   }
@@ -285,7 +338,7 @@ try {
     for(const width of [360,800]) {
       orca('viewport','--page',page,'--width',String(width),'--height','840','--scale','1')
       if(name==='area') orca('click','--page',page,'--selector','svg.pick')
-      const check=orca('eval','--page',page,'--expression','('+runChecks.toString()+')('+JSON.stringify(name)+')')
+      const check=orca('eval','--page',page,'--expression','(()=>{'+checkExport+';return ('+runChecks+')('+JSON.stringify(name)+')})()')
       assert.equal(check.result,'passed')
       console.log(name,width,check.result)
     }

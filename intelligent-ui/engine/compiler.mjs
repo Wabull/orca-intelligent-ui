@@ -1,3 +1,4 @@
+import {exportTools} from './export.mjs'
 import acorn from '../vendor/acorn.cjs'
 import jsx from '../vendor/jsx.cjs'
 import { readFileSync } from 'node:fs'
@@ -12,6 +13,8 @@ const parser = acorn.Parser.extend(jsx())
 const textTags=['Text','Heading','Note','Badge']
 const icons=['desktop','terminal','server','cloud','phone','message','memory','check','clock','layers']
 const tags = {
+  Graph:'label nodes edges active',Sequence:'label nodes edges active',Table:'label columns rows active filter',
+  Toggle:'bind label',Bar:'label points color stack when',Area:'label points y color when',
   Plane:'bindX bindY label color',Use:'',Row:'',Stack:'',Heading:'',Note:'',Badge:'color',Divider:'',Icon:'name color',Image:'src label',
   Stars:'label value color',Steps:'done',Network:'layout label',Layer:'',Node:'label detail note color',
   Matrix:'label pattern layers',
@@ -20,16 +23,17 @@ const tags = {
   Slider:'bind label min max step unit play ticks', Choice:'bind label options', Button:'bind value label', Reset:'label',
   Band:'label value max start bind cells unit color percent inline slim rating fraction', Flow:'from to via steps active color',
   Legend:'', Key:'label mark color opacity',
-  Plot:'xMin xMax yMin yMax xLabel yLabel logY bind', Curve:'label y color', Series:'label points color',
+  Plot:'xMin xMax yMin yMax xLabel yLabel logY bind', Curve:'label y color when', Series:'label points color when',
   Diagram:'width height label bindX bindY', Line:'x1 y1 x2 y2 color opacity stroke', Dot:'x y r color opacity anchor',
   Rect:'x y width height color opacity anchor', Label:'x y text color opacity size',Trace:'x y color opacity stroke',
   Arc:'from to rise color opacity stroke'
 }
 const shapes = ['Line','Dot','Rect','Label','Trace','Arc']
-const leaves = ['Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
-const special = {Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
+const leaves = ['Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
+const special = {Area:['Plot'],Bar:['Plot'],Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
 const mathTags = ['Math','Term','Sup','Frac']
 const required = {
+  Graph:'nodes edges label',Sequence:'nodes edges label',Table:'label columns rows',Toggle:'bind label',Bar:'label points',Area:'label',
   Plane:'bindX bindY label',Image:'src label',Icon:'name',Stars:'label value',Network:'layout label',Node:'label',Matrix:'label pattern',
   UI:'title', State:'name initial',Let:'name value',Show:'when',Fold:'label',Metric:'label value',
   Band:'label value max',Key:'label',
@@ -38,7 +42,7 @@ const required = {
   Line:'x1 y1 x2 y2', Dot:'x y r', Rect:'x y width height',Label:'x y text', Trace:'x y', Arc:'from to rise'
 }
 
-export function compile(source,params={},embedded=false,localize) {
+export function compile(source,params={},embedded=false,localize,inputs={}) {
   if (Buffer.byteLength(source)>128*1024) throw Error('JSX exceeds 128 KiB')
   const program = parser.parse(source,{ecmaVersion:2022,locations:true})
   const root = program.body[0]?.expression
@@ -68,19 +72,23 @@ export function compile(source,params={},embedded=false,localize) {
       n.trim() && n.length<=512 : Number.isFinite(n) && Math.abs(n)<=1e100)) throw Error('Invalid parameter '+key)
     names.add(key)
     defaults[key]=sample
-    values[key]=value
+    if(Object.hasOwn(inputs,key)){
+      if(typeof sample!=='number')throw Error('Dynamic Use requires a numeric parameter: '+key)
+      initial[key]=sample
+    }else values[key]=value
   }
   for(const key of Object.keys(params)) if(!Object.hasOwn(defaults,key)) throw Error('Unknown parameter '+key)
 
+  for(const key of Object.keys(inputs)) if(!Object.hasOwn(defaults,key)) throw Error('Unknown dynamic parameter '+key)
   function node(el,parent,depth) {
     const tag = el.openingElement?.name.name
     const fail = message => { throw Error('Line '+el.loc.start.line+' <'+tag+'> '+message) }
-    count+=['Trace','Curve'].includes(tag)?16:1
+    count+=['Trace','Curve','Area'].includes(tag)?16:1
     if (count>400 || depth>16) fail('UI too complex')
-    if (!Object.hasOwn(tags,tag) || (tag==='UI' && parent)) fail('Unsupported component')
-    if (Object.hasOwn(special,tag) && !special[tag].includes(parent)) fail('Invalid parent')
-    if (shapes.includes(tag) !== (parent==='Diagram')) fail('Use drawing elements inside Diagram')
-    if (parent==='Plot' && !['Curve','Series'].includes(tag)) fail('Expected Curve or Series')
+    if (!Object.hasOwn(tags,tag) || (tag==='UI' && parent)) fail('Unsupported component. Allowed: '+Object.keys(tags).join(', '))
+    if (Object.hasOwn(special,tag) && !special[tag].includes(parent)) fail('Invalid parent. Allowed parents: '+special[tag].join(', '))
+    if (shapes.includes(tag) !== (parent==='Diagram')) fail('Use drawing elements inside Diagram. Allowed children: '+shapes.join(', '))
+    if (parent==='Plot' && !['Curve','Series','Bar','Area'].includes(tag)) fail('Expected Curve, Series, Bar or Area')
     if (parent==='Legend' && tag!=='Key') fail('Expected Key')
     if (parent==='Layer' && tag!=='Node') fail('Expected Node')
     if (parent==='Network' && !['Layer','Node'].includes(tag)) fail('Expected Layer or Node')
@@ -89,18 +97,22 @@ export function compile(source,params={},embedded=false,localize) {
     const p = Object.create(null)
     if (tag==='Use') {
       if(embedded || !el.openingElement.selfClosing || ++uses>16) fail('Use up to 16 direct basic references')
+      const links=Object.create(null)
+      const dynamic=t=>Array.isArray(t) && (t[0]==='get' || t.some(dynamic))
       for(const attr of el.openingElement.attributes) {
         const key=attr.name?.name
-        if(!key || Object.hasOwn(p,key) || !attr.value) fail('Invalid component input')
-        p[key]=evaluate(expression(attr.value.expression??attr.value,new Set(),budget),{})
+        if(!key || Object.hasOwn(p,key) || Object.hasOwn(links,key) || !attr.value) fail('Invalid component input')
+        const tree=expression(attr.value.expression??attr.value,names,budget)
+        if(dynamic(tree))links[key]=tree
+        else p[key]=evaluate(tree,{})
       }
       const {id,...args}=p
       if(typeof id!=='string'||/^(con|prn|aux|nul|com\d|lpt\d)$/.test(id)||!/^[a-z][a-z0-9-]{0,47}$/.test(id)) fail('Invalid basic id')
       let template
       try { template=basicSource(id) } catch { fail('Unknown basic component') }
       if(typeof template!=='string') fail('Unknown basic component')
-      const page=compile(template,args,true,localize)
-      return {tag,page}
+      const page=compile(template,args,true,localize,links)
+      return {tag,page,links}
     }
     const allowed = tags[tag].split(' ')
     const expr = (ast,curve=false) => {
@@ -109,7 +121,7 @@ export function compile(source,params={},embedded=false,localize) {
     }
     for (const attr of el.openingElement.attributes) {
       const key = attr.name?.name
-      if (!allowed.includes(key) || Object.hasOwn(p,key)) fail('Unexpected or duplicate attribute '+key)
+      if (!allowed.includes(key) || Object.hasOwn(p,key)) fail('Unexpected or duplicate attribute '+key+'. Allowed attributes: '+(tags[tag]||'(none)'))
       const ast = attr.value?.expression ?? attr.value
       if (key==='anchor' || (tag==='Arc' && (key==='from' || key==='to'))) {
         if (!ast) fail('Missing '+key)
@@ -127,11 +139,11 @@ export function compile(source,params={},embedded=false,localize) {
             return value
           })
         })
-      } else if (['pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
+      } else if (['nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
         const text=ast?.type==='Literal'?ast.value:ast?.type==='Identifier' && values[ast.name]
         if (typeof text!=='string' || !text.trim()) fail('Expected text for '+key)
         p[key] = text
-      } else if (['inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
+      } else if (['stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
         if (ast) fail('Use bare '+key)
         p[key] = true
       } else {
@@ -139,16 +151,38 @@ export function compile(source,params={},embedded=false,localize) {
         if (tag==='Key' || ['layers','min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
             (tag==='Diagram' && ['width','height'].includes(key))) {
           const num = evaluate(expression(ast,new Set(),budget),{})
-          if (!Number.isFinite(num) || Math.abs(num)>1e100) fail('Invalid constant '+key)
+          if (!Number.isFinite(num) || Math.abs(num)>1e100) fail('Invalid constant '+key+'. Use a literal or static Param, not State.')
           p[key] = num
         } else {
-          const tree = expr(ast,(tag==='Curve' && key==='y') || (tag==='Trace' && ['x','y'].includes(key)))
+          const tree = expr(ast,(['Curve','Area'].includes(tag) && key==='y') || (tag==='Trace' && ['x','y'].includes(key)))
           if (typeof tree==='string' && !['text','value'].includes(key)) fail('Use a numeric expression for '+key)
           p[key] = tree
         }
       }
     }
     for (const key of required[tag]?.split(' ') ?? []) if (!Object.hasOwn(p,key)) fail('Missing '+key)
+    if(tag==='Area' && (p.points!==undefined)===(p.y!==undefined))fail('Provide either points or y for Area')
+    if(tag==='Graph' || tag==='Sequence' || tag==='Table'){
+      const split=(text,sep,min,max)=>{
+        const items=text.split(sep).map(v=>v.trim())
+        if(items.length<min || items.length>max || items.some(v=>!v))fail('Expected '+min+'–'+max+' nonempty items separated by '+sep)
+        return items
+      }
+      if(tag==='Table'){
+        p.columns=split(p.columns,'|',1,10)
+        p.rows=split(p.rows,';',1,80).map(row=>split(row,'|',p.columns.length,p.columns.length))
+        points+=p.rows.length*p.columns.length
+      }else{
+        p.nodes=split(p.nodes,'|',2,12)
+        p.edges=split(p.edges,';',1,32).map(edge=>{
+          const match=/^(\d+)\s*>\s*(\d+)(?::(.+))?$/.exec(edge)
+          if(!match || [match[1],match[2]].some(n=>+n<1||+n>p.nodes.length))fail('Use 1-based edges such as 1>2:request;2>1:reply')
+          return [+match[1]-1,+match[2]-1,match[3]?.trim()??'']
+        })
+        points+=p.nodes.length+p.edges.length
+      }
+      if(points>2500)fail('Too many cells or edges')
+    }
     if(tag==='Image' && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]{1,65536}={0,2}$/.test(p.src)) fail('Use a small embedded PNG or JPEG')
     if(tag==='Icon' && !icons.includes(p.name)) fail('Unknown icon')
     if(tag==='Stars' && (typeof p.value==='string' || typeof p.value==='number' && (p.value<0||p.value>5))) fail('Expected 0–5')
@@ -198,10 +232,11 @@ export function compile(source,params={},embedded=false,localize) {
     }
     if (p.bindX && p.bindX===p.bindY) fail('Use different states for each axis')
     for (const key of [p.bind,p.bindX,p.bindY]) if (key) {
-      if (!Object.hasOwn(initial,key) || ['pi','e'].includes(key)) fail('Bind to an earlier State')
+      if (!Object.hasOwn(initial,key) || Object.hasOwn(inputs,key) || ['pi','e'].includes(key)) fail('Bind to an earlier State')
       bindings.push(key)
     }
-    if (tag==='Choice' || tag==='Slider') {
+    if (tag==='Choice' || tag==='Slider' || tag==='Toggle') {
+      if(tag==='Toggle'){p.min=0;p.max=1}
       if (controls[p.bind]) fail('Only one range or choice per State')
       if (tag==='Choice') {
         p.options = p.options.split('|').map(s=>s.trim())
@@ -277,6 +312,13 @@ export function compile(source,params={},embedded=false,localize) {
     }
     if (tag==='Plot') {
       if (children.length>5) fail('At most 5 lines per chart')
+      const bars=children.filter(c=>c.tag==='Bar')
+      if(bars.length){
+        if(p.logY || p.yMin>0 || p.yMax<0)fail('Bar requires a linear axis including zero')
+        if(bars.some(c=>c.p.stack!==bars[0].p.stack))fail('Set stack on all bars or none')
+        const xs=bars[0].p.points
+        if(bars.some(c=>c.p.points.length!==xs.length || c.p.points.some(([x],i)=>x!==xs[i][0])))fail('Align Bar x values')
+      }
       for (const series of children) {
         const data=series.p.points
         if (data?.some(([x,y],i)=>(i && x<=data[i-1][0]) || (p.logY && y<=0)))
@@ -286,23 +328,25 @@ export function compile(source,params={},embedded=false,localize) {
     return {tag,p,children}
   }
   const ui = node(root,null,0)
-  for (const key of bindings) if (!controls[key]) throw Error('Provide a Slider or Choice for '+key)
+  for (const key of bindings) if (!controls[key]) throw Error('Provide a Slider, Choice or Toggle for '+key)
   return {ui,initial,derived,controls,defaults}
 }
 
 export function render(source,params) {
   const {defaults,...page}=compile(source,params)
+  const en=/[A-Za-z]/.test(page.ui.p.title) && !/[\u3400-\u9fff]/.test(page.ui.p.title)
   const data = JSON.stringify(page).replaceAll('<','\\u003c')
   const css = readFileSync(new URL('./theme.css',import.meta.url),'utf8')
   const nonce = randomBytes(16).toString('hex')
-  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+  return `<!doctype html><html lang="${en?'en':'zh-CN'}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'nonce-${nonce}';base-uri 'none';form-action 'none'">
 <title>Intelligent UI</title><style>${css}</style><main></main>
 <script nonce="${nonce}">'use strict';
 ${evaluate}
+${exportTools}
 ${drawPlot}
 ${drawRelation}
-(${mount})(${data},evaluate,drawPlot,drawRelation)
+(${mount})(${data},evaluate,drawPlot,drawRelation,undefined,false,undefined,${en})
 </script></html>`
 }

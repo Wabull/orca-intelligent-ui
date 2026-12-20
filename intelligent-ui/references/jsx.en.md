@@ -1,0 +1,32 @@
+# Restricted JSX quick reference
+
+Use one UI root with a title. JSX here is data. Never include JS statements, property access, event handlers, arbitrary HTML, remote URLs, or scripts. Use text nodes inside Text, Heading, Badge, or Note. Keep labels short and put the takeaway in the surrounding answer. The example below uses illustrative data.
+
+```jsx
+<UI title="Delivery">
+  <State name="step" initial={2}/>
+  <State name="visible" initial={1}/>
+  <Slider bind="step" label="Step" min={0} max={10} step={0.1}/>
+  <Toggle bind="visible" label="Model"/>
+  <Plot xMin={0} xMax={10} yMin={0} yMax={12} bind="step">
+    <Series label="Data" points={[[1,3],[4,7],[9,2]]}/>
+    <Area label="Estimate" y={x} when={visible}/>
+  </Plot>
+  <Use id="metric" caption="Double" amount={step*2}/>
+  <Plot xMin={0} xMax={3} yMin={0} yMax={10}>
+    <Bar label="Accepted" points={[[1,3],[2,4]]} stack/>
+    <Bar label="Pending" points={[[1,2],[2,4]]} stack/>
+  </Plot>
+  <Graph nodes="Start|A|B|End" edges="1>2;1>3;2>4;3>4" label="Pipeline" active={round(step)}/>
+  <Sequence nodes="Client|Queue|Server" edges="1>2:send;2>3:read;3>1:reply" label="Messages"/>
+  <Table label="State" columns="Job|Status" rows="A|Done;B|Pending" active={2} filter/>
+</UI>
+```
+
+- Declare numeric State before use. Bind exactly one Slider (min, max, optional step), Choice (zero-based, pipe-separated options), or Toggle (0 or 1) per controlled state. Use Let for derived values, Show when={condition} for groups, Reset for defaults. Arithmetic, comparisons, ternaries, sin, cos, sqrt, abs, min, max, pow, round and log10 are supported. Use pi and e. Reserve x for sampling.
+- Plot needs fixed xMin, xMax, yMin and yMax. Up to five layers. Curve takes y={sin(x)}. Series takes strictly increasing literal [x,y] pairs. Cursor values snap to the closest sample per series. Bar uses aligned points and a linear scale containing zero. Use stack on every bar for signed stacks. Area takes either points or y. All layers support when. Use logY only for positive data.
+- Graph and Sequence take 2–12 short names separated by | and up to 32 directed edges separated by semicolons. Number nodes from 1. Labels after a colon are optional. Graph handles splits, joins and cycles. Sequence orders messages from top to bottom. active highlights a node or message by its one-based index.
+- Table uses | for cells and ; for rows (up to 80 by 10). The filter flag enables local search. active selects an original row starting at 1. Provide a label. Use Band for a part of a fixed whole, Flow steps="A|B|C" for a chain, and Grid, Box, Row or Stack to group content.
+- For custom geometry use Diagram with width, height and label. Children may be Dot, Line, Label, Rect, Trace or Arc. Color numbers 1–5 match Legend / Key swatches. Use consistent units and define the arrows.
+- Use references bundled components only, up to 16 per figure, without recursion. A numeric display input can read outer state or a derived expression. Text, ranges and initial values stay static. Child state is isolated. Keep personal template references out of shared messages.
+- Use PNG for slides or SVG for browser viewing. Both export the current view. SVG uses foreignObject and requires a compatible viewer.

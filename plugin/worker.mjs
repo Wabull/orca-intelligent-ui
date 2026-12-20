@@ -1,3 +1,5 @@
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
 import {english} from './english.mjs'
 import {homedir} from 'node:os'
 import {readFileSync} from 'node:fs'
@@ -50,7 +52,9 @@ export default function activate(orca) {
     }
     const items=list('',Infinity)
     if(lang==='en')for(const item of items)if(item.tier==='basic')item.title=english[item.title]??item.title
-    return {version:version(),retained,samples,enumLabels,items}
+    const node=await promisify(execFile)('node',['--version'],{timeout:3000,windowsHide:true})
+      .then(({stdout})=>stdout.trim(),()=>null)
+    return {node,version:version(),retained,samples,enumLabels,items}
   })
   handle('preview',({id,sample,basic,params,lang})=>{
     if(sample && !samples.includes(id)) throw Error('Unknown example')

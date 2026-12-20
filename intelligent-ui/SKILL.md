@@ -3,9 +3,19 @@ name: intelligent-ui
 description: Orca 原生聊天的图文解释。解读其他会话、论文原理、多方案、结构、流程、时序和参数影响时主动使用。随文设计合适的图形与交互，检索或积累本机通用组件。In Orca design original inline figures for the question, even when there is no matching template.
 ---
 
-# 用图讲清问题
+# Inline figures in Orca / 用图讲清问题
 
-当图形能帮助读者比较、理解关系或核对证据时，先按问题查[用途索引 / Use-case guide](references/use-cases/README.md)，只读相关条目。简单问题直接用文字，用户指定的格式优先。
+For English conversations, use English labels, explanations, legends and units. On follow-ups too, illustrate relationships, flows, comparisons and parameter effects where a diagram saves reading. Respect text-only requests. Start with the answer, place each figure next to its explanation, and keep assumptions and limitations in prose. Never turn a figure into a request for approval.
+
+1. Use a small original figure or search built-ins with `node "$HOME/.agents/skills/intelligent-ui/scripts/render.mjs" --list`. Use a slider, toggle or linked views only when they reveal something. See the [English JSX guide](references/jsx.en.md) for validated examples, graphs, sequences, bars, tables and read-only inputs.
+2. Render before replying. For a single figure, pass one restricted UI or template JSON to visual_render if available. For multiple figures, write one UTF-8 draft inside the current ORCA_CHAT_SCRATCH_DIR with one fenced `ui` block per figure, then run `node "$HOME/.agents/skills/intelligent-ui/scripts/render.mjs" --reply --compact <draft-path>` once. Keep files confined to this chat.
+3. Insert each returned `::orca-visual` directive verbatim on its own line in order. Never show drafts or invent filenames. Correct a failed figure once, then fall back to prose. Save only generic, authorized parameterized templates without personal data.
+
+图表支持 Graph、Sequence、Bar、Area、Table、Toggle 和 Use 只读数值联动，见 [JSX 语法](references/jsx.md)。
+
+For useful visuals, consult the [use-case guide](references/use-cases/README.md) and open only the entry that matches the question.
+
+按读者的问题查[用途索引](references/use-cases/README.md)，只读相关条目。
 
 **追问同样适用。** 仅有图时发前核对一次，每图对应本轮实际生成的 `::orca-visual` 指令，顺序一致。缺图先渲染，失败修正后最多重试一次，仍失败用文字。除非用户要源码，严禁发送 ui 围栏、JSX 或调用 JSON。不要为核对重读历史、重复查库或再问模型。
 

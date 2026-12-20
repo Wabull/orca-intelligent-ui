@@ -28,6 +28,7 @@ test('host registers DSH-specific guidance and a loadable skill',async()=>{
   assert.equal(skill.name,'dsh-intelligent-ui')
   const {content}=await provider.get(skill)
   assert.match(content,/图例与标注/)
+  assert.match(content,/Restricted JSX quick reference/)
   assert(content.includes(fileURLToPath(new URL('library.mjs',dist))))
   assert.doesNotMatch(content,/::orca-visual|render\.mjs/)
 })
@@ -62,6 +63,8 @@ test('registered DSH fence renders ordinary guide replies with no Node globals',
   Figure({code:'<UI title="T"><Text>ok</Text></UI>'})
   assert.equal(shown.textContent,undefined)
   assert.equal(document.title,'DSH')
+  Figure({code:'<UI title="Linked"><State name="n" initial={1}/><Toggle bind="n" label="Show"/><Use id="metric" amount={n*2}/></UI>'})
+  assert.equal(shown.textContent,undefined)
   const guideDir='references/use-cases/'
   const example=readFileSync(new URL(guideDir+'intents/compare-quotes.md',dist),'utf8')
   const jsx=example.match(/^```jsx\r?\n([\s\S]*?)^```/m)?.[1]

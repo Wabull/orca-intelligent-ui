@@ -16,13 +16,14 @@ const intents=readdirSync(join(source,guide,"intents")).filter(f=>/^[a-z][a-z-]*
 export const files=[...Object.keys(legacy),
   guide+"/README.md",...intents.map(f=>guide+"/intents/"+f),
   ...readdirSync(join(source,'basic')).filter(f=>/^[a-z][a-z0-9-]{0,47}\.jsx$/.test(f)).sort().map(f=>'basic/'+f),
-  'package.json','package-lock.json','references/jsx.md','references/reply.md',
-  ...['compiler.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
+  'package.json','package-lock.json','references/jsx.md','references/jsx.en.md','references/reply.md',
+  ...['compiler.mjs','export.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
   'scripts/mcp.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
-  "4.3.2":"b5980ad08ffda3020e92d66387b000dfeba98f4500f023f472cfa006f954d83f",
+  '4.4.0':'b4d27e4d1bf600b1f7b919e540afba22d82fc29ce877751f5058221c7c5703a6',
+  '4.3.2':'b5980ad08ffda3020e92d66387b000dfeba98f4500f023f472cfa006f954d83f',
   '4.3.1':'e9355b4d8860a22249108e891b267101920c8309fbe2c3e73ade64a84e0a767f',
   '4.3.0':'25b17d345a92274954fce2d1e7439c3f946309acfcdf42162fd3e50c8522a262',
   '4.2.4':'478985990af11a9236cd7b9ec53a915b086e091ef1fd623f8235fc6fedb41792',
