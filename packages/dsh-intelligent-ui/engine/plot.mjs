@@ -21,12 +21,14 @@ export function drawPlot(parent,p,children,{element,updates,read,state,set,forma
     return el
   }
   const width=()=>Math.max(220,Math.floor(chart.clientWidth))
-  const left=58, right=18, y0=22, height=157
+  const left=58, right=18, y0=22
   const compact=v=>v===0?'0':Math.abs(v)<0.001||Math.abs(v)>=10000?v.toExponential(1):String(+v.toPrecision(4))
   let last
   function draw() {
     if (!chart.clientWidth) return
     const w=width(), span=w-left-right
+    const height=Math.max(157,Math.min(300,Math.round(span/2.4)))
+    const baseline=y0+height
     const xpx=x=>left+span*((x-p.xMin)/(p.xMax-p.xMin))
     const ypx=y=>y0+height*(1-(scale(y)-bottom)/(top-bottom))
     const inside=(x,y)=>x>=p.xMin && x<=p.xMax && y>=p.yMin && y<=p.yMax
@@ -45,16 +47,16 @@ export function drawPlot(parent,p,children,{element,updates,read,state,set,forma
     if (key===last) return
     last=key
     svg.replaceChildren()
-    svg.setAttribute('viewBox','0 0 '+w+' 224')
+    svg.setAttribute('viewBox','0 0 '+w+' '+(baseline+45))
     const text=(x,y,value,anchor='middle')=>add('text',{x,y,'text-anchor':anchor},value)
     const grid=(x1,y1,x2,y2)=>add('line',{x1,y1,x2,y2,class:'guide'})
     text(left,11,(p.yLabel??'')+(p.logY?' · log₁₀':''),'start')
-    text(left+span/2,219,p.xLabel??'')
+    text(left+span/2,baseline+40,p.xLabel??'')
     const ticks=w<450?2:4
     for(let i=0;i<=ticks;i++){
       const x=left+i*span/ticks
-      grid(x,y0,x,y0+height)
-      text(x,197,compact(p.xMin+(p.xMax-p.xMin)*i/ticks),i===ticks?'end':i?'middle':'start')
+      grid(x,y0,x,baseline)
+      text(x,baseline+18,compact(p.xMin+(p.xMax-p.xMin)*i/ticks),i===ticks?'end':i?'middle':'start')
     }
     for(let i=0;i<=4;i++){
       const y=y0+height*i/4, value=top-(top-bottom)*i/4
@@ -64,7 +66,7 @@ export function drawPlot(parent,p,children,{element,updates,read,state,set,forma
     const layer=add('svg',{x:left,y:y0,width:span,height,viewBox:[left,y0,span,height].join(' '),overflow:'hidden'})
     const selected=state[p.bind]
     if (p.bind && selected>=p.xMin && selected<=p.xMax)
-      add('line',{x1:xpx(selected),x2:xpx(selected),y1:y0,y2:y0+height,stroke:'currentColor','stroke-dasharray':'3 3'},null,layer)
+      add('line',{x1:xpx(selected),x2:xpx(selected),y1:y0,y2:baseline,stroke:'currentColor','stroke-dasharray':'3 3'},null,layer)
     graphs.forEach(({points,stroke,value},index)=>{
       const {line,sample,output}=lines[index]
       sample.style.background=stroke

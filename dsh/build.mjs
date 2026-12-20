@@ -38,6 +38,7 @@ const css=read('../intelligent-ui/engine/theme.css').replace('body{',':host{').r
   section{width:min(100%,65% + 220px,960px);margin-inline:auto;padding:clamp(8px,1.5cqi,16px);
     gap:clamp(10px,1.2cqi,14px);font-size:clamp(14px,1.4cqi,16px)}
   section>h2{font-size:1.2em}
+  section:has(.flow,.network){max-width:840px}
   .flow,.network,figcaption{font-size:.9375em}
   figure:has(>svg,>.plane){width:min(100%,640px);margin-inline:auto}
 `

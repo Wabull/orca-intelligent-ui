@@ -23,7 +23,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.2.3')
+    assert.equal(catalog.version,'4.2.4')
     assert(catalog.samples.includes('linked-controls'))
     assert.equal(catalog.samples.length,catalog.enumLabels.length)
     assert.equal(JSON.parse(readFileSync('orca-plugin.json','utf8')).contributes.settings[0].default,catalog.samples[0])

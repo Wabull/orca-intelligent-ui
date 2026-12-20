@@ -11,12 +11,23 @@ function orca(...args) {
   assert(ok,JSON.stringify(error))
   return result
 }
-function runChecks(name) {
+async function runChecks(name) {
+  // Let ResizeObserver redraw after the viewport and scrollbar have settled.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   const all=sel=>document.querySelectorAll(sel)
   const main=document.querySelector('main')
   const style=getComputedStyle(main)
   const pads=['Top','Right','Bottom','Left'].map(side=>parseFloat(style['padding'+side]))
   if(Math.min(...pads)<10 || Math.max(...pads)>16 || new Set(pads).size!==1)throw Error('Missing Orca insets')
+  for(const plot of all('.canvas,.plot>svg')){
+    if(!plot.clientWidth)continue
+    // An SVG's clipped curve can extend past its axes. Measure the visible grid.
+    const grid=Array.from(plot.querySelectorAll('.guide'),line=>line.getBoundingClientRect())
+    const {width,height}=plot.getBoundingClientRect()
+    const w=grid.length?grid.at(-1).width:width, h=grid.length?grid[0].height:height
+    if(Math.abs(h-Math.max(157,Math.min(300,w/2.4)))>1)
+      throw Error(name+' plot at '+innerWidth+': '+w+' x '+h)
+  }
   const button=i=>all('button')[i].click()
   const text=snippet=>{ if (!document.body.innerText.includes(snippet)) throw Error('Missing '+snippet) }
   const slider=(i,value)=>{
@@ -207,11 +218,14 @@ async function checkDsh(){
       if(Math.abs(r.left+r.right-bounds.left-bounds.right)>1 || r.width>width || r.width<Math.min(280,width*.8))
         throw Error('Off-center DSH layout at '+width)
     }
-    if(section.scrollWidth>section.clientWidth || section.clientWidth>960 || section.clientWidth<Math.min(width*.8,900))
+    if(section.scrollWidth>section.clientWidth || section.clientWidth>840 || section.clientWidth<Math.min(width*.8,820))
       throw Error('Unexpected DSH width at '+width)
     const flow=root.querySelector('ol')
     if((getComputedStyle(flow).flexDirection==='column')!==(width<520))throw Error('Flow did not reflow')
     const net=root.querySelector('.network')
+    const gap=net.getBoundingClientRect().top-flow.getBoundingClientRect().bottom
+    if(gap<22 || (width>=800 && (flow.clientHeight<54 || net.clientHeight<170)))
+      throw Error('Crowded DSH flow and network at '+width)
     const start=net.querySelector('path').getPointAtLength(0)
     if(Math.abs(start.x-net.clientWidth/2)>1)throw Error('Detached DSH edge')
   }

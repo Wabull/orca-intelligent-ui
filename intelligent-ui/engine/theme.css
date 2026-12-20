@@ -8,6 +8,8 @@ body{
 }
 [hidden]{display:none!important}
 main,.box,.show,.grid,.fold[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+:is(main,section,.show)>:is(.flow,figure,.plot,.grid,.box,.row,.steps)
+  +:is(.flow,figure,.plot,.grid,.box,.row,.steps){margin-block-start:1em}
 h2,p{margin:0}
 h2{font-size:17px;line-height:1.4}
 .grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
@@ -70,6 +72,7 @@ figure>svg,.plot>svg{display:block;width:100%;height:auto}
 .flow li{position:relative;display:grid;align-items:center;flex:1;min-width:0;padding-inline:5px}
 .flow li+li:before{content:'→';position:absolute;right:100%;width:24px;color:var(--ink)}
 .flow{container-type:inline-size}
+.nodes span,.flow ol:not(:has(li:nth-child(6))) li{min-height:clamp(40px,8cqi,68px)}
 .flow ol:has(li:nth-child(6)){flex-direction:column;gap:21px}
 .flow ol:has(li:nth-child(6)) li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}
 @container (max-width:520px){
@@ -109,9 +112,11 @@ h3{margin:0;font-weight:650;font-size:16px;line-height:1.35}
 .steps li:not(:last-child):before{content:"";position:absolute;top:34px;bottom:-14px;left:16px;border-left:2px solid var(--rule)}
 .steps li>span:first-child{display:grid;place-items:center;border-radius:18px;height:30px;background:var(--empty);font-size:12px}
 .steps li>span.done{background:#087a77;color:white}
-.network{position:relative;isolation:isolate;display:grid;gap:30px;font-size:13px;text-align:center;line-height:1.35}
+figure:has(>.network){container-type:inline-size;width:100%}
+.network{position:relative;isolation:isolate;display:grid;gap:clamp(30px,6cqi,48px);font-size:13px;text-align:center;line-height:1.35}
+.network:not(:has(>div:nth-of-type(4))) .vertex{min-height:clamp(44px,10cqi,80px)}
 .network svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:var(--sub);stroke-width:1.5;fill:none}
-.network.layers>div{display:flex;gap:7px;justify-content:center}
+.network.layers>div{display:flex;gap:clamp(7px,2cqi,16px);justify-content:center}
 .vertex{min-width:0;display:grid;gap:3px;align-content:center;padding:10px 4px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 65%,var(--rule));background:color-mix(in srgb,var(--ink) 9%,var(--surface))}
 .layers .vertex{flex:1;max-width:62%}
 .network.hub{grid-template-columns:repeat(3,minmax(0,1fr));gap:5%;align-items:center}
