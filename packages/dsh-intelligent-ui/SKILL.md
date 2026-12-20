@@ -14,9 +14,15 @@ For English questions, use English labels and concise explanations. When a visua
 
 基础区包括卡片元素、量表、区间、二维选取、点阵和关系图。可在同一个 UI 中用 Row、Stack、Grid 搭配 Use 组合，联动用共享 State。需要检索其他基础组件、进阶组件或自己创建组件时先读 dsh-intelligent-ui 技能。只在展示绘图源码时用普通 jsx 代码块。
 
-For useful visuals, consult the [use-case guide](references/use-cases/README.md) and open only the entry that matches the question.
+For a question that would benefit from a visual, first call `skill({"name":"dsh-intelligent-ui"})` unless the bundled skill is already loaded. Then follow its use-case guidance. If the skill or guide is unavailable, answer in text.
 
-按读者的问题查[用途索引](references/use-cases/README.md)，只读相关条目。
+问题适合配图且尚未加载此技能时，先调用 `skill({"name":"dsh-intelligent-ui"})` 加载插件随附的技能，再按其中的用途指南查找。如果无法加载技能或指南，请用文字回答。
+
+## Use-case guide / 用途指南
+
+From this loaded skill's resource directory, open the [use-case index](references/use-cases/README.md). Follow only the entry that matches the question, resolving its link relative to the index.
+
+从此技能的资源目录打开[用途索引](references/use-cases/README.md)，只读与问题匹配的条目。条目链接以索引所在目录为基准。
 
 ## 自定义图
 

@@ -20,7 +20,7 @@ test('all documented intents resolve and ship in the Orca skill',t=>{
   assert.equal(intents.length,24)
   assert.equal(new Set(intents).size,intents.length)
   assert.match(read('intelligent-ui/SKILL.md'),/\]\(references\/use-cases\/README\.md\)/)
-  assert.match(read('dsh/SKILL.md').split('## ')[0],/\]\(references\/use-cases\/README\.md\)/)
+  assert.match(read('dsh/SKILL.md'),/\]\(references\/use-cases\/README\.md\)/)
   const paths = ['README.md',...intents]
   assert.deepEqual(files.filter(path=>path.startsWith(root)).sort(),paths.map(path=>root+path).sort())
   const profile = mkdtempSync(join(tmpdir(),'iui-intent-install-'))
