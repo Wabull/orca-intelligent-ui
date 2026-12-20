@@ -1,11 +1,37 @@
 {
   "manifestVersion": 2,
   "id": "intelligent-ui",
-  "publisher": "lyh20073",
   "name": "Intelligent UI",
-  "version": "4.2.1",
+  "version": "4.2.2",
   "description": "Interactive diagrams in Orca chat. Compose 15 reusable components, try 10 demos and share local templates with DeepSeek Harness. Install the shared skill from Set up chat.",
   "license": "MIT",
+  "homepage": "https://orca.dev/plugins/lyh20073/orca-intelligent-ui",
+  "repository": "https://github.com/lyh20073/orca-intelligent-ui",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Intelligent UI showing an interactive sine wave diagram, summary card, and sun-and-shadow geometry beside the plugin overview"
+  },
+  "screenshots": [
+    {
+      "path": "assets/shot-library-dark.png",
+      "alt": "Intelligent UI English sidebar with Auto / Chinese / English switch, comparison scales preview, linked controls, and layered matrix decomposition",
+      "caption": "Bilingual sidebar, 15 basic components, and linked state",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/shot-demos-dark.png",
+      "alt": "Four interactive demos in dark theme: wave projection, break-even cost plot, anchored arcs, and sun-and-shadow diagram",
+      "caption": "10 interactive demos with sliders, plots, and anchored arcs",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/shot-bilingual-light.png",
+      "alt": "Side-by-side English and Chinese light-theme previews of the collection summary card, interval overlap bar, and scale comparison",
+      "caption": "Adaptive light theme with live English / Chinese preview switching",
+      "theme": "light"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.314"
   },

@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,mkdirSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {deploy} from './deploy.mjs'
+import {deploy} from '../deploy.mjs'
 
 const manifest=JSON.parse(readFileSync('orca-plugin.json','utf8'))
 function fixture(t) {
@@ -23,7 +23,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.2.1')
+    assert.equal(catalog.version,'4.2.2')
     assert(catalog.samples.includes('linked-controls'))
     assert.equal(catalog.samples.length,catalog.enumLabels.length)
     assert.equal(JSON.parse(readFileSync('orca-plugin.json','utf8')).contributes.settings[0].default,catalog.samples[0])
@@ -97,7 +97,7 @@ test('manifest MCP command isolates chats, refuses paths and works without the s
 })
 
 test('sidebar recovers only restricted JSX, without installing or saving',async t=>{
-  const {default:activate}=await import('./plugin/worker.mjs')
+  const {default:activate}=await import('../plugin/worker.mjs')
   const methods={}
   activate({panels:{handle:(name,fn)=>methods[name]=fn}})
   const jsx='<UI title="one"><Text>hello</Text></UI>'
@@ -111,7 +111,7 @@ test('sidebar recovers only restricted JSX, without installing or saving',async 
 })
 
 test('basic references are bounded, scoped and available in an offline install',async t=>{
-  const {compile}=await import('./intelligent-ui/engine/compiler.mjs')
+  const {compile}=await import('../intelligent-ui/engine/compiler.mjs')
   const ui=body=>'<UI title="Test">'+body+'</UI>'
   const source=ui('<Param name="n" value={4}/><Grid><Use id="ratio-product" start={n}/><Use id="ratio-product" start={32}/></Grid>')
   const [a,b]=compile(source,{n:17}).ui.children[0].children

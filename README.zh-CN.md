@@ -1,6 +1,6 @@
 # Intelligent UI · Orca & DeepSeek Harness
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.1) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.2](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.2) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
@@ -8,13 +8,20 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.2.1 · DeepSeek Harness 4.2.0** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
+**Orca 4.2.2 · DeepSeek Harness 4.2.0** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
+
+| 宿主 | 当前版本 | 下载 / 索引 | 最低版本 |
+| --- | --- | --- | --- |
+| Orca | **4.2.2** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/Intelligent-UI-4.2.2.zip) | Orca 1.4.314+ |
+| DeepSeek Harness | **4.2.0** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.0/dsh-intelligent-ui-4.2.0.tgz) · [自定义索引](#deepseek-harness) | DSH 0.3.0-rc.2 |
 
 > 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
 
 ## 切换语言
 
-在 Orca 侧边栏顶部选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中。切换仅影响插件面板和内置预览，不改变对话图解和个人组件原文。
+在 Orca 侧边栏顶部选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **15 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
+
+仍为中文的内容：共享技能文档与参考资料（[`SKILL.md`](intelligent-ui/SKILL.md)、[`jsx.md`](intelligent-ui/references/jsx.md)、[`reply.md`](intelligent-ui/references/reply.md)）、[`dsh/README.md`](dsh/README.md)，以及 `intelligent-ui/basic/` 和 `examples/` 中的原始 `.jsx` 源文件（在 Orca 侧边栏选 English 时按预览实时翻译）。
 
 ## DeepSeek Harness
 
@@ -36,11 +43,11 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.0.tgz
 
 ## Orca
 
-[Orca 插件中心](https://www.onorca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.1/Intelligent-UI-4.2.1.zip)
+[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/Intelligent-UI-4.2.2.zip)
 
-> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.2.1。侧边栏演示无需此步骤。
+> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.2.2。侧边栏演示无需此步骤。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.2.1`）。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.2.2`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请展开顶部「使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在设置的 MCP servers → From plugins 中为对应 Agent 和工作区启用 intelligent-ui。先安装 V4 Skill，确保 Node 在 PATH。服务器只从本机共享目录启动，提供 visual_list 和 visual_render。没有继承 ORCA_CHAT_SCRATCH_DIR 时改用当前会话的脚本。不要手填其他会话的路径。多图使用 --reply。
@@ -80,7 +87,7 @@ node install.mjs --upgrade
 - 试用「进阶 → 导入进阶组件 → 填入示例 → 存入进阶区」。在 ui 围栏中使用 `{"use":"project-progress","params":{"done":80}}`。选中本机组件，展开「导出组件」复制或另存 JSX。导出保留模板默认值，不包含滑块调整。分享前检查内容。完整示例见[分段图文](intelligent-ui/references/reply.md)。
 - 插件使用本机账户权限运行 Node 工作进程。共享 Skill 位于 `~/.agents/skills/intelligent-ui`，备份位于 `~/.agents/.orca-skill-backups`，本机模板位于 `~/.agents/intelligent-ui/components`，同一系统用户下跨会话可见。请勿导入对话原文、个人信息、脚本或私有数据。语法检查不能确保所有内容均已脱敏。
 - 页面自包含，交互状态不回传。聊天图留在当前聊天目录，仍可能随聊天分享。停用或卸载插件不会移除用户选择安装的 Skill、链接、备份和模板。需要彻底移除时检查这些路径并仅清理自己安装的副本。
-- 该社区项目独立于 Orca、DeepSeek 和 OpenAI。当前使用 Orca 的内联 HTML 能力，不修改消息流。开发、测试和许可证见[英文说明](README.md)。
+- 该社区项目独立于 Orca、DeepSeek 和 OpenAI。当前使用 Orca 的内联 HTML 能力，不修改消息流。测试脚本位于 `test/`，可通过根目录 `package.json` 的 `npm run build`、`npm test`、`npm run test:browser`、`npm run validate` 统一运行；更多开发和许可证说明见[英文说明](README.md)。
 
 ## Intelligent UI 讨论群
 

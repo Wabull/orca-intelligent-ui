@@ -4,9 +4,9 @@ import { mkdtempSync,readFileSync,readdirSync,writeFileSync,rmSync } from 'node:
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
-import { compile,render } from './intelligent-ui/engine/compiler.mjs'
-import { evaluate } from './intelligent-ui/engine/expressions.mjs'
-import { deploy } from './deploy.mjs'
+import { compile,render } from '../intelligent-ui/engine/compiler.mjs'
+import { evaluate } from '../intelligent-ui/engine/expressions.mjs'
+import { deploy } from '../deploy.mjs'
 
 const read=path=>readFileSync(path,'utf8')
 const ui=body=>'<UI title="Test">'+body+'</UI>'

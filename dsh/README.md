@@ -20,7 +20,7 @@
 
 ```powershell
 node dsh/build.mjs
-node --test dsh/test.mjs test.mjs v2.test.mjs v3.test.mjs v4.test.mjs
+npm test
 ```
 
 生成的本地包位于 `dist/dsh-intelligent-ui`，包含宿主入口、客户端、技能、Cordis 补丁和许可证。开发源目录不包含构建后的客户端。对于依赖锁正常的桌面配置，可通过本地链接安装，保留链接目标目录。

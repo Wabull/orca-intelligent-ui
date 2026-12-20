@@ -4,9 +4,9 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
-import {compile,render} from './intelligent-ui/engine/compiler.mjs'
-import {evaluate} from './intelligent-ui/engine/expressions.mjs'
-import {deploy} from './deploy.mjs'
+import {compile,render} from '../intelligent-ui/engine/compiler.mjs'
+import {evaluate} from '../intelligent-ui/engine/expressions.mjs'
+import {deploy} from '../deploy.mjs'
 
 const read=path=>readFileSync(path,'utf8')
 const example=read('test/fixtures/interval-relation.jsx').replace('滑窗重叠与间隙','区间关系')

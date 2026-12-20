@@ -1,6 +1,6 @@
 # Intelligent UI · Orca & DeepSeek Harness
 
-[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.1) · [JSX reference](intelligent-ui/references/jsx.md)
+[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.2](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.2) · [JSX reference](intelligent-ui/references/jsx.md)
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
@@ -8,13 +8,20 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.2.1 · DeepSeek Harness 4.2.0** — The plugin ships [15 basic components](intelligent-ui/basic) and [10 separate demos](examples) for both hosts. Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
+**Orca 4.2.2 · DeepSeek Harness 4.2.0** — Both hosts share [15 basic components](intelligent-ui/basic) and [10 separate demos](examples). Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
+
+| Host | Current version | Download / Index | Minimum host |
+| --- | --- | --- | --- |
+| Orca | **4.2.2** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/Intelligent-UI-4.2.2.zip) | Orca 1.4.314+ |
+| DeepSeek Harness | **4.2.0** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.0/dsh-intelligent-ui-4.2.0.tgz) · [Index](#deepseek-harness) | DSH 0.3.0-rc.2 |
 
 > Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
 
 ## Language
 
-Use **Auto / 中文 / English** at the top of the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and applies to the panel and bundled previews only. It does not affect chat figures or personal templates.
+Use **Auto / 中文 / English** at the top of the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **15 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.
+
+Still in Chinese: the shared skill instructions and reference docs ([`SKILL.md`](intelligent-ui/SKILL.md), [`jsx.md`](intelligent-ui/references/jsx.md), [`reply.md`](intelligent-ui/references/reply.md)), [`dsh/README.md`](dsh/README.md), and the raw `.jsx` source files under `intelligent-ui/basic/` and `examples/` (translated on the fly in the Orca sidebar when set to English).
 
 ## DeepSeek Harness
 
@@ -36,18 +43,18 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.0.tgz
 
 ## Orca
 
-[Orca directory](https://www.onorca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.1/Intelligent-UI-4.2.1.zip)
+[Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/Intelligent-UI-4.2.2.zip)
 
-> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.2.1. Sidebar previews work without the skill.
+> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.2.2. Sidebar previews work without the skill.
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.2.1`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.2.2`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.2.1
+   orca plugin install lyh20073/orca-intelligent-ui@v4.2.2
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
-3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. The sidebar follows English or Chinese UI language, and the bundled demo labels and detailed skill reference are in Chinese.
+3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 15 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
 4. **Optional MCP.** After installing the v4 skill, enable intelligent-ui in Settings → MCP servers → From plugins for the desired agent and workspace. The local stdio server requires Node on PATH. It exposes `visual_list` and `visual_render`. Rendering needs a per-chat process with the current chat's inherited `ORCA_CHAT_SCRATCH_DIR`. For clients that filter environment variables or share a server across chats, use the skill's renderer in the current shell instead. Never supply another chat's directory.
 
 <a id="recovery"></a>
@@ -101,13 +108,12 @@ In a writable Orca chat, pass the draft to `node intelligent-ui/scripts/render.m
 ## Development
 
 ```sh
-node plugin/build.mjs
-node --test dsh/test.mjs test.mjs v2.test.mjs v3.test.mjs v4.test.mjs
-orca plugin validate .
-orca plugin check .
+npm run build
+npm test
+npm run validate
 ```
 
-Regenerate the committed panel after changing its template, CSS or runtime. With Orca running, `node browser-check.mjs` tests narrow and wide layouts in a temporary browser tab. GitHub Actions runs offline tests on Windows and Linux and packages the tracked tree.
+Regenerate the committed panel after changing its template, CSS or runtime. With Orca running, `npm run test:browser` runs `test/browser-check.mjs` against narrow and wide layouts in a temporary browser tab. All tests live under `test/` (plus `dsh/test.mjs`), with zero runtime dependencies in the root `package.json`. GitHub Actions runs offline tests on Windows and Linux and packages the tracked tree.
 
 Independent community project, unaffiliated with Orca, DeepSeek or OpenAI. [MIT](LICENSE). The offline parser includes Acorn 8.15.0 and acorn-jsx 5.3.2, with local CommonJS import paths. See [Acorn license](intelligent-ui/vendor/LICENSE-acorn) and [acorn-jsx license](intelligent-ui/vendor/LICENSE-jsx).
 
