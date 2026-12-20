@@ -1,9 +1,9 @@
-export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false) {
+export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false,previous,en=false) {
   const main = container ?? document.querySelector('main')
-  const state = {...initial}
+  const state = {...initial,...previous?.state}
   const read = tree=>evaluate(tree,state)
   const updates = []
-  const players = [], cleanup = []
+  const players = [], cleanup = [], nested = []
   const ns = {math:'http://www.w3.org/1998/Math/MathML', svg:'http://www.w3.org/2000/svg'}
   const format = v=>typeof v==='string' ? v : Number.isFinite(v) ? String(+v.toPrecision(7)) : '—'
   const palette = ['#087a77','#c25a23','#565ccc','#a83672','#3073ab']
@@ -42,14 +42,14 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
     const stop=()=>{
       clearInterval(timer)
       timer=null
-      btn.textContent='播放'
+      btn.textContent=en?'Play':'播放'
       btn.setAttribute('aria-pressed','false')
     }
-    const btn=button(parent,'播放',()=>{
+    const btn=button(parent,en?'Play':'播放',()=>{
       if (timer) return stop()
       players.forEach(fn=>fn())
       if (state[p.bind]>=p.max) set(p.bind,p.min)
-      btn.textContent='暂停'
+      btn.textContent=en?'Pause':'暂停'
       btn.setAttribute('aria-pressed','true')
       timer=setInterval(()=>{
         set(p.bind,state[p.bind]+p.step)
@@ -168,7 +168,9 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
   function build(parent,item) {
     const {tag,p,children}=item
     if(tag==='Use'){
-      cleanup.push(mount(item.page,evaluate,drawPlot,drawRelation,parent,true))
+      const child=mount(item.page,evaluate,drawPlot,drawRelation,parent,true,previous?.nested[nested.length],en)
+      nested.push(child)
+      cleanup.push(child)
       return
     }
     if(tag==='Plane'){
@@ -192,7 +194,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       return
     }
     if (['Band','Flow','Network','Matrix'].includes(tag))
-      return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls})
+      return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en})
     if(tag==='Divider') return element(parent,'hr')
     if(tag==='Image'){
       const img=element(parent,'img')
@@ -307,7 +309,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       return
     }
     if (tag==='Reset') {
-      button(parent,p.label??'重置',()=>{
+      button(parent,p.label??(en?'Reset':'重置'),()=>{
         players.forEach(stop=>stop())
         Object.assign(state,initial)
         refresh()
@@ -362,10 +364,11 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
   document.addEventListener('visibilitychange',hide)
   window.addEventListener('pagehide',stop)
   refresh()
-  return ()=>{
+  const dispose=()=>{
     stop()
     cleanup.forEach(fn=>fn())
     document.removeEventListener('visibilitychange',hide)
     window.removeEventListener('pagehide',stop)
   }
+  return Object.assign(dispose,{state,nested})
 }

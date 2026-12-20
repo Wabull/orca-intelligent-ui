@@ -38,11 +38,12 @@ const required = {
   Line:'x1 y1 x2 y2', Dot:'x y r', Rect:'x y width height',Label:'x y text', Trace:'x y', Arc:'from to rise'
 }
 
-export function compile(source,params={},embedded=false) {
+export function compile(source,params={},embedded=false,localize) {
   if (Buffer.byteLength(source)>128*1024) throw Error('JSX exceeds 128 KiB')
   const program = parser.parse(source,{ecmaVersion:2022,locations:true})
   const root = program.body[0]?.expression
   if (program.body.length!==1 || root?.openingElement?.name.name!=='UI') throw Error('Expected one <UI> root')
+  localize?.(root)
   const initial = {pi:Math.PI,e:Math.E}
   const names = new Set(Object.keys(initial))
   const derived = []
@@ -98,7 +99,7 @@ export function compile(source,params={},embedded=false) {
       let template
       try { template=basicSource(id) } catch { fail('Unknown basic component') }
       if(typeof template!=='string') fail('Unknown basic component')
-      const page=compile(template,args,true)
+      const page=compile(template,args,true,localize)
       return {tag,page}
     }
     const allowed = tags[tag].split(' ')

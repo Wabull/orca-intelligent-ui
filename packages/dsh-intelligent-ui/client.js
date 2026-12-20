@@ -7106,11 +7106,12 @@ function evaluate(tree,state,text=false) {
     default: throw Error('Unknown operation')
   }
 }
-function compile(source,params={},embedded=false) {
+function compile(source,params={},embedded=false,localize) {
   if (new TextEncoder().encode(source).length>128*1024) throw Error('JSX exceeds 128 KiB')
   const program = parser.parse(source,{ecmaVersion:2022,locations:true})
   const root = program.body[0]?.expression
   if (program.body.length!==1 || root?.openingElement?.name.name!=='UI') throw Error('Expected one <UI> root')
+  localize?.(root)
   const initial = {pi:Math.PI,e:Math.E}
   const names = new Set(Object.keys(initial))
   const derived = []
@@ -7166,7 +7167,7 @@ function compile(source,params={},embedded=false) {
       let template
       try { template=basicSource(id) } catch { fail('Unknown basic component') }
       if(typeof template!=='string') fail('Unknown basic component')
-      const page=compile(template,args,true)
+      const page=compile(template,args,true,localize)
       return {tag,page}
     }
     const allowed = tags[tag].split(' ')
@@ -7450,13 +7451,13 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
   observer.observe(chart)
   cleanup.push(()=>observer.disconnect())
 }
-function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls}) {
+function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en}) {
   if(tag==='Matrix'){
     const figure=element(parent,'figure')
     figure.className='matrix'
     const stack=element(figure,'div')
     stack.setAttribute('role','img')
-    stack.setAttribute('aria-label',p.label+' · '+p.layers+' 层 · '+p.pattern.join(' / '))
+    stack.setAttribute('aria-label',p.label+' · '+p.layers+(en?(p.layers===1?' layer':' layers'):' 层')+' · '+p.pattern.join(' / '))
     for(let i=0;i<p.layers;i++){
       const plane=element(stack,'div')
       const shift=p.layers===1?0:22*i/(p.layers-1)
@@ -7533,7 +7534,7 @@ function drawRelation(parent,tag,p,{element,updates,read,format,color,children,c
     return
   }
   if(tag==='Band' && p.cells>1 && !p.slim && !parent.lastElementChild?.matches('.band,.keys'))
-    element(parent,'small','实色表示本行标出的数量，灰色表示剩余部分。')
+    element(parent,'small',en?'Color shows the amount in each row. Gray shows the remainder.':'实色表示本行标出的数量，灰色表示剩余部分。')
   const root=element(parent,'div')
   root.className=tag.toLowerCase()
   updates.push(()=>root.style.setProperty('--ink',color(read(p.color??1))))
@@ -7614,12 +7615,12 @@ function drawRelation(parent,tag,p,{element,updates,read,format,color,children,c
     })
   }
 }
-function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false) {
+function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false,previous,en=false) {
   const main = container ?? document.querySelector('main')
-  const state = {...initial}
+  const state = {...initial,...previous?.state}
   const read = tree=>evaluate(tree,state)
   const updates = []
-  const players = [], cleanup = []
+  const players = [], cleanup = [], nested = []
   const ns = {math:'http://www.w3.org/1998/Math/MathML', svg:'http://www.w3.org/2000/svg'}
   const format = v=>typeof v==='string' ? v : Number.isFinite(v) ? String(+v.toPrecision(7)) : '—'
   const palette = ['#087a77','#c25a23','#565ccc','#a83672','#3073ab']
@@ -7658,14 +7659,14 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
     const stop=()=>{
       clearInterval(timer)
       timer=null
-      btn.textContent='播放'
+      btn.textContent=en?'Play':'播放'
       btn.setAttribute('aria-pressed','false')
     }
-    const btn=button(parent,'播放',()=>{
+    const btn=button(parent,en?'Play':'播放',()=>{
       if (timer) return stop()
       players.forEach(fn=>fn())
       if (state[p.bind]>=p.max) set(p.bind,p.min)
-      btn.textContent='暂停'
+      btn.textContent=en?'Pause':'暂停'
       btn.setAttribute('aria-pressed','true')
       timer=setInterval(()=>{
         set(p.bind,state[p.bind]+p.step)
@@ -7784,7 +7785,9 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
   function build(parent,item) {
     const {tag,p,children}=item
     if(tag==='Use'){
-      cleanup.push(mount(item.page,evaluate,drawPlot,drawRelation,parent,true))
+      const child=mount(item.page,evaluate,drawPlot,drawRelation,parent,true,previous?.nested[nested.length],en)
+      nested.push(child)
+      cleanup.push(child)
       return
     }
     if(tag==='Plane'){
@@ -7808,7 +7811,7 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
       return
     }
     if (['Band','Flow','Network','Matrix'].includes(tag))
-      return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls})
+      return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en})
     if(tag==='Divider') return element(parent,'hr')
     if(tag==='Image'){
       const img=element(parent,'img')
@@ -7923,7 +7926,7 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
       return
     }
     if (tag==='Reset') {
-      button(parent,p.label??'重置',()=>{
+      button(parent,p.label??(en?'Reset':'重置'),()=>{
         players.forEach(stop=>stop())
         Object.assign(state,initial)
         refresh()
@@ -7978,12 +7981,13 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
   document.addEventListener('visibilitychange',hide)
   window.addEventListener('pagehide',stop)
   refresh()
-  return ()=>{
+  const dispose=()=>{
     stop()
     cleanup.forEach(fn=>fn())
     document.removeEventListener('visibilitychange',hide)
     window.removeEventListener('pagehide',stop)
   }
+  return Object.assign(dispose,{state,nested})
 }
 return (function client(React,compile,templates,demos,aliases,css,mount,evaluate,drawPlot,drawRelation) {
   function parse(code) {

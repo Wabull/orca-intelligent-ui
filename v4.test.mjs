@@ -23,16 +23,33 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.2.0')
+    assert.equal(catalog.version,'4.2.1')
     assert(catalog.samples.includes('linked-controls'))
     assert.equal(catalog.samples.length,catalog.enumLabels.length)
     assert.equal(JSON.parse(readFileSync('orca-plugin.json','utf8')).contributes.settings[0].default,catalog.samples[0])
     for(const id of catalog.samples) assert((await methods.preview({id,sample:true})).ok)
     assert(!(await methods.preview({id:'../deploy',sample:true})).ok)
+    const en=(await methods.catalog({lang:'en'})).value
+    assert.equal(en.items.length,15)
+    for(const item of en.items){
+      const {page}=(await methods.preview({id:item.example.use,basic:true,lang:'en'})).value
+      assert.equal(item.title,page.ui.p.title)
+      assert.doesNotMatch(JSON.stringify(page),/[一-鿿]/)
+    }
+    for(const id of en.samples){
+      const {page}=(await methods.preview({id,sample:true,lang:'en'})).value
+      assert.doesNotMatch(JSON.stringify(page),/[一-鿿]/)
+    }
+    const heading={id:'heading',basic:true,lang:'en',params:{caption:'已完成'}}
+    assert.match(JSON.stringify((await methods.preview(heading)).value.page),/已完成/)
+    const {reuse}=await import('./intelligent-ui/engine/library.mjs')
+    assert.match(reuse('interval-relation'),/区间关系/)
+    assert.doesNotMatch(reuse('interval-relation'),/<select|orca.settings/)
     const id='window',source=readFileSync('intelligent-ui/basic/interval-relation.jsx','utf8').replace('区间关系','个人区间')
     assert((await methods.add({id,source})).ok)
     const preview=(await methods.preview({id})).value
     assert.equal(preview.page.initial.shift,2)
+    assert.deepEqual((await methods.preview({id,lang:'en'})).value,preview)
     assert(!(await methods.archive({id,source:'stale'})).ok)
     assert((await methods.archive({id,source:preview.source})).ok)
     assert.equal((await methods.catalog()).value.items.length,catalog.items.length)

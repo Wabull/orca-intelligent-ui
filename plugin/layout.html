@@ -8,6 +8,7 @@ h1{font-size:18px;letter-spacing:-.5px;margin:0}
 header span{background:var(--surface);padding:3px 8px;border-radius:6px}
 details label{display:block;margin-top:12px}
 select,textarea,input:not([type=range]){background:var(--surface);color:var(--fg);border:1px solid var(--rule);border-radius:8px;padding:8px;width:100%;font:inherit}
+header #language{width:auto;margin-left:auto;padding:4px 6px;font-size:12px;cursor:pointer}
 option{background:var(--bg)}
 textarea{resize:vertical;font:12px/1.5 monospace}
 button{padding:6px 10px;font-size:12px}
@@ -40,7 +41,10 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.2.0</span></header>
+<header><h1>Intelligent UI</h1><span>v4.2.1</span>
+<select id="language" title="Language / 语言" aria-label="Language / 语言" disabled>
+<option value="auto">Auto · 自动</option><option value="zh">中文</option><option value="en">English</option>
+</select></header>
 <div id="status" role="status">Loading…</div>
 <details id="help">
 <summary id="helpTitle"></summary>
@@ -87,7 +91,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <script>
 /*engine*/
 const $=id=>document.getElementById(id)
-const zh=orca.locale?.startsWith('zh')
+let zh=orca.locale?.startsWith('zh')
 const t=(en,cn)=>zh?cn:en
 const labels={
   helpTitle:['Help · Setup and everyday use','使用帮助 · 首次接入与日常使用'],
@@ -102,7 +106,7 @@ const labels={
   importHelp:['Advanced → Import a template → Fill example → Save to Advanced. Then ask the agent to show 80% using project-progress.','切到「进阶」，打开「导入进阶组件 → 填入示例 → 存入进阶区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「进阶」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.2.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.2.0。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.2.1. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.2.1。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
@@ -116,7 +120,15 @@ const labels={
   install:['Install / upgrade skill','安装或升级共享技能'],
   next:['Use Node 22+. Enable Inline visuals. Optional MCP in Settings → MCP servers → From plugins. Start a new chat.','需要 Node 22+。开启内联可视化。可在设置 → MCP 服务器 → 来自插件中启用 MCP，再新建聊天。']
 }
-for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
+async function localize(){
+  const saved=await orca.settings.get('language')
+  $('language').value=['zh','en'].includes(saved)?saved:'auto'
+  zh=$('language').value==='auto'?orca.locale?.startsWith('zh'):$('language').value==='zh'
+  document.documentElement.lang=t('en','zh')
+  $('items').setAttribute('aria-label',t('Templates','组件与示例'))
+  $('key').setAttribute('aria-label',t('Template ID','组件名'))
+  for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
+}
 let group='basic',catalog,first,dispose,active,serial=0,confirming=false,temporary=[],attempt=0
 const status=msg=>$('status').textContent=msg
 const run=fn=>async()=>{try{await fn()}catch(e){status(e.message)}}
@@ -125,7 +137,7 @@ async function request(name,data){
   if(!res.ok) throw Error(res.error)
   return res.value
 }
-async function preview(){
+async function preview(previous){
   const n=++serial
   active=null
   $('export').open=false
@@ -143,9 +155,9 @@ async function preview(){
   const sample=group==='demo'
   $('export').hidden=!local||!id
   if(!id)return
-  const {page,source}=group==='draft'?{page:temporary[id]}:await request('preview',{id,sample})
+  const {page,source}=group==='draft'?{page:temporary[id]}:await request('preview',{id,sample,basic:group==='basic',lang:t('en','zh')})
   if(n!==serial)return
-  dispose=mount(page,evaluate,drawPlot,drawRelation)
+  dispose=mount(page,evaluate,drawPlot,drawRelation,undefined,false,previous,!zh)
   active={id,source}
   $('remove').hidden=!local
   $('remove').textContent=t('Archive','移出组件库')
@@ -160,7 +172,7 @@ async function preview(){
     $('download').hidden=!orca.files?.saveAs
   }
 }
-async function show(next,target){
+async function show(next,target,previous){
   group=next
   const {samples,items}=catalog
   const library=group==='basic'||group==='advanced'
@@ -196,17 +208,29 @@ async function show(next,target){
   select.hidden=!select.length
   if(target)select.value=target
   if(select.selectedIndex<0 && select.length)select.selectedIndex=0
-  await preview()
+  await preview(previous)
 }
-async function refresh(next=group,target=$('items').value){
-  catalog=await request('catalog',{})
+async function refresh(next=group,target=$('items').value,previous){
+  await localize()
+  catalog=await request('catalog',{lang:t('en','zh')})
+  $('result').textContent=temporary.length?t('Local previews · ','已恢复预览 · ')+temporary.length:''
   first=await orca.settings.get('sample')
   const {version}=catalog
   status(version?'Skill '+version:t('Skill not installed','技能未安装'))
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.2.0'
-  await show(next,target || (next==='basic'?'interval-relation':''))
+  $('setup').open=version!=='4.2.1'
+  await show(next,target || (next==='basic'?'interval-relation':''),previous)
+  $('language').disabled=false
 }
+$('language').onchange=run(async()=>{
+  $('language').disabled=true
+  try {
+    await orca.settings.set('language',$('language').value)
+    await refresh(group,$('items').value,active?.id===$('items').value?dispose:undefined)
+  } finally {
+    $('language').disabled=false
+  }
+})
 $('caption').onclick=run(()=>show('basic'))
 $('examples').onclick=run(()=>show('demo'))
 $('temporary').onclick=run(()=>show('draft'))
@@ -249,11 +273,11 @@ $('example').onclick=()=>{
     return
   }
   $('key').value='project-progress'
-  $('src').value=`<UI title="项目进度">
+  $('src').value=`<UI title="${t('Project progress','项目进度')}">
   <Param name="done" value={65}/>
   <State name="progress" initial={done}/>
-  <Band label="已完成" value={progress} max={100} unit="%"/>
-  <Slider label="进度" bind="progress" min={0} max={100} unit="%"/>
+  <Band label="${t('Completed','已完成')}" value={progress} max={100} unit="%"/>
+  <Slider label="${t('Progress','进度')}" bind="progress" min={0} max={100} unit="%"/>
 </UI>`
 }
 $('copy').onclick=async()=>{

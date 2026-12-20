@@ -1,6 +1,6 @@
 # Intelligent UI · Orca & DeepSeek Harness
 
-[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.0) · [JSX reference](intelligent-ui/references/jsx.md)
+[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.1) · [JSX reference](intelligent-ui/references/jsx.md)
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
@@ -8,9 +8,13 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**4.2.0** ships [15 basic components](intelligent-ui/basic) and [10 separate demos](examples) for both hosts. Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
+**Orca 4.2.1 · DeepSeek Harness 4.2.0** — The plugin ships [15 basic components](intelligent-ui/basic) and [10 separate demos](examples) for both hosts. Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
 
 > Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
+
+## Language
+
+Use **Auto / 中文 / English** at the top of the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and applies to the panel and bundled previews only. It does not affect chat figures or personal templates.
 
 ## DeepSeek Harness
 
@@ -32,14 +36,14 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.0.tgz
 
 ## Orca
 
-[Orca directory](https://www.onorca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.0/Intelligent-UI-4.2.0.zip)
+[Orca directory](https://www.onorca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.1/Intelligent-UI-4.2.1.zip)
 
-> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.2.0. Sidebar previews work without the skill.
+> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.2.1. Sidebar previews work without the skill.
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.2.0`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.2.1`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.2.0
+   orca plugin install lyh20073/orca-intelligent-ui@v4.2.1
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.

@@ -1,11 +1,11 @@
 // Keep labels in normal HTML so they wrap and remain legible on a narrow screen.
-export function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls}) {
+export function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en}) {
   if(tag==='Matrix'){
     const figure=element(parent,'figure')
     figure.className='matrix'
     const stack=element(figure,'div')
     stack.setAttribute('role','img')
-    stack.setAttribute('aria-label',p.label+' · '+p.layers+' 层 · '+p.pattern.join(' / '))
+    stack.setAttribute('aria-label',p.label+' · '+p.layers+(en?(p.layers===1?' layer':' layers'):' 层')+' · '+p.pattern.join(' / '))
     for(let i=0;i<p.layers;i++){
       const plane=element(stack,'div')
       const shift=p.layers===1?0:22*i/(p.layers-1)
@@ -82,7 +82,7 @@ export function drawRelation(parent,tag,p,{element,updates,read,format,color,chi
     return
   }
   if(tag==='Band' && p.cells>1 && !p.slim && !parent.lastElementChild?.matches('.band,.keys'))
-    element(parent,'small','实色表示本行标出的数量，灰色表示剩余部分。')
+    element(parent,'small',en?'Color shows the amount in each row. Gray shows the remainder.':'实色表示本行标出的数量，灰色表示剩余部分。')
   const root=element(parent,'div')
   root.className=tag.toLowerCase()
   updates.push(()=>root.style.setProperty('--ink',color(read(p.color??1))))
