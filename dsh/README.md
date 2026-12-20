@@ -1,4 +1,4 @@
-# Intelligent UI · DeepSeek Harness 4.3.1
+# Intelligent UI · DeepSeek Harness 4.3.2
 
 声明的 DSH 宿主范围为 `>=0.2.2-rc.2 <0.4.0-0`，包含 0.3.x 预发布版。下限取自 [DSH 首次声明聊天代码块插槽的版本](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.2/packages/client/ui-chat/src/client/apply.ts)。未来版本仍需保留该接口。与 Orca 共用受限 JSX 编译器、表达式、图例和绘图引擎。两个宿主的安装包各自独立。
 
@@ -31,6 +31,8 @@ dsh plugin --profile desktop add "link:$path"
 ```
 
 正常退出并重开桌面端。在「插件 → 已安装」检查 dsh-intelligent-ui 的开关和运行状态。移除时使用插件管理器或 `dsh plugin --profile desktop remove dsh-intelligent-ui`。
+
+在「插件 → 已安装 → dsh-intelligent-ui」的「来源信息」下方打开「版本」区。启用自定义插件索引后，可检查正式版、查看历史版本及兼容性、确认更新。自动更新默认关闭，开启后每天最多检查一次。详见[更新说明](../README.zh-CN.md#版本与更新)。
 
 ## 边界
 

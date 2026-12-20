@@ -44,7 +44,7 @@ test('Orca auto checks stay offline by default and during cooldown',async()=>{
   assert.equal((await methods.updates({action:'other'})).ok,false)
 })
 
-test('DSH uses its own update dialog, filters unsafe targets and runs opt-in updates once daily',async t=>{
+test('DSH shows updates only in bundle details, confirms exact targets and limits automatic updates',async t=>{
   const values=new Map(),cleanup=[],updates=[]
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
     getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)}})
@@ -54,10 +54,10 @@ test('DSH uses its own update dialog, filters unsafe targets and runs opt-in upd
   const target={version:'4.3.1',update:true,compatibility:{compatible:true},install:{spec}}
   const entry={name,installation:{installedVersion:'4.3.0'},versions:[
     {...target,version:'5.0.0-rc.1'},{...target,version:'4.5.0',compatibility:{compatible:false}},target]}
-  let Tab,state,checks=0,indexes=['https://example.org/existing']
+  let Section,state,checks=0,indexes=['https://example.org/existing']
   const ok=value=>({ok:true,value})
   const ctx={
-    slots:{inject:(_,f)=>f(),register:({name},f)=>{assert.equal(name,'plugins.tab');Tab=f}},
+    slots:{inject:(_,f)=>f(),register:({name},f)=>{assert.equal(name,'plugins.detail.section');Section=f}},
     effect:f=>cleanup.push(f()),inject:(_,f)=>f(ctx),
     remote:{pluginMarket:{
       listIndexes:async()=>ok(indexes.map(url=>({url}))),setIndexes:async urls=>{indexes=urls;return ok()},
@@ -70,22 +70,37 @@ test('DSH uses its own update dialog, filters unsafe targets and runs opt-in upd
   const mount=()=>registerUpdates(ctx,react,'4.3.0')
   mount()
   assert.equal(checks,0)
-  const render=()=>Tab({update:data=>updates.push(data)}).children
-  const check=()=>render()[3].children[0].props.onClick()
+  const detail=(pkg=name,kind='bundle')=>Section({subject:{kind,pkg:{name:pkg,installed:true}}})
+  assert.equal(detail('other'),null)
+  assert.equal(detail(name,'row'),null)
+  const flatten=node=>node?.tag?[node,...node.children.flatMap(flatten)]:[]
+  const controls=()=>flatten(detail().tag())
+  const click=label=>controls().find(el=>el.tag==='button' && el.children[0]===label).props.onClick()
+  const check=()=>click(state?.state && state.state!=='idle'?'Check again':'Check for updates')
   await check()
   assert.equal(state.state,'index')
   const setIndexes=ctx.remote.pluginMarket.setIndexes
   ctx.remote.pluginMarket.setIndexes=async()=>({ok:false,error:{message:'denied'}})
-  await render()[3].children[2].props.onClick()
+  await click('Add this index')
   assert.equal(state.state,'failed')
   assert.equal(checks,0)
   ctx.remote.pluginMarket.setIndexes=setIndexes
   await check()
-  await render()[3].children[2].props.onClick()
+  await click('Add this index')
   assert.deepEqual(indexes,['https://example.org/existing','https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json'])
-  render()[3].children[1].props.onClick()
-  assert.deepEqual(updates.pop(),{packageName:name,version:target.version,spec})
-  entry.installation.installedVersion=target.version='4.3.0'
+  assert.equal(state.versions.length,2)
+  click('Update')
+  click('Cancel')
+  assert.equal(updates.length,0)
+  click('Update')
+  target.install.spec=spec.replace(/a{40}$/,'b'.repeat(40))
+  await click('Confirm update')
+  assert.equal(updates.length,0)
+  assert.equal(state.state,'available')
+  click('Update')
+  await click('Confirm update')
+  assert.deepEqual(updates.pop(),[name,target.version,{spec:target.install.spec}])
+  target.version='4.3.0'
   await check()
   assert.equal(state.state,'current')
   target.version='4.3.1'
@@ -98,11 +113,11 @@ test('DSH uses its own update dialog, filters unsafe targets and runs opt-in upd
   assert.equal(state.state,'source')
   assert(state.migration.includes(spec))
   target.update=true
-  render()[4].children[0].props.onChange({target:{checked:true}})
+  controls().find(el=>el.tag==='input').props.onChange({target:{checked:true}})
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(state.state,'restart')
   mount()
   await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(checks,5)
+  assert.equal(checks,7)
   assert.deepEqual(updates,[[name,'4.3.1',{spec}]])
 })

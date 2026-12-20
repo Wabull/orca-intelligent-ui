@@ -1,6 +1,6 @@
 # Intelligent UI · Orca & DeepSeek Harness
 
-[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.3.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.3.1) · [JSX reference](intelligent-ui/references/jsx.md)
+[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.3.2](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.3.2) · [JSX reference](intelligent-ui/references/jsx.md)
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
@@ -8,12 +8,12 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.3.1 · DeepSeek Harness 4.3.1** — Both hosts share [15 basic components](intelligent-ui/basic) and [10 separate demos](examples). Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
+**Orca 4.3.2 · DeepSeek Harness 4.3.2** — Both hosts share [15 basic components](intelligent-ui/basic) and [10 separate demos](examples). Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
 
 | Host | Current version | Download / Index | Host range |
 | --- | --- | --- | --- |
-| Orca | **4.3.1** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.1/Intelligent-UI-4.3.1.zip) | Orca 1.4.314+ |
-| DeepSeek Harness | **4.3.1** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.1/dsh-intelligent-ui-4.3.1.tgz) · [Index](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
+| Orca | **4.3.2** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/Intelligent-UI-4.3.2.zip) | Orca 1.4.314+ |
+| DeepSeek Harness | **4.3.2** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/dsh-intelligent-ui-4.3.2.tgz) · [Index](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 
 > Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
 
@@ -28,7 +28,7 @@ Still in Chinese: the shared skill instructions and reference docs ([`SKILL.md`]
 Automatic updates are **off by default**. The option applies only to Intelligent UI. When enabled, each client checks on load and while open, at most once every 24 hours. Manual checks are always available.
 
 - **Orca** · Open **Version & updates** in the sidebar. **Check for updates** reads the latest stable GitHub release. **Update now** uses the Orca CLI for this plugin only. Use a version tag or the community catalog. Local folders need a one-time Git install. Orca keeps control of approvals, catalog timing and commit pins. After updating, reopen the panel. In automatic mode, known older shared skills are backed up and upgraded on open. In manual mode use **Set up chat**.
-- **DeepSeek Harness** · Open **Plugins → Intelligent UI**. Enable Custom Plugin Index and add the index below if needed. Manual updates open DSH's confirmation dialog. Automatic updates use DSH's manager for compatible stable releases pinned to commits in this repository. The preference is local to the client. Local links and TGZ files need a one-time switch to the indexed Git source. Older DSH builds without the plugin tab or update API can still use the TGZ.
+- **DeepSeek Harness** · Open **Plugins → Installed → dsh-intelligent-ui**. In **Version** below the source information, check for updates and expand the release history to see compatibility. Enable Custom Plugin Index and add the index below if needed. Confirm a manual update in place. DSH handles installation for compatible stable releases pinned to commits in this repository. Automatic updates are local to the client. Local links and TGZ files need a one-time switch to the indexed Git source. Older DSH builds without detail sections or the update API can still use the TGZ.
 
 ## DeepSeek Harness
 
@@ -40,24 +40,24 @@ Enable Custom Plugin Index under experimental plugins. In Discover, add the foll
 https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json
 ```
 
-Alternatively, download the [DSH package](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.1/dsh-intelligent-ui-4.3.1.tgz), run the command in the download folder, then restart the desktop app and open a new chat.
+Alternatively, download the [DSH package](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/dsh-intelligent-ui-4.3.2.tgz), run the command in the download folder, then restart the desktop app and open a new chat.
 
 ```sh
-dsh plugin --profile desktop add ./dsh-intelligent-ui-4.3.1.tgz
+dsh plugin --profile desktop add ./dsh-intelligent-ui-4.3.2.tgz
 ```
 
 [DSH build notes](dsh/README.md) · [Index guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)
 
 ## Orca
 
-[Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.1/Intelligent-UI-4.3.1.zip)
+[Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/Intelligent-UI-4.3.2.zip)
 
-> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.3.1. New chat figures have responsive padding on all sides. Existing HTML stays unchanged. Sidebar previews work without the skill.
+> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.3.2. New chat figures have responsive padding on all sides. Existing HTML stays unchanged. Sidebar previews work without the skill.
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.3.1`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.3.2`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.3.1
+   orca plugin install lyh20073/orca-intelligent-ui@v4.3.2
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.

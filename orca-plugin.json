@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "intelligent-ui",
   "name": "Intelligent UI",
-  "version": "4.3.1",
+  "version": "4.3.2",
   "description": "Interactive diagrams in Orca chat. Compose 15 reusable components, try 10 demos and share local templates with DeepSeek Harness. Install the shared skill from Set up chat.",
   "license": "MIT",
   "homepage": "https://orca.dev/plugins/lyh20073/orca-intelligent-ui",

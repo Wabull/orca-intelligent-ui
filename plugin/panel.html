@@ -182,7 +182,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.3.1</span>
+<header><h1>Intelligent UI</h1><span>v4.3.2</span>
 <select id="language" title="Language / 语言" aria-label="Language / 语言" disabled>
 <option value="auto">Auto · 自动</option><option value="zh">中文</option><option value="en">English</option>
 </select></header>
@@ -933,7 +933,7 @@ const labels={
   importHelp:['Advanced → Import a template → Fill example → Save to Advanced. Then ask the agent to show 80% using project-progress.','切到「进阶」，打开「导入进阶组件 → 填入示例 → 存入进阶区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「进阶」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.3.1. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.3.1。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.3.2. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.3.2。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
@@ -1092,7 +1092,7 @@ async function refresh(next=group,target=$('items').value,previous){
   status(version?'Skill '+version:t('Skill not installed','技能未安装'))
   if(catalog.retained)status(t('Skill upgrade failed. Review your local files.','共享技能升级失败，请检查本地文件。'))
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.3.1'
+  $('setup').open=version!=='4.3.2'
   await show(next,target || (next==='basic'?'interval-relation':''),previous)
   $('language').disabled=false
 }
