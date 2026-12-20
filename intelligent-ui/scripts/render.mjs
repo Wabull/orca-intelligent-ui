@@ -145,11 +145,12 @@ async function generate() {
         html=(await import('../engine/library.mjs')).reuse(spec.use,spec.params)
       } else html=legacy(spec)
     }
-    return reply ? html.replace('</style>',`
+    const inline=reply ? `
       main>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       main,main section,main .panel,main .show{gap:9px}
-      main>figure{max-width:520px}
-      </style>`) : html
+      main>figure{width:min(100%,520px);margin-inline:auto}
+    ` : ''
+    return html.replace('</style>',`main{padding:clamp(10px,2.4vw,16px)}${inline}</style>`)
   }
 
   const input=raw.trim()

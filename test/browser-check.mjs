@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync,readFileSync,rmSync } from 'node:fs'
+import { copyFileSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,6 +13,10 @@ function orca(...args) {
 }
 function runChecks(name) {
   const all=sel=>document.querySelectorAll(sel)
+  const main=document.querySelector('main')
+  const style=getComputedStyle(main)
+  const pads=['Top','Right','Bottom','Left'].map(side=>parseFloat(style['padding'+side]))
+  if(Math.min(...pads)<10 || Math.max(...pads)>16 || new Set(pads).size!==1)throw Error('Missing Orca insets')
   const button=i=>all('button')[i].click()
   const text=snippet=>{ if (!document.body.innerText.includes(snippet)) throw Error('Missing '+snippet) }
   const slider=(i,value)=>{
@@ -191,11 +195,48 @@ function runChecks(name) {
   return 'passed'
 }
 
+async function checkDsh(){
+  const host=document.querySelector('article'), root=host.shadowRoot
+  const section=root.querySelector('section')
+  for(const width of [1320,800,320,1000]){
+    host.style.width=width+'px'
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    const bounds=host.getBoundingClientRect()
+    for(const el of [section,root.querySelector('.flow'),root.querySelector('.network'),root.querySelector('figure>svg')]){
+      const r=el.getBoundingClientRect()
+      if(Math.abs(r.left+r.right-bounds.left-bounds.right)>1 || r.width>width || r.width<Math.min(280,width*.8))
+        throw Error('Off-center DSH layout at '+width)
+    }
+    if(section.scrollWidth>section.clientWidth || section.clientWidth>960 || section.clientWidth<Math.min(width*.8,900))
+      throw Error('Unexpected DSH width at '+width)
+    const flow=root.querySelector('ol')
+    if((getComputedStyle(flow).flexDirection==='column')!==(width<520))throw Error('Flow did not reflow')
+    const net=root.querySelector('.network')
+    const start=net.querySelector('path').getPointAtLength(0)
+    if(Math.abs(start.x-net.clientWidth/2)>1)throw Error('Detached DSH edge')
+  }
+  return 'passed'
+}
+
 const dir=mkdtempSync(join(tmpdir(),'intelligent-ui-browser-'))
 const renderer=process.argv[2]??'intelligent-ui/scripts/render.mjs'
 const page=orca('tab','create','--url','about:blank').browserPageId
 assert(page)
 try {
+  const dsh=join(dir,'dsh.html')
+  copyFileSync('packages/dsh-intelligent-ui/client.js',join(dir,'client.js'))
+  writeFileSync(dsh,`<!doctype html><meta charset="utf-8"><article></article>
+    <script>window.__ModuleLoader__={load:e=>window.entry=e}</script>
+    <script src="client.js"></script>
+    <script>
+    const react={useRef:()=>({current:document.querySelector('article')}),useLayoutEffect:f=>f(),createElement:()=>null}
+    entry.factory(()=>react).apply({slots:{inject:(_,f)=>f(),register:(_,Figure)=>Figure({code:
+      '<UI title="Layout"><Flow steps="One|Two|Three|Four"/><Network layout="layers" label="Graph"><Layer><Node label="Top"/></Layer><Layer><Node label="A"/><Node label="B"/></Layer></Network><Diagram width={360} height={100} label="Line"><Line x1={10} y1={10} x2={350} y2={90}/></Diagram></UI>'
+    })}})
+    </script>`)
+  orca('goto','--page',page,'--url',pathToFileURL(dsh).href)
+  assert.equal(orca('eval','--page',page,'--expression','('+checkDsh.toString()+')()').result,'passed')
+  console.log('DSH responsive layout passed')
   const generate=(...args)=>execFileSync(process.execPath,[renderer,...args],{
     encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}
   })

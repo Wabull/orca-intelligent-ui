@@ -30,12 +30,16 @@ for(const name of JSON.parse(read('../orca-plugin.json')).contributes.settings.f
   demos[name]=read('../examples/'+name+'.jsx')
   compile(demos[name])
 }
-const css=read('../intelligent-ui/engine/theme.css').replace('body{',':host{').replace('main,','section,')+`
-  :host{display:block;--background:transparent;--foreground:var(--dsw-alias-label-primary,inherit);
+const css=read('../intelligent-ui/engine/theme.css').replace('body{',':host{').replace('main,','section,').replace('@media(', '@container (')+`
+  :host{display:block;width:100%;container-type:inline-size;--background:transparent;--foreground:var(--dsw-alias-label-primary,inherit);
     --muted-foreground:var(--dsw-alias-label-secondary,currentColor);
     --muted:color-mix(in srgb,currentColor 7%,transparent);--border:color-mix(in srgb,currentColor 24%,transparent)}
   button[aria-pressed=true]{background:#15645f;color:white;border-color:#15645f}
-  section{gap:10px;max-width:700px}figure{max-width:520px}
+  section{width:min(100%,65% + 220px,960px);margin-inline:auto;padding:clamp(8px,1.5cqi,16px);
+    gap:clamp(10px,1.2cqi,14px);font-size:clamp(14px,1.4cqi,16px)}
+  section>h2{font-size:1.2em}
+  .flow,.network,figcaption{font-size:.9375em}
+  figure:has(>svg,>.plane){width:min(100%,640px);margin-inline:auto}
 `
 // Bundle only the declarative compiler and the two vendored parsers. No Node APIs in chat.
 const compiler=read('../intelligent-ui/engine/compiler.mjs')
