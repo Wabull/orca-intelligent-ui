@@ -137,6 +137,22 @@ figure:has(>.network){container-type:inline-size;width:100%}
 .plane>div{position:absolute;bottom:0;left:0;background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}
 .plane>div:after{content:"";position:absolute;right:-6px;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--ink)}
 
+.scroll{overflow-x:auto;min-width:0}
+.comparison{min-width:0}
+.comparison input{height:34px;padding:6px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--rule);border-radius:8px;cursor:text}
+.comparison table{width:100%;border-collapse:collapse;font-size:13px}
+.comparison caption{text-align:start;padding:8px 0;font-weight:600}
+.comparison :is(td,th){padding:7px 10px;border-bottom:1px solid var(--rule);text-align:start;min-width:5em}
+.comparison thead,.comparison .selected{background:var(--surface)}
+.comparison .selected{box-shadow:inset 3px 0 var(--tone);font-weight:600}
+button[role=switch][aria-checked=true]{background:#15645f;color:white;border-color:#15645f}
+
+:where(main,section):has(>.iui-export){position:relative}
+:where(main,section):has(>.iui-export)>h2{padding-inline-end:94px}
+.iui-export{position:absolute;right:6px;top:6px;display:flex;gap:4px;opacity:.4;z-index:2}
+.iui-export:is(:hover,:focus-within){opacity:1}
+.iui-export button{padding:3px 7px;font-size:11px;border-radius:8px;background:var(--surface);color:var(--fg)}
+
 body{--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
 header,nav{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
 header{padding:4px 0 0}
@@ -163,7 +179,10 @@ nav button[aria-pressed=true]{background:transparent;color:var(--fg);font-weight
 .switch{display:flex;gap:6px;margin-bottom:10px}
 .switch button{flex:1;border-radius:9px;font-weight:600}
 .switch button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
-#status{color:var(--sub);margin:6px 0 18px;white-space:pre-wrap}
+#preflight{margin:4px 0 14px;font-size:12px}
+#preflight summary{padding:6px 0}
+#preflight p{margin:5px 0}
+#status{color:var(--sub);margin:6px 0;white-space:pre-wrap}
 #updates{margin-bottom:14px}
 #updates label{display:flex;align-items:center;gap:8px;cursor:pointer}
 #automatic{width:16px;height:16px;flex:none}
@@ -182,11 +201,14 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.3.2</span>
+<header><h1>Intelligent UI</h1><span>v4.4.0</span>
 <select id="language" title="Language / 语言" aria-label="Language / 语言" disabled>
 <option value="auto">Auto · 自动</option><option value="zh">中文</option><option value="en">English</option>
 </select></header>
 <div id="status" role="status">Loading…</div>
+<details id="preflight"><summary id="readiness"></summary>
+<p id="inlineCheck"></p><button id="tryCopy"></button>
+<p id="tryResult" role="status"></p></details>
 <details id="updates">
 <summary id="updateTitle"></summary>
 <div class="row"><button id="checkVersion"></button><button id="updateNow" hidden></button></div>
@@ -238,6 +260,120 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <details id="setup"><summary id="setupTitle"></summary>
 <p id="note"></p><button id="install"></button><p id="next"></p></details>
 <script>
+function exportTools(main,en){
+  const bar=document.createElement('div')
+  bar.className='iui-export'
+  main.append(bar)
+  const svgNS='http://www.w3.org/2000/svg'
+  const snapshot=()=>{
+    const width=Math.ceil(main.getBoundingClientRect().width)+Math.max(0,
+      ...Array.from(main.querySelectorAll('.scroll'),el=>el.scrollWidth-el.clientWidth))
+    const height=main.scrollHeight
+    if(!width || !height || width*height>16000000 || Math.max(width,height)>16000)throw Error('size')
+    const copy=main.cloneNode(true)
+    copy.querySelector('.iui-export').remove()
+    const keys=('display position top left right bottom width height padding margin box-sizing overflow opacity '+
+      'border border-radius color background-color background-image box-shadow font-family font-size font-weight '+
+      'font-style line-height text-align white-space letter-spacing overflow-wrap vertical-align text-decoration '+
+      'flex-direction flex-wrap align-items align-self justify-content justify-self gap grid-template-columns '+
+      'grid-column grid-row list-style border-collapse text-anchor fill stroke stroke-width stroke-dasharray '+
+      'vector-effect z-index accent-color').split(' ')
+    const sources=[main,...main.querySelectorAll('*')]
+    const targets=[copy,...copy.querySelectorAll('*')]
+    for(const [i,el] of targets.entries()){
+      const src=sources[i],style=getComputedStyle(src)
+      if(src.localName==='input')el.setAttribute('value',src.value)
+      for(const key of keys){
+        const value=style.getPropertyValue(key)
+        if(!value || value.includes('url('))continue
+        if(src.namespaceURI===svgNS && key!=='display' && /^(width|height|top|left|bottom|right|position|background.*|border.*)$/.test(key))continue
+        el.style.setProperty(key,value)
+      }
+      if(src.namespaceURI===svgNS && src.localName==='svg' && !src.ownerSVGElement){
+        el.setAttribute('width',src.clientWidth)
+        el.setAttribute('height',src.clientHeight)
+      }
+      if(src.matches('button'))el.style.whiteSpace='nowrap'
+      if(src.matches('.scroll')){
+        el.style.overflow='visible'
+        el.style.width=src.scrollWidth+'px'
+      }
+      if(src.closest('table') && src.localName!=='table'){
+        el.style.width='auto'
+        el.style.height='auto'
+      }
+      if(src.matches('table')){
+        el.style.height='auto'
+        el.style.borderSpacing='0'
+      }
+      if(src.matches('.flow li+li')) {
+        const arrow=document.createElement('span')
+        const vertical=getComputedStyle(src.parentElement).flexDirection==='column'
+        arrow.textContent=vertical?'↓':'→'
+        arrow.style.cssText='position:absolute;width:24px;text-align:center;'+(vertical?'bottom:100%;left:calc(50% - 12px)':'right:100%')
+        el.prepend(arrow)
+      }
+    }
+    copy.querySelectorAll('script,style,[hidden]').forEach(el=>el.remove())
+    if(main.querySelector('h2')?.clientHeight===1)copy.querySelector('h2').remove()
+    copy.style.margin='0'
+    copy.style.width=width+'px'
+    const svg=document.createElementNS(svgNS,'svg')
+    const pad=12
+    const w=width+2*pad,h=height+2*pad
+    svg.setAttribute('width',w)
+    svg.setAttribute('height',h)
+    svg.setAttribute('viewBox','0 0 '+w+' '+h)
+    const bg=document.createElementNS(svgNS,'rect')
+    bg.setAttribute('width','100%');bg.setAttribute('height','100%')
+    const [r,g,b]=getComputedStyle(main).color.match(/[\d.]+/g).map(Number)
+    bg.setAttribute('fill',.3*r+.59*g+.11*b>140?'#191b20':'#fff')
+    const content=document.createElementNS(svgNS,'foreignObject')
+    for(const [k,v] of Object.entries({x:pad,y:pad,width,height}))content.setAttribute(k,v)
+    content.append(copy)
+    svg.append(bg,content)
+    return {xml:new XMLSerializer().serializeToString(svg),w,h}
+  }
+  async function download(type){
+    await new Promise(requestAnimationFrame)
+    const {xml,w,h}=snapshot()
+    let blob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'})
+    if(type==='PNG'){
+      const image=new Image()
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)
+      await image.decode()
+      const scale=Math.min(2,16000/Math.max(w,h),Math.sqrt(16000000/(w*h)))
+      const canvas=document.createElement('canvas')
+      canvas.width=Math.ceil(w*scale)
+      canvas.height=Math.ceil(h*scale)
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+      blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+      if(!blob)throw Error('png')
+    }
+    const filename='intelligent-ui.'+type.toLowerCase()
+    if(window.orca?.files?.saveAs){
+      return window.orca.files.saveAs({suggestedName:filename,mimeType:blob.type.split(';')[0],data:await blob.arrayBuffer()})
+    }
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(blob)
+    a.download=filename
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  for(const type of ['PNG','SVG']){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=type
+    button.title=(en?'Export ':'导出 ')+type
+    button.onclick=async()=>{
+      button.disabled=true
+      try{await download(type);button.textContent=type}
+      catch{button.textContent=type+(en?' failed':' 失败')}
+      finally{button.disabled=false}
+    }
+    bar.append(button)
+  }
+}
 function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false,previous,en=false) {
   const main = container ?? document.querySelector('main')
   const state = {...initial,...previous?.state}
@@ -409,6 +545,14 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
     const {tag,p,children}=item
     if(tag==='Use'){
       const child=mount(item.page,evaluate,drawPlot,drawRelation,parent,true,previous?.nested[nested.length],en)
+      const inputs=Object.entries(item.links??{})
+      if(inputs.length)updates.push(()=>{
+        for(const [name,tree] of inputs){
+          const value=read(tree)
+          child.state[name]=Number.isFinite(value)?value:NaN
+        }
+        child.refresh()
+      })
       nested.push(child)
       cleanup.push(child)
       return
@@ -433,7 +577,7 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
       })
       return
     }
-    if (['Band','Flow','Network','Matrix'].includes(tag))
+    if (['Band','Flow','Network','Matrix','Graph','Sequence'].includes(tag))
       return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en})
     if(tag==='Divider') return element(parent,'hr')
     if(tag==='Image'){
@@ -503,6 +647,43 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
         if (key.mark!=='empty') swatch.style.background=color(key.color)
         if (key.opacity!==undefined) swatch.style.opacity=key.opacity
       }
+      return
+    }
+    if(tag==='Table'){
+      const box=element(parent,'div')
+      box.className='comparison'
+      const filter=p.filter && element(box,'input')
+      const scroll=element(box,'div')
+      scroll.className='scroll'
+      const table=element(scroll,'table')
+      element(table,'caption',p.label)
+      const head=element(element(table,'thead'),'tr')
+      for(const col of p.columns)element(head,'th',col).scope='col'
+      const body=element(table,'tbody')
+      const rows=p.rows.map(cells=>{
+        const row=element(body,'tr')
+        cells.forEach((v,i)=>element(row,i?'td':'th',v))
+        return row
+      })
+      if(filter){
+        filter.type='search'
+        filter.placeholder=en?'Filter rows':'筛选行'
+        filter.setAttribute('aria-label',filter.placeholder+' · '+p.label)
+        filter.oninput=()=>rows.forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(filter.value.trim().toLowerCase()))
+      }
+      if(p.active!==undefined)updates.push(()=>{
+        const active=read(p.active)
+        rows.forEach((row,i)=>row.classList.toggle('selected',i+1===active))
+      })
+      return
+    }
+    if(tag==='Toggle'){
+      const el=button(parent,p.label,()=>set(p.bind,1-state[p.bind]))
+      el.setAttribute('role','switch')
+      updates.push(()=>{
+        el.setAttribute('aria-checked',String(!!state[p.bind]))
+        el.textContent=p.label+' · '+(state[p.bind]?(en?'On':'开'):(en?'Off':'关'))
+      })
       return
     }
     if (tag==='Slider') {
@@ -604,15 +785,110 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
   document.addEventListener('visibilitychange',hide)
   window.addEventListener('pagehide',stop)
   refresh()
+  if(!embedded && main.querySelectorAll)exportTools(main,en)
   const dispose=()=>{
     stop()
     cleanup.forEach(fn=>fn())
     document.removeEventListener('visibilitychange',hide)
     window.removeEventListener('pagehide',stop)
   }
-  return Object.assign(dispose,{state,nested})
+  return Object.assign(dispose,{state,nested,refresh})
 }
 function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en}) {
+  if(tag==='Graph' || tag==='Sequence'){
+    const figure=element(parent,'figure')
+    const scroll=element(figure,'div')
+    scroll.className='scroll'
+    const svg=element(scroll,'svg',undefined,'svg')
+    svg.setAttribute('role','img')
+    svg.setAttribute('aria-label',p.label)
+    const add=(tag,attrs,text)=>{
+      const el=element(svg,tag,text,'svg')
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v)
+      return el
+    }
+    const text=(x,y,label,cap)=>{
+      const el=add('text',{x,y,'text-anchor':'middle',fill:'currentColor','font-size':13},label)
+      if(label.replace(/[^\x00-\x7f]/g,'xx').length*7>cap){
+        el.setAttribute('lengthAdjust','spacingAndGlyphs')
+        el.setAttribute('textLength',cap)
+      }
+    }
+    const seq=tag==='Sequence',n=p.nodes.length
+    const ranks=p.nodes.map(()=>0)
+    if(!seq){
+      // Longest path through the acyclic part. Arrange remaining cycles on a ring.
+      const degree=p.nodes.map(()=>0)
+      for(const [a,b] of p.edges)if(a!==b)degree[b]++
+      const queue=degree.flatMap((d,i)=>d?[]:[i])
+      for(const a of queue)for(const [u,v] of p.edges)if(u===a && u!==v){
+        ranks[v]=Math.max(ranks[v],ranks[u]+1)
+        if(!--degree[v])queue.push(v)
+      }
+      if(queue.length<n)ranks.fill(-1)
+    }
+    const ring=ranks[0]<0
+    const rows=Array.from({length:Math.max(...ranks)+1},(_,i)=>ranks.flatMap((r,j)=>r===i?[j]:[]))
+    const w=seq?n*128:ring?Math.max(340,n*72):Math.max(300,...rows.map(r=>r.length*130))
+    const h=seq?70+p.edges.length*56:ring?w*.78:rows.length*101+24
+    svg.setAttribute('viewBox','0 0 '+w+' '+h)
+    svg.style.cssText='display:block;width:100%;min-width:'+Math.round(w*.86)+'px;max-width:'+Math.round(w*1.35)+'px;margin:auto'
+    const coords=p.nodes.map((_,i)=>{
+      if(seq)return [64+i*128,26]
+      const a=i*2*Math.PI/n
+      if(ring)return [w/2+(w/2-64)*Math.sin(a),h/2-(h/2-54)*Math.cos(a)]
+      const row=rows[ranks[i]]
+      return [(row.indexOf(i)+.5)*w/row.length,57+ranks[i]*101]
+    })
+    if(seq)for(const [x] of coords)add('line',{x1:x,x2:x,y1:45,y2:h-8,stroke:'var(--sub)','stroke-dasharray':'4 5'})
+    const highlights=[],list=!seq && p.edges.some(e=>e[2])?element(figure,'ol'):null
+    p.edges.forEach(([a,b,label],i)=>{
+      let [x,y]=coords[a],[u,v]=coords[b]
+      if(seq)y=v=84+i*56
+      const ink=color(1),self=a===b
+      let d,angle,mx,my
+      if(self){
+        const side=seq && a===n-1?-1:1
+        if(seq){
+          d='M'+x+' '+y+'h'+48*side+'v16H'+x
+          u=x;v=y+16;angle=side===1?Math.PI:0;mx=x+side*25;my=y-7
+        }else{
+          d='M'+(x-14)+' '+(y-18)+'v-24h28v24'
+          u=x+14;v=y-18;angle=Math.PI/2;mx=x;my=y-45
+        }
+      }else{
+        const dx=u-x,dy=v-y
+        angle=Math.atan2(dy,dx)
+        const t=seq?0:Math.min(54/Math.abs(dx),18/Math.abs(dy))
+        const offset=!seq && p.edges.some(([c,d])=>c===b && d===a)?7:0
+        x+=t*dx-offset*Math.sin(angle);y+=t*dy+offset*Math.cos(angle)
+        u-=t*dx+offset*Math.sin(angle);v-=t*dy-offset*Math.cos(angle)
+        d='M'+x+' '+y+'L'+u+' '+v
+        mx=(x+u)/2;my=(y+v)/2-7
+      }
+      const path=add('path',{d,fill:'none',stroke:ink,'stroke-width':1.8})
+      add('path',{d:'M0 0L-9 -4L-9 4Z',fill:ink,transform:'translate('+u+' '+v+') rotate('+angle*180/Math.PI+')'})
+      if(seq){
+        text(mx,my,label||String(i+1),Math.max(84,Math.abs(u-x)-6))
+        highlights.push(path)
+      }else if(list)element(list,'li',p.nodes[a]+' → '+p.nodes[b]+(label?' · '+label:''))
+    })
+    p.nodes.forEach((label,i)=>{
+      const [x,y]=coords[i]
+      const box=add('rect',{x:x-54,y:y-18,width:108,height:36,rx:9,fill:'var(--surface)',stroke:color(1)})
+      text(x,y+4,label,96)
+      if(!seq)highlights.push(box)
+    })
+    if(p.active!==undefined)updates.push(()=>{
+      const active=read(p.active)
+      highlights.forEach((el,i)=>{
+        el.setAttribute('stroke',color(active===i+1?2:1))
+        el.setAttribute('stroke-width',active===i+1?3.5:1.5)
+      })
+    })
+    element(figure,'figcaption',p.label)
+    return
+  }
   if(tag==='Matrix'){
     const figure=element(parent,'figure')
     figure.className='matrix'
@@ -786,12 +1062,12 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
   svg.setAttribute('aria-label',[p.xLabel,p.yLabel,...children.map(line=>line.p.label)].filter(Boolean).join(' · '))
   const scale=p.logY?Math.log10:v=>v
   const bottom=scale(p.yMin), top=scale(p.yMax)
-  const lines=children.map(({p:line},i)=>{
+  const lines=children.map(({tag,p:line},i)=>{
     const label=element(legend,'span')
     const sample=element(label,'i')
     element(label,'span',line.label)
     const output=element(label,'b')
-    return {line,sample,output,index:i}
+    return {tag,line,label,sample,output,index:i}
   })
   function add(tag,attrs,text,host=svg) {
     const el=element(host,tag,text,'svg')
@@ -801,29 +1077,58 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
   const width=()=>Math.max(220,Math.floor(chart.clientWidth))
   const left=58, right=18, y0=22
   const compact=v=>v===0?'0':Math.abs(v)<0.001||Math.abs(v)>=10000?v.toExponential(1):String(+v.toPrecision(4))
-  let last
-  function draw() {
-    if (!chart.clientWidth) return
-    const w=width(), span=w-left-right
+  // Only expression dependencies invalidate the expensive sampled paths.
+  const deps=new Set()
+  function watch(tree){
+    if(!Array.isArray(tree))return
+    if(tree[0]==='get' && tree[1]!=='x')deps.add(tree[1])
+    else tree.forEach(watch)
+  }
+  for(const {line} of lines)Object.values(line).forEach(watch)
+  const keys=[...deps]
+  const nearest=(xs,x)=>{
+    let a=0,b=xs.length
+    while(a<b){
+      const mid=(a+b)>>1
+      if(xs[mid]<x)a=mid+1
+      else b=mid
+    }
+    return a && (a===xs.length || x-xs[a-1]<=xs[a]-x)?a-1:a
+  }
+  let last,markers,samples=[]
+  function draw(){
+    if(!chart.clientWidth)return
+    const w=width(),next=[w,...keys.map(k=>state[k])]
+    if(!last || next.some((v,i)=>!Object.is(v,last[i]))){
+      last=next
+      layout(w)
+    }
+    markers()
+  }
+  function layout(w) {
+    const span=w-left-right
     const height=Math.max(157,Math.min(300,Math.round(span/2.4)))
     const baseline=y0+height
     const xpx=x=>left+span*((x-p.xMin)/(p.xMax-p.xMin))
     const ypx=y=>y0+height*(1-(scale(y)-bottom)/(top-bottom))
     const inside=(x,y)=>x>=p.xMin && x<=p.xMax && y>=p.yMin && y<=p.yMax
-    const graphs=lines.map(({line,index})=>{
+    const graphs=[]
+    for(const item of lines){
+      const {line,label,index,sample}=item
+      label.hidden=line.when!==undefined && !read(line.when)
+      if(label.hidden)continue
       const stroke=color(read(line.color??index+1))
+      sample.style.background=stroke
       const y=x=>evaluate(line.y,{...state,x})
       const points=line.points??Array.from({length:241},(_,i)=>{
         const x=p.xMin+(p.xMax-p.xMin)*(i/240)
         return [x,y(x)]
       })
-      const picked=state[p.bind]
-      const value=p.bind ? (line.points?points.find(([x])=>x===picked)?.[1]:y(picked)) : undefined
-      return {points,stroke,value}
-    })
-    const key=JSON.stringify([w,graphs,state[p.bind]])
-    if (key===last) return
-    last=key
+      const xs=line.points?.map(pair=>pair[0])
+      graphs.push({...item,points,stroke,y,xs})
+    }
+    samples=graphs.length && graphs.every(g=>g.xs)?
+      [...new Set(graphs.flatMap(g=>g.xs))].filter(x=>x>=p.xMin && x<=p.xMax).sort((a,b)=>a-b):[]
     svg.replaceChildren()
     svg.setAttribute('viewBox','0 0 '+w+' '+(baseline+45))
     const text=(x,y,value,anchor='middle')=>add('text',{x,y,'text-anchor':anchor},value)
@@ -842,32 +1147,79 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
       text(left-7,y+4,compact(p.logY?10**value:value),'end')
     }
     const layer=add('svg',{x:left,y:y0,width:span,height,viewBox:[left,y0,span,height].join(' '),overflow:'hidden'})
-    const selected=state[p.bind]
-    if (p.bind && selected>=p.xMin && selected<=p.xMax)
-      add('line',{x1:xpx(selected),x2:xpx(selected),y1:y0,y2:baseline,stroke:'currentColor','stroke-dasharray':'3 3'},null,layer)
-    graphs.forEach(({points,stroke,value},index)=>{
-      const {line,sample,output}=lines[index]
-      sample.style.background=stroke
-      output.textContent=p.bind?format(value):''
-      let d='', move=true
-      for (const [x,y] of points) {
+    const bars=graphs.filter(g=>g.tag==='Bar')
+    const sums=new Map()
+    for(const graph of graphs){
+      const {tag,line,points,stroke,index}=graph
+      if(tag==='Bar'){
+        const slots=line.stack?1:bars.length
+        const gap=Math.min(96,...points.slice(1).map(([x],i)=>xpx(x)-xpx(points[i][0])))
+        const bw=gap*.78/slots
+        graph.offset=line.stack?0:(bars.indexOf(graph)-(slots-1)/2)*bw
+        graph.ends=points.map(([x,y])=>{
+          const key=x+':'+(y<0)
+          const start=line.stack?(sums.get(key)??0):0,end=start+y
+          sums.set(key,end)
+          const a=ypx(start),b=ypx(end)
+          if(Number.isFinite(a+b+xpx(x)))add('rect',{x:xpx(x)+graph.offset-bw*.46,y:Math.min(a,b),
+            width:bw*.92,height:Math.abs(a-b),fill:stroke,opacity:.85},null,layer)
+          return end
+        })
+        continue
+      }
+      let d='',area='',start,end
+      const close=()=>{
+        if(start===undefined)return
+        const base=ypx(Math.max(p.yMin,Math.min(0,p.yMax)))
+        if(tag==='Area')add('path',{d:area+'L'+end+' '+base+'L'+start+' '+base+'Z',fill:stroke,opacity:.2},null,layer)
+        area='';start=undefined
+      }
+      for(const [x,y] of points){
         const a=xpx(x),b=ypx(y)
-        if (!Number.isFinite(y) || !Number.isFinite(a+b) || Math.max(Math.abs(a),Math.abs(b))>1e7) {move=true;continue}
-        d+=(move?'M':'L')+a.toFixed(2)+' '+b.toFixed(2)
-        move=false
+        if(!Number.isFinite(a+b) || Math.max(Math.abs(a),Math.abs(b))>1e7){close();continue}
+        const part=(start===undefined?'M':'L')+a.toFixed(2)+' '+b.toFixed(2)
+        d+=part
+        if(tag==='Area')area+=part
+        start??=a;end=a
       }
+      close()
       add('path',{d,fill:'none',stroke,'stroke-width':2.5,'stroke-dasharray':index%2?'6 4':'none'},null,layer)
-      if (line.points && points.length<=100) {
-        for(const [x,y] of points) if (inside(x,y)) add('circle',{cx:xpx(x),cy:ypx(y),r:3,fill:stroke})
+      if(line.points && points.length<=100)
+        for(const [x,y] of points)if(inside(x,y))add('circle',{cx:xpx(x),cy:ypx(y),r:3,fill:stroke})
+    }
+    if(!p.bind){markers=()=>{};return}
+    const guide=add('line',{y1:y0,y2:baseline,stroke:'currentColor','stroke-dasharray':'3 3'},null,layer)
+    for(const g of graphs)g.dot=add('circle',{r:5,fill:g.stroke,stroke:'var(--bg)','stroke-width':2})
+    markers=()=>{
+      const selected=state[p.bind]
+      const picked=samples.length?samples[nearest(samples,selected)]:selected
+      guide.setAttribute('x1',xpx(picked))
+      guide.setAttribute('x2',xpx(picked))
+      for(const {xs,y,points,dot,output,offset=0,ends} of graphs){
+        const i=xs?nearest(xs,selected):0
+        const x=xs?xs[i]:selected,value=xs?points[i][1]:y(x)
+        const end=ends?ends[i]:value
+        output.textContent=(xs && x!==selected?'x='+format(x)+' · ':'')+format(value)
+        const visible=inside(x,end)
+        dot.style.display=visible?'':'none'
+        if(visible){
+          dot.setAttribute('cx',xpx(x)+offset)
+          dot.setAttribute('cy',ypx(end))
+        }
       }
-      if (inside(selected,value)) add('circle',{cx:xpx(selected),cy:ypx(value),r:5,fill:stroke,stroke:'var(--bg)','stroke-width':2})
-    })
+    }
   }
-  if (p.bind) drag(svg,x=>{
-    const frac=(x*width()-left)/(width()-left-right)
-    set(p.bind,p.xMin+(p.xMax-p.xMin)*Math.min(1,Math.max(0,frac)))
+  if (p.bind) drag(svg,fraction=>{
+    const frac=(fraction*width()-left)/(width()-left-right)
+    const x=p.xMin+(p.xMax-p.xMin)*Math.min(1,Math.max(0,frac))
+    set(p.bind,samples.length?samples[nearest(samples,x)]:x)
   })
-  updates.push(draw)
+  let frame
+  updates.push(()=>{
+    if(!last)draw()
+    else frame??=requestAnimationFrame(()=>{frame=undefined;draw()})
+  })
+  cleanup.push(()=>{if(frame!==undefined)cancelAnimationFrame(frame)})
   const observer=new ResizeObserver(draw)
   observer.observe(chart)
   cleanup.push(()=>observer.disconnect())
@@ -917,6 +1269,8 @@ const $=id=>document.getElementById(id)
 let zh=orca.locale?.startsWith('zh')
 const t=(en,cn)=>zh?cn:en
 const labels={
+  inlineCheck:['Check manually · Settings → Chat UI → Inline visuals. Open a new chat after setup.','手动确认 · 设置 → 聊天界面 → 内联可视化。接入后新建聊天。'],
+  tryCopy:['Copy a test prompt','复制试玩提示词'],
   updateTitle:['Version & updates','版本与更新'],
   checkVersion:['Check for updates','检查更新'],updateNow:['Update now','立即更新'],
   autoLabel:['Automatically update stable releases','自动更新正式版'],
@@ -933,7 +1287,7 @@ const labels={
   importHelp:['Advanced → Import a template → Fill example → Save to Advanced. Then ask the agent to show 80% using project-progress.','切到「进阶」，打开「导入进阶组件 → 填入示例 → 存入进阶区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「进阶」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.3.2. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.3.2。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.4.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.4.0。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
@@ -1088,11 +1442,16 @@ async function refresh(next=group,target=$('items').value,previous){
   catalog=await request('catalog',{lang:t('en','zh')})
   $('result').textContent=temporary.length?t('Local previews · ','已恢复预览 · ')+temporary.length:''
   first=await orca.settings.get('sample')
-  const {version}=catalog
+  const {version,node}=catalog
+  const ready=version==='4.4.0'
+  const nodeOK=Number(node?.match(/^v(\d+)/)?.[1])>=22
+  $('readiness').textContent=(nodeOK?'✓ ':'⚠ ')+(node?'Node '+node:t('Node 22+ not found','未检测到 Node 22+'))+
+    (!nodeOK && node?t(' (22+ required)','（需 22+）'):'')+(ready?' · ✓ Skill':' · ⚠ Skill')+t(' · Check inline visuals',' · 检查内联显示')
+  $('preflight').open=!ready||!nodeOK
   status(version?'Skill '+version:t('Skill not installed','技能未安装'))
   if(catalog.retained)status(t('Skill upgrade failed. Review your local files.','共享技能升级失败，请检查本地文件。'))
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.3.2'
+  $('setup').open=version!=='4.4.0'
   await show(next,target || (next==='basic'?'interval-relation':''),previous)
   $('language').disabled=false
 }
@@ -1153,6 +1512,19 @@ $('example').onclick=()=>{
   <Band label="${t('Completed','已完成')}" value={progress} max={100} unit="%"/>
   <Slider label="${t('Progress','进度')}" bind="progress" min={0} max={100} unit="%"/>
 </UI>`
+}
+$('tryCopy').onclick=async()=>{
+  const prompt=$('prompt').textContent
+  try{
+    await navigator.clipboard.writeText(prompt)
+    $('tryResult').textContent=t('Copied. Paste in a new chat.','已复制，请在新聊天中粘贴。')
+  }catch{
+    $('tryResult').textContent=prompt
+    const range=document.createRange()
+    range.selectNodeContents($('tryResult'))
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
+  }
 }
 $('copy').onclick=async()=>{
   const current=active

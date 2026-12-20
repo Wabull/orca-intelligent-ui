@@ -17,6 +17,7 @@ export function client(React,compile,templates,demos,aliases,css,mount,evaluate,
     throw Error('Unknown template')
   }
   function Figure({code,streaming}) {
+    const en=!!document.documentElement?.lang && !document.documentElement.lang.startsWith('zh')
     const ref=React.useRef(null)
     React.useLayoutEffect(()=>{
       if (streaming) return
@@ -26,14 +27,14 @@ export function client(React,compile,templates,demos,aliases,css,mount,evaluate,
       const content=document.createElement('section')
       root.replaceChildren(style,content)
       try {
-        const dispose=mount(parse(code),evaluate,drawPlot,drawRelation,content)
+        const dispose=mount(parse(code),evaluate,drawPlot,drawRelation,content,false,undefined,en)
         return ()=>{dispose();root.replaceChildren()}
       } catch(e) {
         content.setAttribute('role','status')
-        content.textContent='图解未能显示 · '+String(e.message).slice(0,140)
+        content.textContent=(en?'Unable to display figure · ':'图解未能显示 · ')+String(e.message).slice(0,512)
       }
-    },[code,streaming])
-    return streaming ? React.createElement('span',{role:'status'},'正在生成图解…') :
+    },[code,streaming,en])
+    return streaming ? React.createElement('span',{role:'status'},en?'Drawing…':'正在生成图解…') :
       React.createElement('div',{ref,'data-intelligent-ui':'',style:{minWidth:0}})
   }
   const name='conversation.chat.markdown.fence'

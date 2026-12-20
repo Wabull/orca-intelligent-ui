@@ -134,3 +134,19 @@ figure:has(>.network){container-type:inline-size;width:100%}
 .plane{position:relative;touch-action:none;margin:6px;aspect-ratio:2.3;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 10%);border:1px solid var(--rule)}
 .plane>div{position:absolute;bottom:0;left:0;background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}
 .plane>div:after{content:"";position:absolute;right:-6px;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--ink)}
+
+.scroll{overflow-x:auto;min-width:0}
+.comparison{min-width:0}
+.comparison input{height:34px;padding:6px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--rule);border-radius:8px;cursor:text}
+.comparison table{width:100%;border-collapse:collapse;font-size:13px}
+.comparison caption{text-align:start;padding:8px 0;font-weight:600}
+.comparison :is(td,th){padding:7px 10px;border-bottom:1px solid var(--rule);text-align:start;min-width:5em}
+.comparison thead,.comparison .selected{background:var(--surface)}
+.comparison .selected{box-shadow:inset 3px 0 var(--tone);font-weight:600}
+button[role=switch][aria-checked=true]{background:#15645f;color:white;border-color:#15645f}
+
+:where(main,section):has(>.iui-export){position:relative}
+:where(main,section):has(>.iui-export)>h2{padding-inline-end:94px}
+.iui-export{position:absolute;right:6px;top:6px;display:flex;gap:4px;opacity:.4;z-index:2}
+.iui-export:is(:hover,:focus-within){opacity:1}
+.iui-export button{padding:3px 7px;font-size:11px;border-radius:8px;background:var(--surface);color:var(--fg)}

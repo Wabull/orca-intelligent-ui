@@ -92,7 +92,7 @@ export function save(id,source) {
   const {ui,defaults}=compile(source)
   assert(Object.keys(defaults).length,'Define reusable Param values first')
   // The caller must supply a generic template. Never capture a reply or its arguments.
-  assert(!ui.p.source && !/<(?:Series|Image)\b|[a-z]:[\\/]|\/\/|\/\*|@|(?:api[_-]?key|password|token)\s*[:=]/i.test(source),
+  assert(!ui.p.source && !/<(?:Series|Image|Bar|Table)\b|\bpoints\s*=|[a-z]:[\\/]|\/\/|\/\*|@|(?:api[_-]?key|password|token)\s*[:=]/i.test(source),
     'Remove data series, references, paths, comments and private values before saving')
   assert(Buffer.byteLength(render(source))<512000,'Template preview too large')
   for (const other of entries(basic)) {

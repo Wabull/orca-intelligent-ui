@@ -1,3 +1,4 @@
+import {exportTools} from '../intelligent-ui/engine/export.mjs'
 import {files} from '../deploy.mjs'
 import {aliases} from '../intelligent-ui/engine/library.mjs'
 import {dirname} from 'node:path'
@@ -63,6 +64,7 @@ ${declarations}
 ${expression}
 ${evaluate}
 ${compile.toString().replace('Buffer.byteLength(source)','new TextEncoder().encode(source).length')}
+${exportTools}
 ${drawPlot}
 ${drawRelation}
 ${mount}
@@ -79,5 +81,5 @@ for(const f of ['host.mjs','cordis.patch.yml','library.mjs']) write(f,read(f))
 for(const f of ['LICENSE-acorn','LICENSE-jsx']) write(f,read('../intelligent-ui/vendor/'+f))
 write('LICENSE',read('../LICENSE'))
 const reference=docs.slice(docs.indexOf('- Diagram 中'),docs.indexOf('- 在用户允许'))+docs.slice(docs.indexOf('## 组合基础组件'))
-write('SKILL.md',read('SKILL.md').replace('## 基础组件',()=>['## 基础组件','',...catalog].join('\n'))+'\n'+reference.replace('跟随 Orca 主题','在同一图中保持一致').replace('，最终页面小于 512000 字节',''))
+write('SKILL.md',read('SKILL.md').replace('## 基础组件',()=>['## 基础组件','',...catalog].join('\n'))+'\n'+read('../intelligent-ui/references/jsx.en.md')+'\n'+reference.replace('跟随 Orca 主题','在同一图中保持一致').replace('，最终页面小于 512000 字节',''))
 write('client.js',bundle)

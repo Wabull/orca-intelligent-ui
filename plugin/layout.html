@@ -27,7 +27,10 @@ nav button[aria-pressed=true]{background:transparent;color:var(--fg);font-weight
 .switch{display:flex;gap:6px;margin-bottom:10px}
 .switch button{flex:1;border-radius:9px;font-weight:600}
 .switch button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
-#status{color:var(--sub);margin:6px 0 18px;white-space:pre-wrap}
+#preflight{margin:4px 0 14px;font-size:12px}
+#preflight summary{padding:6px 0}
+#preflight p{margin:5px 0}
+#status{color:var(--sub);margin:6px 0;white-space:pre-wrap}
 #updates{margin-bottom:14px}
 #updates label{display:flex;align-items:center;gap:8px;cursor:pointer}
 #automatic{width:16px;height:16px;flex:none}
@@ -46,11 +49,14 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.3.2</span>
+<header><h1>Intelligent UI</h1><span>v4.4.0</span>
 <select id="language" title="Language / 语言" aria-label="Language / 语言" disabled>
 <option value="auto">Auto · 自动</option><option value="zh">中文</option><option value="en">English</option>
 </select></header>
 <div id="status" role="status">Loading…</div>
+<details id="preflight"><summary id="readiness"></summary>
+<p id="inlineCheck"></p><button id="tryCopy"></button>
+<p id="tryResult" role="status"></p></details>
 <details id="updates">
 <summary id="updateTitle"></summary>
 <div class="row"><button id="checkVersion"></button><button id="updateNow" hidden></button></div>
@@ -107,6 +113,8 @@ const $=id=>document.getElementById(id)
 let zh=orca.locale?.startsWith('zh')
 const t=(en,cn)=>zh?cn:en
 const labels={
+  inlineCheck:['Check manually · Settings → Chat UI → Inline visuals. Open a new chat after setup.','手动确认 · 设置 → 聊天界面 → 内联可视化。接入后新建聊天。'],
+  tryCopy:['Copy a test prompt','复制试玩提示词'],
   updateTitle:['Version & updates','版本与更新'],
   checkVersion:['Check for updates','检查更新'],updateNow:['Update now','立即更新'],
   autoLabel:['Automatically update stable releases','自动更新正式版'],
@@ -123,7 +131,7 @@ const labels={
   importHelp:['Advanced → Import a template → Fill example → Save to Advanced. Then ask the agent to show 80% using project-progress.','切到「进阶」，打开「导入进阶组件 → 填入示例 → 存入进阶区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「进阶」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.3.2. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.3.2。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.4.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.4.0。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
@@ -278,11 +286,16 @@ async function refresh(next=group,target=$('items').value,previous){
   catalog=await request('catalog',{lang:t('en','zh')})
   $('result').textContent=temporary.length?t('Local previews · ','已恢复预览 · ')+temporary.length:''
   first=await orca.settings.get('sample')
-  const {version}=catalog
+  const {version,node}=catalog
+  const ready=version==='4.4.0'
+  const nodeOK=Number(node?.match(/^v(\d+)/)?.[1])>=22
+  $('readiness').textContent=(nodeOK?'✓ ':'⚠ ')+(node?'Node '+node:t('Node 22+ not found','未检测到 Node 22+'))+
+    (!nodeOK && node?t(' (22+ required)','（需 22+）'):'')+(ready?' · ✓ Skill':' · ⚠ Skill')+t(' · Check inline visuals',' · 检查内联显示')
+  $('preflight').open=!ready||!nodeOK
   status(version?'Skill '+version:t('Skill not installed','技能未安装'))
   if(catalog.retained)status(t('Skill upgrade failed. Review your local files.','共享技能升级失败，请检查本地文件。'))
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.3.2'
+  $('setup').open=version!=='4.4.0'
   await show(next,target || (next==='basic'?'interval-relation':''),previous)
   $('language').disabled=false
 }
@@ -343,6 +356,19 @@ $('example').onclick=()=>{
   <Band label="${t('Completed','已完成')}" value={progress} max={100} unit="%"/>
   <Slider label="${t('Progress','进度')}" bind="progress" min={0} max={100} unit="%"/>
 </UI>`
+}
+$('tryCopy').onclick=async()=>{
+  const prompt=$('prompt').textContent
+  try{
+    await navigator.clipboard.writeText(prompt)
+    $('tryResult').textContent=t('Copied. Paste in a new chat.','已复制，请在新聊天中粘贴。')
+  }catch{
+    $('tryResult').textContent=prompt
+    const range=document.createRange()
+    range.selectNodeContents($('tryResult'))
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
+  }
 }
 $('copy').onclick=async()=>{
   const current=active

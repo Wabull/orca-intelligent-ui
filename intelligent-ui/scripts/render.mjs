@@ -1,3 +1,4 @@
+import {exportTools} from '../engine/export.mjs'
 import {splitReply} from '../engine/reply.mjs'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -133,7 +134,7 @@ async function generate() {
     const title = escape(spec.title)
     const body = blocks(spec.body) + (spec.source === undefined ? '' : '<footer>'+escape(spec.source)+'</footer>')
     const template = readFileSync(new URL('./page.html',import.meta.url),'utf8')
-    return template.replace(/@@(title|body)@@/g,(_,key)=>key==='title'?title:body)
+    return template.replace('<script>',()=>'<script>\n'+exportTools+'\nexportTools(document.querySelector("main"),false)\n').replace(/@@(title|body)@@/g,(_,key)=>key==='title'?title:body)
   }
   async function compilePage(input) {
     let html
@@ -146,7 +147,9 @@ async function generate() {
       } else html=legacy(spec)
     }
     const inline=reply ? `
-      main>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      main>.iui-export{top:0;right:1px;opacity:.18}
+      main>.iui-export:is(:hover,:focus-within){opacity:1}
+      main>h2{padding:0;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       main,main section,main .panel,main .show{gap:9px}
       main>figure{width:min(100%,520px);margin-inline:auto}
     ` : ''

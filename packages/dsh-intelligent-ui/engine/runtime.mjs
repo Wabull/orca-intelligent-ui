@@ -1,3 +1,4 @@
+import {exportTools} from './export.mjs'
 export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false,previous,en=false) {
   const main = container ?? document.querySelector('main')
   const state = {...initial,...previous?.state}
@@ -169,6 +170,14 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
     const {tag,p,children}=item
     if(tag==='Use'){
       const child=mount(item.page,evaluate,drawPlot,drawRelation,parent,true,previous?.nested[nested.length],en)
+      const inputs=Object.entries(item.links??{})
+      if(inputs.length)updates.push(()=>{
+        for(const [name,tree] of inputs){
+          const value=read(tree)
+          child.state[name]=Number.isFinite(value)?value:NaN
+        }
+        child.refresh()
+      })
       nested.push(child)
       cleanup.push(child)
       return
@@ -193,7 +202,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       })
       return
     }
-    if (['Band','Flow','Network','Matrix'].includes(tag))
+    if (['Band','Flow','Network','Matrix','Graph','Sequence'].includes(tag))
       return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en})
     if(tag==='Divider') return element(parent,'hr')
     if(tag==='Image'){
@@ -263,6 +272,43 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
         if (key.mark!=='empty') swatch.style.background=color(key.color)
         if (key.opacity!==undefined) swatch.style.opacity=key.opacity
       }
+      return
+    }
+    if(tag==='Table'){
+      const box=element(parent,'div')
+      box.className='comparison'
+      const filter=p.filter && element(box,'input')
+      const scroll=element(box,'div')
+      scroll.className='scroll'
+      const table=element(scroll,'table')
+      element(table,'caption',p.label)
+      const head=element(element(table,'thead'),'tr')
+      for(const col of p.columns)element(head,'th',col).scope='col'
+      const body=element(table,'tbody')
+      const rows=p.rows.map(cells=>{
+        const row=element(body,'tr')
+        cells.forEach((v,i)=>element(row,i?'td':'th',v))
+        return row
+      })
+      if(filter){
+        filter.type='search'
+        filter.placeholder=en?'Filter rows':'筛选行'
+        filter.setAttribute('aria-label',filter.placeholder+' · '+p.label)
+        filter.oninput=()=>rows.forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(filter.value.trim().toLowerCase()))
+      }
+      if(p.active!==undefined)updates.push(()=>{
+        const active=read(p.active)
+        rows.forEach((row,i)=>row.classList.toggle('selected',i+1===active))
+      })
+      return
+    }
+    if(tag==='Toggle'){
+      const el=button(parent,p.label,()=>set(p.bind,1-state[p.bind]))
+      el.setAttribute('role','switch')
+      updates.push(()=>{
+        el.setAttribute('aria-checked',String(!!state[p.bind]))
+        el.textContent=p.label+' · '+(state[p.bind]?(en?'On':'开'):(en?'Off':'关'))
+      })
       return
     }
     if (tag==='Slider') {
@@ -364,11 +410,12 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
   document.addEventListener('visibilitychange',hide)
   window.addEventListener('pagehide',stop)
   refresh()
+  if(!embedded && main.querySelectorAll)exportTools(main,en)
   const dispose=()=>{
     stop()
     cleanup.forEach(fn=>fn())
     document.removeEventListener('visibilitychange',hide)
     window.removeEventListener('pagehide',stop)
   }
-  return Object.assign(dispose,{state,nested})
+  return Object.assign(dispose,{state,nested,refresh})
 }

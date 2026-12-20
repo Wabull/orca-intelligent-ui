@@ -29,7 +29,10 @@ function call(name,args={}) {
       input:fence+'ui\n'+src+'\n'+fence,encoding:'utf8',stdio:'pipe',windowsHide:true,timeout:10000
     }).trim()
     if(/^::orca-visual\{file="ui-[a-f0-9-]+\.html"\}$/.test(out)) return out
-  } catch {}
+  } catch(error) {
+    const hint=String(error.stderr??'').match(/^Error: (Line \d+ <[A-Za-z]+> [^\r\n]+)/m)
+    if(hint)throw Error(hint[1].slice(0,512))
+  }
   throw Error('Render failed. Check JSX, parameters and chat access. Use render.mjs for local diagnostics.')
 }
 function handle(req) {
@@ -40,7 +43,7 @@ function handle(req) {
   let result
   if(method==='initialize') result={
     protocolVersion:versions.includes(params?.protocolVersion)?params.protocolVersion:versions[0],
-    capabilities:{tools:{}},serverInfo:{name:'intelligent-ui',version:'4.3.2'},
+    capabilities:{tools:{}},serverInfo:{name:'intelligent-ui',version:'4.4.0'},
     instructions:'Use inline figures when they reduce reading effort. On follow-ups too, render before replying. Send returned directives, never raw UI drafts. Never share files between chats.'
   }
   else if(method==='ping') result={}

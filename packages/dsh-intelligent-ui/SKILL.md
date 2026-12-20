@@ -1,8 +1,10 @@
 ---
 name: dsh-intelligent-ui
-description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与节点连接。
+description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与节点连接。 Inline figures, directed graphs, sequences, interactive tables and charts in DeepSeek Harness.
 ---
 在 DeepSeek Harness 中，解释关系、流程、趋势和参数时，若图解有帮助，在对应段落直接输出一个以三个反引号加 intelligent-ui 开始的 Markdown 代码块。追问也适用。块内只写一个受限 JSX 的 UI 或一个内置模板调用。生成这种图无需脚本、文件、Orca 指令或 HTML。纯文字要求优先。不同难点分别配图，先给核心答案，图外保留结论和数据边界。每组颜色和每种连线都说明含义。
+
+For English questions, use English labels and concise explanations. When a visual clarifies a relationship, comparison or change, place a fenced block tagged intelligent-ui at that point in your response, including on follow-ups. Put just one restricted <UI> or built-in JSON call inside. No script, external HTML or file is required. Use real values only when provided. Label illustrative data and respect text-only requests.
 
 例如讲滑窗时直接写
 
@@ -54,13 +56,46 @@ description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与�
 
 summary-card、node-map、stage-list、matrix-sum、scale-comparison、linked-controls、anchored-arcs、wave、sun-shadow、break-even 是独立演示，不计入基础或进阶组件。用户要求看示例时可使用对应的 use 名称。
 
+# Restricted JSX quick reference
+
+Use one UI root with a title. JSX here is data. Never include JS statements, property access, event handlers, arbitrary HTML, remote URLs, or scripts. Use text nodes inside Text, Heading, Badge, or Note. Keep labels short and put the takeaway in the surrounding answer. The example below uses illustrative data.
+
+```jsx
+<UI title="Delivery">
+  <State name="step" initial={2}/>
+  <State name="visible" initial={1}/>
+  <Slider bind="step" label="Step" min={0} max={10} step={0.1}/>
+  <Toggle bind="visible" label="Model"/>
+  <Plot xMin={0} xMax={10} yMin={0} yMax={12} bind="step">
+    <Series label="Data" points={[[1,3],[4,7],[9,2]]}/>
+    <Area label="Estimate" y={x} when={visible}/>
+  </Plot>
+  <Use id="metric" caption="Double" amount={step*2}/>
+  <Plot xMin={0} xMax={3} yMin={0} yMax={10}>
+    <Bar label="Accepted" points={[[1,3],[2,4]]} stack/>
+    <Bar label="Pending" points={[[1,2],[2,4]]} stack/>
+  </Plot>
+  <Graph nodes="Start|A|B|End" edges="1>2;1>3;2>4;3>4" label="Pipeline" active={round(step)}/>
+  <Sequence nodes="Client|Queue|Server" edges="1>2:send;2>3:read;3>1:reply" label="Messages"/>
+  <Table label="State" columns="Job|Status" rows="A|Done;B|Pending" active={2} filter/>
+</UI>
+```
+
+- Declare numeric State before use. Bind exactly one Slider (min, max, optional step), Choice (zero-based, pipe-separated options), or Toggle (0 or 1) per controlled state. Use Let for derived values, Show when={condition} for groups, Reset for defaults. Arithmetic, comparisons, ternaries, sin, cos, sqrt, abs, min, max, pow, round and log10 are supported. Use pi and e. Reserve x for sampling.
+- Plot needs fixed xMin, xMax, yMin and yMax. Up to five layers. Curve takes y={sin(x)}. Series takes strictly increasing literal [x,y] pairs. Cursor values snap to the closest sample per series. Bar uses aligned points and a linear scale containing zero. Use stack on every bar for signed stacks. Area takes either points or y. All layers support when. Use logY only for positive data.
+- Graph and Sequence take 2–12 short names separated by | and up to 32 directed edges separated by semicolons. Number nodes from 1. Labels after a colon are optional. Graph handles splits, joins and cycles. Sequence orders messages from top to bottom. active highlights a node or message by its one-based index.
+- Table uses | for cells and ; for rows (up to 80 by 10). The filter flag enables local search. active selects an original row starting at 1. Provide a label. Use Band for a part of a fixed whole, Flow steps="A|B|C" for a chain, and Grid, Box, Row or Stack to group content.
+- For custom geometry use Diagram with width, height and label. Children may be Dot, Line, Label, Rect, Trace or Arc. Color numbers 1–5 match Legend / Key swatches. Use consistent units and define the arrows.
+- Use references bundled components only, up to 16 per figure, without recursion. A numeric display input can read outer state or a derived expression. Text, ranges and initial values stay static. Child state is isolated. Keep personal template references out of shared messages.
+- Use PNG for slides or SVG for browser viewing. Both export the current view. SVG uses foreignObject and requires a compatible viewer.
+
 - Diagram 中的图形可用 `repeat={n}`，n 为 1–128 的常量或数字参数。表达式内 i 从 0 到 n−1。展开后仍受复杂度限制。若要在交互中改变个数，用固定上限和 opacity 切换显示。Diagram 上的 bindX 和 bindY 各自可选，映射整个绘图区到两个不同状态的控件范围，向右、向上数值增大。保留可键盘操作的 Slider 或 Choice。
 - Param 必须是 UI 的直接子节点，最多 24 个。value 是无敏感信息的演示值，使用有限数字或 1–512 字符的字符串。参数名避开 i、x、内置常数和函数名。数字参与常数计算或状态初始化，字符串可用于 `label={caption}`、`unit={unitName}`、`<Text>{caption}</Text>` 等。每次调用重新校验，未知参数、类型不符或非法范围会报错。图表数据、科研记录、个人信息、路径、链接、凭证、注释和对话原文勿写入模板。
 ## 组合基础组件
 
 一个 UI 里按顺序放多个元素，Box 包卡片，Grid 并列等宽分栏，Row 横排并允许换行，Stack 纵排紧凑内容。用 Heading、Note、Badge、Divider 组合标题、附注、状态标记和分隔线。前三种和 Text 一样可写文字与表达式。Badge 的 color 可选 1–5。图标旁必须有可见文字。Icon 的 name 可选 desktop、terminal、server、cloud、phone、message、memory、check、clock、layers。Image 的 label 为替代文本，src 仅接受已提供的 PNG/JPEG 内嵌 data URL，base64 最多 65536 个字符。不编造图片，不加载网址或文件路径，不把图片存入个人组件。
 
-用自闭合 Use 直接引用基础区的 id，将参数写成同名属性。参数可用常量或外层 Param，内部状态独立。最多 16 个引用，禁止递归引用、引用进阶区或示例。需要共用交互状态时在同一 UI 内直接写原生元素并绑定同一个 State，可用 Let 派生数值。不要把多张完整的 UI 嵌套。组件标题只用于独立预览，组合时用 Heading 自行安排标题。
+用自闭合 Use 直接引用基础区的 id，将参数写成同名属性。参数可用常量或外层 Param。数值显示参数还能读取先前的 State / Let 表达式，例如 `<Use id="metric" caption="合计" amount={n*2}/>`。组件不能反写父级。初值、边界、文本参数仍需静态值，内部状态独立。最多 16 个引用，禁止递归引用、引用进阶区或示例。需要共用交互状态时在同一 UI 内直接写原生元素并绑定同一个 State，可用 Let 派生数值。不要把多张完整的 UI 嵌套。组件标题只用于独立预览，组合时用 Heading 自行安排标题。
 
 ```jsx
 <UI title="资料审核">
@@ -130,7 +165,7 @@ Label 按文字实际范围移回图内，超大文字会缩放。仍需给行�
 - Label 的 text、Text、Metric 的 value 和公式正文中，`+` 可拼接字符串和有限数值。数字相加仍做加法。先用括号计算编号，如 `text={"t+"+(i+1)}`。单次拼接超过 512 字符或数值无效时显示破折号。Let、坐标和控件等计算表达式不做字符串拼接。
 - Grid 等宽自适应，Box 强调面板，Fold 用 label 作折叠标题，Show 用 when 控制显隐。Text 容纳普通文字和表达式，Metric 用 label、value 和可选 unit、color。Math 中可放文字、表达式、Sup 或 Frac，后二者各有两个 Term 子节点，分别表示底数与指数或分子与分母。使用 Unicode 数学符号，不解析 LaTeX。
 - 每个 bind 指向已声明 State，配一个 Slider 或 Choice。Slider 必须有 label、min、max，step 默认 1，初值和终点须落在网格上。unit 可选，加裸属性 play 显示播放键。Choice 用 `label="视图" options="甲|乙"`，索引从零开始。Button 用 label、bind、value，点击更新并限制在控件范围内。Reset 还原所有初值。播放需用户点击启动。
-- Plot 需要固定数值边界 xMin、xMax、yMin、yMax，xLabel、yLabel 可选。用裸属性 logY 时纵轴下界与数据必须为正。放 1 至 5 条 Curve 或 Series，各有 label。Curve 在 x 轴均匀取 241 点，避免跨越极点，复杂区间需拆开。Series 示例为 `<Series label="A" points={[[0,1],[1,0.8],[5,0.3]]}/>`，横坐标严格递增。缺测不要虚构，图中的连线仅作阅读辅助。绑定 Plot 时滑块值作横坐标，Series 仅在对应采样点显示数值。超出坐标范围的部分会裁切。
+- Plot 需要固定数值边界 xMin、xMax、yMin、yMax，xLabel、yLabel 可选。用裸属性 logY 时纵轴下界与数据必须为正。放 1 至 5 条 Curve、Series、Bar 或 Area，各有 label。Curve 在 x 轴均匀取 241 点，避免跨越极点，复杂区间需拆开。Series 示例为 `<Series label="A" points={[[0,1],[1,0.8],[5,0.3]]}/>`，横坐标严格递增。缺测不要虚构，图中的连线仅作阅读辅助。绑定 Plot 时滑块值作横坐标，Series 吸附最近采样点，等距取左点。不同采样网格分别显示真实横坐标，不对离散值插值。超出坐标范围的部分会裁切。
 - Diagram 需要 label、width、height，使用 SVG 左上原点，纵轴向下。只放 Line(x1,y1,x2,y2)、Arc(from,to,rise)、Rect(x,y,width,height)、Dot(x,y,r)、Label(x,y,text,size) 和 Trace(x,y)。Trace 的局部变量 x 从 0 到 1，等距取 181 个点。Line、Arc、Trace 的 stroke 为线宽。图形可用 opacity 和 color，颜色 1 至 5 在同一图中保持一致。控制图形尺寸和文字密度，窄屏上确保标签可读。
 - 页面源码上限 128 KiB，嵌套深度 16，表达式节点总预算 4096。报错先根据行号修正，超限应精简，不能伪造展示指令。
 
@@ -147,5 +182,32 @@ Label 按文字实际范围移回图内，超大文字会缩放。仍需给行�
   </Diagram>
   <Slider label="角度" bind="angle" min={0} max={360} unit="°" play/>
   <Text>高度比例约为 {round(sin(theta)*100)/100}。</Text>
+</UI>
+```
+
+## 图、时序、表格和新图层
+
+Graph 以 `|` 分隔节点，边为从 1 开始的 `起点>终点:说明`，用分号分隔，说明可省略。前向分层，遇到环时环形排布，支持自环。Sequence 用相同语法按书写顺序从上到下连线。限制为 2–12 个节点、1–32 条边，尽量用短标签。active 分别高亮第几个节点或第几条消息。Table 各行用分号分隔，单元格用竖线分隔，最多 80 行、10 列。filter 开启本地过滤，active 为原行号，从 1 开始。
+
+Plot 中 Bar 使用严格递增的采样点，多组横坐标需对齐，默认并列。全部加 stack 可正负分别堆叠。使用包含零点的线性纵轴，左右为首尾柱留空间。Area 用 y 表达式或 points 二选一。图层 when 接受条件，Toggle 绑定初值为 0 或 1 的 State。图右上角 PNG / SVG 导出当前状态。示例使用虚构数据。
+
+```jsx
+<UI title="Delivery">
+  <State name="step" initial={2}/>
+  <State name="visible" initial={1}/>
+  <Slider bind="step" label="Step" min={0} max={10} step={0.1}/>
+  <Toggle bind="visible" label="Model"/>
+  <Plot xMin={0} xMax={10} yMin={0} yMax={12} bind="step">
+    <Series label="Data" points={[[1,3],[4,7],[9,2]]}/>
+    <Area label="Estimate" y={x} when={visible}/>
+  </Plot>
+  <Use id="metric" caption="Double" amount={step*2}/>
+  <Plot xMin={0} xMax={3} yMin={0} yMax={10}>
+    <Bar label="Accepted" points={[[1,3],[2,4]]} stack/>
+    <Bar label="Pending" points={[[1,2],[2,4]]} stack/>
+  </Plot>
+  <Graph nodes="Start|A|B|End" edges="1>2;1>3;2>4;3>4" label="Pipeline" active={round(step)}/>
+  <Sequence nodes="Client|Queue|Server" edges="1>2:send;2>3:read;3>1:reply" label="Messages"/>
+  <Table label="State" columns="Job|Status" rows="A|Done;B|Pending" active={2} filter/>
 </UI>
 ```

@@ -1,6 +1,6 @@
 # Intelligent UI · Orca & DeepSeek Harness
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.3.2](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.3.2) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.4.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.4.0) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
@@ -10,12 +10,12 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.3.2 · DeepSeek Harness 4.3.2** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
+**Orca 4.4.0 · DeepSeek Harness 4.4.0** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
-| Orca | **4.3.2** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/Intelligent-UI-4.3.2.zip) | Orca 1.4.314+ |
-| DeepSeek Harness | **4.3.2** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/dsh-intelligent-ui-4.3.2.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
+| Orca | **4.4.0** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.4.0/Intelligent-UI-4.4.0.zip) | Orca 1.4.314+ |
+| DeepSeek Harness | **4.4.0** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.4.0/dsh-intelligent-ui-4.4.0.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 
 > 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
 
@@ -29,7 +29,13 @@
 
 在 Orca 侧边栏顶部选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **15 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
 
-仍为中文的内容：共享技能文档与参考资料（[`SKILL.md`](intelligent-ui/SKILL.md)、[`jsx.md`](intelligent-ui/references/jsx.md)、[`reply.md`](intelligent-ui/references/reply.md)）、[`dsh/README.md`](dsh/README.md)，以及 `intelligent-ui/basic/` 和 `examples/` 中的原始 `.jsx` 源文件（在 Orca 侧边栏选 English 时按预览实时翻译）。
+两端技能均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
+
+## 4.4 新功能
+
+- 拖动 Plot 时吸附最近的采样点。游标变化时复用未改变的曲线路径。参见[有向图、时序图、柱状与堆叠图、面积图、筛选表格、开关和 Use 联动示例](test/fixtures/interactive.jsx)。动态数值输入只读，初值和范围仍需静态指定。
+- Orca 侧边栏「版本与更新」上方可展开接入自检，查看 Node、共享技能版本，复制试玩提示词。内联显示开关需按提示手动核对。
+- 在新生成图解右上角点 **PNG** 或 **SVG** 保存当前画面。推荐将 PNG 用于幻灯片。SVG 使用 foreignObject 保留控件和标签，需要兼容的浏览器。下载受宿主权限限制，导出在本地完成。
 
 ## 版本与更新
 
@@ -48,21 +54,21 @@
 https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json
 ```
 
-也可下载 [DSH 安装包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/dsh-intelligent-ui-4.3.2.tgz)，在下载目录执行下列命令，然后正常重启桌面端并新建聊天。
+也可下载 [DSH 安装包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.4.0/dsh-intelligent-ui-4.4.0.tgz)，在下载目录执行下列命令，然后正常重启桌面端并新建聊天。
 
 ```sh
-dsh plugin --profile desktop add ./dsh-intelligent-ui-4.3.2.tgz
+dsh plugin --profile desktop add ./dsh-intelligent-ui-4.4.0.tgz
 ```
 
 [DSH 构建与说明](dsh/README.md) · [索引使用说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)
 
 ## Orca
 
-[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/Intelligent-UI-4.3.2.zip)
+[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.4.0/Intelligent-UI-4.4.0.zip)
 
-> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.3.2。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
+> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.4.0。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.3.2`）。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.4.0`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请展开顶部「使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在设置的 MCP servers → From plugins 中为对应 Agent 和工作区启用 intelligent-ui。先安装 V4 Skill，确保 Node 在 PATH。服务器只从本机共享目录启动，提供 visual_list 和 visual_render。没有继承 ORCA_CHAT_SCRATCH_DIR 时改用当前会话的脚本。不要手填其他会话的路径。多图使用 --reply。

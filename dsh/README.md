@@ -1,4 +1,4 @@
-# Intelligent UI · DeepSeek Harness 4.3.2
+# Intelligent UI · DeepSeek Harness 4.4.0
 
 声明的 DSH 宿主范围为 `>=0.2.2-rc.2 <0.4.0-0`，包含 0.3.x 预发布版。下限取自 [DSH 首次声明聊天代码块插槽的版本](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.2/packages/client/ui-chat/src/client/apply.ts)。未来版本仍需保留该接口。与 Orca 共用受限 JSX 编译器、表达式、图例和绘图引擎。两个宿主的安装包各自独立。
 
@@ -13,6 +13,10 @@
 ```
 
 保持普通代码示例可见时，请用 jsx 或 json 标记。每个 intelligent-ui 块可放一幅受限 JSX 图或一个内置模板调用。基础区随安装提供。支持 [在同一个 UI 里组合基础组件](../intelligent-ui/references/jsx.md#组合基础组件)，也能让多个元素绑定同一状态。进阶区与同一系统账户的 Orca 共用 ~/.agents/intelligent-ui/components，Agent 可用随包的 library.mjs 查询、存入或展开模板。展开后的声明随消息保存，客户端不读取个人目录。示例独立于两区。
+
+## 对话图解
+
+新增 Graph、Sequence、Bar、Area、Table、Toggle 和 Use 的只读数值输入。可以直接在对话里要求「画一张任务分支与汇合图，下面用可筛选表格列出各节点状态」。图解右上角 PNG 和 SVG 可保存当前画面，详见[语法](../intelligent-ui/references/jsx.md)和[英文速查](../intelligent-ui/references/jsx.en.md)。组件库仍通过已有命令访问，未增加试玩页。
 
 ## 构建与验证
 

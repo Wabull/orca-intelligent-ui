@@ -56,7 +56,7 @@ node $r --save my-component $genericJsxFile
 
 一个 UI 里按顺序放多个元素，Box 包卡片，Grid 并列等宽分栏，Row 横排并允许换行，Stack 纵排紧凑内容。用 Heading、Note、Badge、Divider 组合标题、附注、状态标记和分隔线。前三种和 Text 一样可写文字与表达式。Badge 的 color 可选 1–5。图标旁必须有可见文字。Icon 的 name 可选 desktop、terminal、server、cloud、phone、message、memory、check、clock、layers。Image 的 label 为替代文本，src 仅接受已提供的 PNG/JPEG 内嵌 data URL，base64 最多 65536 个字符。不编造图片，不加载网址或文件路径，不把图片存入个人组件。
 
-用自闭合 Use 直接引用基础区的 id，将参数写成同名属性。参数可用常量或外层 Param，内部状态独立。最多 16 个引用，禁止递归引用、引用进阶区或示例。需要共用交互状态时在同一 UI 内直接写原生元素并绑定同一个 State，可用 Let 派生数值。不要把多张完整的 UI 嵌套。组件标题只用于独立预览，组合时用 Heading 自行安排标题。
+用自闭合 Use 直接引用基础区的 id，将参数写成同名属性。参数可用常量或外层 Param。数值显示参数还能读取先前的 State / Let 表达式，例如 `<Use id="metric" caption="合计" amount={n*2}/>`。组件不能反写父级。初值、边界、文本参数仍需静态值，内部状态独立。最多 16 个引用，禁止递归引用、引用进阶区或示例。需要共用交互状态时在同一 UI 内直接写原生元素并绑定同一个 State，可用 Let 派生数值。不要把多张完整的 UI 嵌套。组件标题只用于独立预览，组合时用 Heading 自行安排标题。
 
 ```jsx
 <UI title="资料审核">
@@ -126,7 +126,7 @@ Label 按文字实际范围移回图内，超大文字会缩放。仍需给行�
 - Label 的 text、Text、Metric 的 value 和公式正文中，`+` 可拼接字符串和有限数值。数字相加仍做加法。先用括号计算编号，如 `text={"t+"+(i+1)}`。单次拼接超过 512 字符或数值无效时显示破折号。Let、坐标和控件等计算表达式不做字符串拼接。
 - Grid 等宽自适应，Box 强调面板，Fold 用 label 作折叠标题，Show 用 when 控制显隐。Text 容纳普通文字和表达式，Metric 用 label、value 和可选 unit、color。Math 中可放文字、表达式、Sup 或 Frac，后二者各有两个 Term 子节点，分别表示底数与指数或分子与分母。使用 Unicode 数学符号，不解析 LaTeX。
 - 每个 bind 指向已声明 State，配一个 Slider 或 Choice。Slider 必须有 label、min、max，step 默认 1，初值和终点须落在网格上。unit 可选，加裸属性 play 显示播放键。Choice 用 `label="视图" options="甲|乙"`，索引从零开始。Button 用 label、bind、value，点击更新并限制在控件范围内。Reset 还原所有初值。播放需用户点击启动。
-- Plot 需要固定数值边界 xMin、xMax、yMin、yMax，xLabel、yLabel 可选。用裸属性 logY 时纵轴下界与数据必须为正。放 1 至 5 条 Curve 或 Series，各有 label。Curve 在 x 轴均匀取 241 点，避免跨越极点，复杂区间需拆开。Series 示例为 `<Series label="A" points={[[0,1],[1,0.8],[5,0.3]]}/>`，横坐标严格递增。缺测不要虚构，图中的连线仅作阅读辅助。绑定 Plot 时滑块值作横坐标，Series 仅在对应采样点显示数值。超出坐标范围的部分会裁切。
+- Plot 需要固定数值边界 xMin、xMax、yMin、yMax，xLabel、yLabel 可选。用裸属性 logY 时纵轴下界与数据必须为正。放 1 至 5 条 Curve、Series、Bar 或 Area，各有 label。Curve 在 x 轴均匀取 241 点，避免跨越极点，复杂区间需拆开。Series 示例为 `<Series label="A" points={[[0,1],[1,0.8],[5,0.3]]}/>`，横坐标严格递增。缺测不要虚构，图中的连线仅作阅读辅助。绑定 Plot 时滑块值作横坐标，Series 吸附最近采样点，等距取左点。不同采样网格分别显示真实横坐标，不对离散值插值。超出坐标范围的部分会裁切。
 - Diagram 需要 label、width、height，使用 SVG 左上原点，纵轴向下。只放 Line(x1,y1,x2,y2)、Arc(from,to,rise)、Rect(x,y,width,height)、Dot(x,y,r)、Label(x,y,text,size) 和 Trace(x,y)。Trace 的局部变量 x 从 0 到 1，等距取 181 个点。Line、Arc、Trace 的 stroke 为线宽。图形可用 opacity 和 color，颜色 1 至 5 跟随 Orca 主题。控制图形尺寸和文字密度，窄屏上确保标签可读。
 - 页面源码上限 128 KiB，嵌套深度 16，表达式节点总预算 4096，最终页面小于 512000 字节。报错先根据行号修正，超限应精简，不能伪造展示指令。
 
@@ -143,5 +143,32 @@ Label 按文字实际范围移回图内，超大文字会缩放。仍需给行�
   </Diagram>
   <Slider label="角度" bind="angle" min={0} max={360} unit="°" play/>
   <Text>高度比例约为 {round(sin(theta)*100)/100}。</Text>
+</UI>
+```
+
+## 图、时序、表格和新图层
+
+Graph 以 `|` 分隔节点，边为从 1 开始的 `起点>终点:说明`，用分号分隔，说明可省略。前向分层，遇到环时环形排布，支持自环。Sequence 用相同语法按书写顺序从上到下连线。限制为 2–12 个节点、1–32 条边，尽量用短标签。active 分别高亮第几个节点或第几条消息。Table 各行用分号分隔，单元格用竖线分隔，最多 80 行、10 列。filter 开启本地过滤，active 为原行号，从 1 开始。
+
+Plot 中 Bar 使用严格递增的采样点，多组横坐标需对齐，默认并列。全部加 stack 可正负分别堆叠。使用包含零点的线性纵轴，左右为首尾柱留空间。Area 用 y 表达式或 points 二选一。图层 when 接受条件，Toggle 绑定初值为 0 或 1 的 State。图右上角 PNG / SVG 导出当前状态。示例使用虚构数据。
+
+```jsx
+<UI title="Delivery">
+  <State name="step" initial={2}/>
+  <State name="visible" initial={1}/>
+  <Slider bind="step" label="Step" min={0} max={10} step={0.1}/>
+  <Toggle bind="visible" label="Model"/>
+  <Plot xMin={0} xMax={10} yMin={0} yMax={12} bind="step">
+    <Series label="Data" points={[[1,3],[4,7],[9,2]]}/>
+    <Area label="Estimate" y={x} when={visible}/>
+  </Plot>
+  <Use id="metric" caption="Double" amount={step*2}/>
+  <Plot xMin={0} xMax={3} yMin={0} yMax={10}>
+    <Bar label="Accepted" points={[[1,3],[2,4]]} stack/>
+    <Bar label="Pending" points={[[1,2],[2,4]]} stack/>
+  </Plot>
+  <Graph nodes="Start|A|B|End" edges="1>2;1>3;2>4;3>4" label="Pipeline" active={round(step)}/>
+  <Sequence nodes="Client|Queue|Server" edges="1>2:send;2>3:read;3>1:reply" label="Messages"/>
+  <Table label="State" columns="Job|Status" rows="A|Done;B|Pending" active={2} filter/>
 </UI>
 ```

@@ -1,5 +1,99 @@
 // Keep labels in normal HTML so they wrap and remain legible on a narrow screen.
 export function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls,en}) {
+  if(tag==='Graph' || tag==='Sequence'){
+    const figure=element(parent,'figure')
+    const scroll=element(figure,'div')
+    scroll.className='scroll'
+    const svg=element(scroll,'svg',undefined,'svg')
+    svg.setAttribute('role','img')
+    svg.setAttribute('aria-label',p.label)
+    const add=(tag,attrs,text)=>{
+      const el=element(svg,tag,text,'svg')
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v)
+      return el
+    }
+    const text=(x,y,label,cap)=>{
+      const el=add('text',{x,y,'text-anchor':'middle',fill:'currentColor','font-size':13},label)
+      if(label.replace(/[^\x00-\x7f]/g,'xx').length*7>cap){
+        el.setAttribute('lengthAdjust','spacingAndGlyphs')
+        el.setAttribute('textLength',cap)
+      }
+    }
+    const seq=tag==='Sequence',n=p.nodes.length
+    const ranks=p.nodes.map(()=>0)
+    if(!seq){
+      // Longest path through the acyclic part. Arrange remaining cycles on a ring.
+      const degree=p.nodes.map(()=>0)
+      for(const [a,b] of p.edges)if(a!==b)degree[b]++
+      const queue=degree.flatMap((d,i)=>d?[]:[i])
+      for(const a of queue)for(const [u,v] of p.edges)if(u===a && u!==v){
+        ranks[v]=Math.max(ranks[v],ranks[u]+1)
+        if(!--degree[v])queue.push(v)
+      }
+      if(queue.length<n)ranks.fill(-1)
+    }
+    const ring=ranks[0]<0
+    const rows=Array.from({length:Math.max(...ranks)+1},(_,i)=>ranks.flatMap((r,j)=>r===i?[j]:[]))
+    const w=seq?n*128:ring?Math.max(340,n*72):Math.max(300,...rows.map(r=>r.length*130))
+    const h=seq?70+p.edges.length*56:ring?w*.78:rows.length*101+24
+    svg.setAttribute('viewBox','0 0 '+w+' '+h)
+    svg.style.cssText='display:block;width:100%;min-width:'+Math.round(w*.86)+'px;max-width:'+Math.round(w*1.35)+'px;margin:auto'
+    const coords=p.nodes.map((_,i)=>{
+      if(seq)return [64+i*128,26]
+      const a=i*2*Math.PI/n
+      if(ring)return [w/2+(w/2-64)*Math.sin(a),h/2-(h/2-54)*Math.cos(a)]
+      const row=rows[ranks[i]]
+      return [(row.indexOf(i)+.5)*w/row.length,57+ranks[i]*101]
+    })
+    if(seq)for(const [x] of coords)add('line',{x1:x,x2:x,y1:45,y2:h-8,stroke:'var(--sub)','stroke-dasharray':'4 5'})
+    const highlights=[],list=!seq && p.edges.some(e=>e[2])?element(figure,'ol'):null
+    p.edges.forEach(([a,b,label],i)=>{
+      let [x,y]=coords[a],[u,v]=coords[b]
+      if(seq)y=v=84+i*56
+      const ink=color(1),self=a===b
+      let d,angle,mx,my
+      if(self){
+        const side=seq && a===n-1?-1:1
+        if(seq){
+          d='M'+x+' '+y+'h'+48*side+'v16H'+x
+          u=x;v=y+16;angle=side===1?Math.PI:0;mx=x+side*25;my=y-7
+        }else{
+          d='M'+(x-14)+' '+(y-18)+'v-24h28v24'
+          u=x+14;v=y-18;angle=Math.PI/2;mx=x;my=y-45
+        }
+      }else{
+        const dx=u-x,dy=v-y
+        angle=Math.atan2(dy,dx)
+        const t=seq?0:Math.min(54/Math.abs(dx),18/Math.abs(dy))
+        const offset=!seq && p.edges.some(([c,d])=>c===b && d===a)?7:0
+        x+=t*dx-offset*Math.sin(angle);y+=t*dy+offset*Math.cos(angle)
+        u-=t*dx+offset*Math.sin(angle);v-=t*dy-offset*Math.cos(angle)
+        d='M'+x+' '+y+'L'+u+' '+v
+        mx=(x+u)/2;my=(y+v)/2-7
+      }
+      const path=add('path',{d,fill:'none',stroke:ink,'stroke-width':1.8})
+      add('path',{d:'M0 0L-9 -4L-9 4Z',fill:ink,transform:'translate('+u+' '+v+') rotate('+angle*180/Math.PI+')'})
+      if(seq){
+        text(mx,my,label||String(i+1),Math.max(84,Math.abs(u-x)-6))
+        highlights.push(path)
+      }else if(list)element(list,'li',p.nodes[a]+' → '+p.nodes[b]+(label?' · '+label:''))
+    })
+    p.nodes.forEach((label,i)=>{
+      const [x,y]=coords[i]
+      const box=add('rect',{x:x-54,y:y-18,width:108,height:36,rx:9,fill:'var(--surface)',stroke:color(1)})
+      text(x,y+4,label,96)
+      if(!seq)highlights.push(box)
+    })
+    if(p.active!==undefined)updates.push(()=>{
+      const active=read(p.active)
+      highlights.forEach((el,i)=>{
+        el.setAttribute('stroke',color(active===i+1?2:1))
+        el.setAttribute('stroke-width',active===i+1?3.5:1.5)
+      })
+    })
+    element(figure,'figcaption',p.label)
+    return
+  }
   if(tag==='Matrix'){
     const figure=element(parent,'figure')
     figure.className='matrix'
