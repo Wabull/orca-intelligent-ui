@@ -6,7 +6,7 @@
 
 **Build** Use Basic `metric` for totals and `entry` for meaningful differences in scope. Put like fields in the same order. State the reason for the choice in prose.
 
-**Missing data or simpler answer** Label omitted charges unknown or show a supported threshold. Avoid ranking unlike scopes. For a single known difference, give the amount.
+**Missing data or simpler answer** Name the currency for all known amounts and unknown charges when it is known. Label the currency unverified if the source does not give it. Show a threshold only if the inputs support it. Avoid ranking unlike scopes. For a single known difference, give the amount.
 
 **Related** [Find a break-even point](break-even.md), [Show differences](show-differences.md)
 

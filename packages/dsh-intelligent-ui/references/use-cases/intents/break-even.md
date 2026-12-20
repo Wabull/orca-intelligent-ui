@@ -20,6 +20,6 @@
     <Use id="metric" caption="Quote A, delivered (USD)" amount={120}/>
     <Metric label="Quote B, delivered" value={95+fee} unit=" USD"/>
   </Grid>
-  <Text>All totals are in USD. {fee===25?"Equal totals":fee<25?"Quote B costs less":"Quote A costs less"}.</Text>
+  <Text>Quote B is 95 USD before delivery. The totals tie at a 25 USD delivery fee. {fee===25?"Equal totals":fee<25?"Quote B costs less":"Quote A costs less"}.</Text>
 </UI>
 ```

@@ -13,9 +13,9 @@
 ## Synthetic example
 
 ```jsx
-<UI title="What makes up the $100 total">
+<UI title="What makes up the 100 USD total">
   <Use id="metric" caption="Total (USD)" amount={100}/>
-  <Legend><Key color={1} label="Category share"/><Key mark="empty" label="Rest of the $100 total"/></Legend>
+  <Legend><Key color={1} label="Category share"/><Key mark="empty" label="Rest of the 100 USD total"/></Legend>
   <Band label="Materials" value={60} max={100} unit=" USD" color={1}/>
   <Band label="Labor" value={40} max={100} unit=" USD" color={1}/>
 </UI>

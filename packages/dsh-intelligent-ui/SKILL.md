@@ -12,9 +12,7 @@ description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与�
 
 基础区包括卡片元素、量表、区间、二维选取、点阵和关系图。可在同一个 UI 中用 Row、Stack、Grid 搭配 Use 组合，联动用共享 State。需要检索其他基础组件、进阶组件或自己创建组件时先读 dsh-intelligent-ui 技能。只在展示绘图源码时用普通 jsx 代码块。
 
-## 按问题选图
-
-需要判断该用哪种图时，查[用途索引 / Use-case guide](references/use-cases/README.md)，只读相关条目。先说明结论，保持本技能的 intelligent-ui 输出格式。
+当图形能帮助读者比较、理解关系或核对证据时，按问题查[用途索引 / Use-case guide](references/use-cases/README.md)，只读相关条目。简单问题直接用文字，用户指定的格式优先。
 
 ## 自定义图
 
@@ -102,9 +100,9 @@ Key 需要 label。mark 默认为 block，另有 dot、line、rule（竖线）�
 
 Label 按文字实际范围移回图内，超大文字会缩放。仍需给行名、弧顶和刻度留白，避免与图形或相邻文字重叠。长句优先放进图注或 Text。说明参考线代表的条件、数值、单位及是否为估计。
 
-For chat and standalone figures, use a `Legend` with explicit `Key` labels for a segmented `Band` and write a label for each `Reset`, such as `<Reset label="Reset to baseline"/>`. Use the answer language for these labels.
+For chat and standalone figures, use a `Legend` with explicit `Key` labels for a segmented `Band` and write a label for each `Reset`, such as `<Reset label="Reset to baseline"/>`. Use the answer language for these labels. Orca 4.3.2 still declares `lang="zh-CN"` in chat and standalone HTML, so keep an equivalent text answer outside the figure.
 
-对话和独立页面中的分段 `Band` 请用 `Legend` 和 `Key` 标清含义，并为 `Reset` 写上答复语言的标签，例如 `<Reset label="恢复基准值"/>`。
+对话和独立页面中的分段 `Band` 请用 `Legend` 和 `Key` 标清含义，并为 `Reset` 写上答复语言的标签，例如 `<Reset label="恢复基准值"/>`。Orca 4.3.2 生成的对话和独立 HTML 仍声明 `lang="zh-CN"`，请在图外用文字保留等价的结论。
 
 ## 结构与分配
 

@@ -12,9 +12,7 @@ description: DeepSeek Harness 原生交互图解、曲线、占比、滑窗与�
 
 基础区包括卡片元素、量表、区间、二维选取、点阵和关系图。可在同一个 UI 中用 Row、Stack、Grid 搭配 Use 组合，联动用共享 State。需要检索其他基础组件、进阶组件或自己创建组件时先读 dsh-intelligent-ui 技能。只在展示绘图源码时用普通 jsx 代码块。
 
-## 按问题选图
-
-需要判断该用哪种图时，查[用途索引 / Use-case guide](references/use-cases/README.md)，只读相关条目。先说明结论，保持本技能的 intelligent-ui 输出格式。
+当图形能帮助读者比较、理解关系或核对证据时，按问题查[用途索引 / Use-case guide](references/use-cases/README.md)，只读相关条目。简单问题直接用文字，用户指定的格式优先。
 
 ## 自定义图
 
