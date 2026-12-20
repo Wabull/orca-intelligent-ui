@@ -4,6 +4,8 @@
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
+[▶ 在 B 站观看演示](https://www.bilibili.com/video/BV1RMU9zjEjR/) · [查看长对话原文](#deepseek-harness-长对话示例)
+
 | 信息卡 | 点阵组合 | 参数联动 |
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
@@ -16,6 +18,12 @@
 | DeepSeek Harness | **4.3.2** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/dsh-intelligent-ui-4.3.2.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 
 > 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
+
+## DeepSeek Harness 长对话示例
+
+以下是原对话的重新排版，保留了未经校订的模型回答。
+
+![DeepSeek Harness 中关于算术张量几何的一问一答，正文穿插切片、张量秩、割簇、数域、乘法次数和总览六幅图。](docs/deepseek-harness-chat.png)
 
 ## 切换语言
 

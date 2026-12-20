@@ -4,6 +4,8 @@
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
+[▶ Watch the demo on Bilibili](https://www.bilibili.com/video/BV1RMU9zjEjR/) · [See the full conversation](#deepseek-harness-chat-example)
+
 | Summary card | Layered grids | Linked controls |
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
@@ -16,6 +18,12 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | DeepSeek Harness | **4.3.2** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.3.2/dsh-intelligent-ui-4.3.2.tgz) · [Index](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 
 > Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
+
+## DeepSeek Harness chat example
+
+The original Chinese conversation is reformatted below. The model’s answer is unedited.
+
+![A DeepSeek Harness reply on tensor geometry with six inline diagrams covering slices, rank, secant varieties, fields, multiplication counts and a summary.](docs/deepseek-harness-chat.png)
 
 ## Language
 
