@@ -9,7 +9,30 @@ import {evaluate} from './intelligent-ui/engine/expressions.mjs'
 import {deploy} from './deploy.mjs'
 
 const read=path=>readFileSync(path,'utf8')
-const example=read('examples/window-overlap.jsx')
+const example=read('test/fixtures/interval-relation.jsx').replace('滑窗重叠与间隙','区间关系')
+test('dynamic labels concatenate bounded text without changing numeric expressions',()=>{
+  const {ui}=compile(`<UI title="T"><State name="n" initial={0}/>
+    <Diagram label="D" width={360} height={80}>
+      <Label repeat={14} x={i*24} y={32} text={i===0?"t":"+"+(i+n)}/>
+    </Diagram></UI>`)
+  const labels=n=>ui.children[0].children.map(c=>evaluate(c.p.text,{n},true))
+  assert.deepEqual(labels(0),['t',...Array.from({length:13},(_,i)=>'+'+(i+1))])
+  assert.equal(labels(1)[13],'+14')
+  assert.equal(evaluate(['+',2,3],{},true),5)
+  assert.equal(evaluate(['+',3,' ms'],{},true),'3 ms')
+  for(const v of [NaN,Infinity,'x'.repeat(512)]) assert(Number.isNaN(evaluate(['+','+',v],{},true)))
+  assert(Number.isNaN(evaluate(['+','+',1],{})))
+})
+test('arcs resolve local forward references and reject broken anchors',()=>{
+  const arc='<Arc from="a" to={1} rise={12}/>'
+  const nodes='<Dot x={5} y={20} r={2} anchor="a"/><Rect anchor={1} x={25} y={20} width={10} height={5}/>'
+  const diagram=body=>'<Diagram label="D" width={40} height={32}>'+body+'</Diagram>'
+  const page=body=>compile('<UI title="T">'+body+'</UI>').ui
+  const [first]=page(diagram(arc+nodes).repeat(2)).children
+  assert.deepEqual({...first.children[0].p},{from:1,to:2,rise:12})
+  for(const bad of [nodes+nodes,arc,arc.replace('to={1}','to="a"')+nodes,arc+nodes.replace('{1}','{1/0}')])
+    assert.throws(()=>page(diagram(bad)+diagram(nodes)),/anchor/)
+})
 test('parameters, repeated geometry and state work together without leaking the index',()=>{
   const {ui,initial}=compile(example,{width:3,step:5,unit:'页'})
   assert.equal(initial.shift,5)
@@ -49,19 +72,20 @@ test('a second installation can discover and reuse a local template without copy
     assert.equal(r.status===0,ok,r.stderr||r.stdout)
     return r.stdout.trim()
   }
-  assert.equal(run(['--list']),'[]')
+  assert(JSON.parse(run(['--list'])).every(x=>x.tier==='basic'))
   for(const id of ['..','nul','../other','bad name','x:stream','com1'])
     run(['--save',id],example,false)
-  for(const input of ['<UI title="T"><Text>No params</Text></UI>',example.replace('滑窗','https://example.org/'),
-    example.replace('滑窗','a@b'),example.replace('滑窗','C:\\Users\\name'),example+'<script/>'])
+  const personal=example.replace('区间关系','滑窗重叠')
+  for(const input of ['<UI title="T"><Text>No params</Text></UI>',personal.replace('滑窗','https://example.org/'),
+    personal.replace('滑窗','a@b'),personal.replace('滑窗','C:\\Users\\name'),example+'<script/>'])
     run(['--save','unsafe'],input,false)
-  assert.equal(JSON.parse(run(['--save','windows'],example)).status,'saved')
-  assert.equal(JSON.parse(run(['--save','alias'],example)).use,'windows')
-  run(['--save','windows'],example.replace('滑窗','不同'),false)
+  assert.equal(JSON.parse(run(['--save','windows'],personal)).status,'saved')
+  assert.equal(JSON.parse(run(['--save','alias'],personal)).use,'windows')
+  run(['--save','windows'],personal.replace('滑窗','不同'),false)
   assert.equal(deploy(home),'Installed V4')
   script=join(home,'.agents','skills','intelligent-ui','scripts','render.mjs')
   assert.equal(run(['--list','unknown']),'[]')
-  const [{example:spec}]=JSON.parse(run(['--list','重叠']))
+  const [{example:spec}]=JSON.parse(run(['--list','重叠','advanced']))
   assert.deepEqual(spec,{use:'windows',params:{width:4,step:2,unit:'块'}})
   const draft=params=>'正文\n```ui\n'+JSON.stringify({...spec,params})+'\n```\n结论'
   const msg=run(['--reply'],draft({width:3,unit:'仅本次传入'}))
@@ -71,6 +95,6 @@ test('a second installation can discover and reuse a local template without copy
   run([],JSON.stringify({use:'../windows'}),false)
   assert.equal(readdirSync(home).filter(f=>f.endsWith('.html')).length,1)
   assert.deepEqual(readdirSync(dir),['windows.jsx'])
-  assert.equal(read(join(dir,'windows.jsx')),example.trim().replaceAll('\r\n','\n'))
+  assert.equal(read(join(dir,'windows.jsx')),personal.trim().replaceAll('\r\n','\n'))
   assert.equal(deploy(home),'Kept')
 })

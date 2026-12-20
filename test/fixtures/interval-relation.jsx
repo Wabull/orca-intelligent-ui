@@ -5,7 +5,7 @@
   <State name="shift" initial={step}/>
   <Let name="shared" value={max(0,width-shift)}/>
   <Let name="gap" value={max(0,shift-width)}/>
-  <Diagram label="上下两次覆盖的位置，横向拖动调整步长" width={360} height={112} bindX="shift">
+  <Diagram label="实色格表示本次覆盖，浅色格表示未覆盖。↕ 为两次重叠，× 为中间漏掉的位置。横向拖动调整步长。" width={360} height={112} bindX="shift">
     <Label x={29} y={39} text="第一次" size={12}/>
     <Label x={29} y={81} text="第二次" size={12}/>
     <Label repeat={12} x={71+25*i} y={10} text={i+1} size={11}/>

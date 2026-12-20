@@ -2,6 +2,7 @@
 
 ```ui
 <UI title="初始覆盖">
+  <Legend><Key color={1} label="收到通知"/><Key mark="empty" label="未收到"/></Legend>
   <Band label="收到通知的人" value={6} max={24} cells={24} unit=" 人"/>
 </UI>
 ```
@@ -12,6 +13,7 @@
 <UI title="重复发送">
   <State name="m" initial={2}/>
   <Choice label="轮数" options="1 轮|2 轮|3 轮" bind="m"/>
+  <Text>每条箭头对应一次发送，虚框表示还没发送的轮次。</Text>
   <Flow from="同一批 6 人" to="第 1 轮|第 2 轮|第 3 轮" active={m+1}/>
   <Grid><Metric label="发送次数" value={6*(m+1)}/><Metric label="覆盖人数" value={6}/></Grid>
 </UI>
@@ -21,8 +23,9 @@
 
 ```ui
 <UI title="固定 18 条通知">
+  <Legend><Key color={1} label="收到通知"/><Key mark="empty" label="未收到"/></Legend>
   <Band label="每人 3 条" value={6} max={24} cells={24} unit=" 人"/>
-  <Band label="每人 1 条" value={18} max={24} cells={24} unit=" 人" color={2}/>
+  <Band label="每人 1 条" value={18} max={24} cells={24} unit=" 人"/>
 </UI>
 ```
 

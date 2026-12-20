@@ -3,8 +3,8 @@
   "id": "intelligent-ui",
   "publisher": "lyh20073",
   "name": "Intelligent UI",
-  "version": "4.1.0",
-  "description": "Inline interactive diagrams for Orca chat. Preview, import and export templates. For chat, install the shared skill in the sidebar under Set up chat.",
+  "version": "4.2.0",
+  "description": "Interactive diagrams in Orca chat. Compose 15 reusable components, try 10 demos and share local templates with DeepSeek Harness. Install the shared skill from Set up chat.",
   "license": "MIT",
   "engines": {
     "orca": ">=1.4.314"
@@ -35,15 +35,31 @@
     "settings": [
       {
         "key": "sample",
-        "title": "Opening preview / 首屏预览",
+        "title": "Preferred example / 默认示例",
         "type": "string",
         "enum": [
           "sun-shadow",
-          "break-even"
+          "break-even",
+          "wave",
+          "anchored-arcs",
+          "summary-card",
+          "node-map",
+          "scale-comparison",
+          "stage-list",
+          "matrix-sum",
+          "linked-controls"
         ],
         "enumLabels": [
           "Sun & shadow · 太阳与影子",
-          "Day pass or membership · 单次与月卡"
+          "Day pass or membership · 单次与月卡",
+          "Wave · 圆周运动与波形",
+          "Connections · 跨窗连线",
+          "summary card · 信息卡片",
+          "node map · 中心与分支",
+          "scale comparison · 三种比较尺度",
+          "stage list · 阶段与说明",
+          "matrix sum · 分层与组合",
+          "linked controls · 参数联动与覆盖"
         ],
         "default": "sun-shadow"
       }

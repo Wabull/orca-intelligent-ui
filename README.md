@@ -1,33 +1,45 @@
-# Intelligent UI for Orca
+# Intelligent UI · Orca & DeepSeek Harness
 
-[简体中文](README.zh-CN.md) · [Releases](https://github.com/lyh20073/orca-intelligent-ui/releases) · [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui)
+[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.0) · [JSX reference](intelligent-ui/references/jsx.md)
 
-Place a small interactive diagram next to the paragraph it explains in Orca native chat. Change a price and see when the recommendation flips.
+Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
-> [!IMPORTANT]
-> **After installing the plugin, install the shared skill from Intelligent UI → Set up chat → Install / upgrade skill to use it in chat.** Sidebar demos work immediately. Upgrading? Check that the sidebar shows Skill 4.1.0. MCP is optional.
-
-**New in 4.1** · Render 1–8 figures in one call and return only the inline directives to the agent. If a reply shows raw JSX, [paste it into the sidebar](#recovery) to preview it without another model call.
-
-## Highlights and examples
-
-| Explain motion · [Sun and shadow](examples/sun-shadow.jsx) | Compare options · [Monthly pass](examples/break-even.jsx) | Reuse a template · [Progress](examples/project-progress.jsx) |
+| Summary card | Layered grids | Linked controls |
 | --- | --- | --- |
-| Move the sun or press play. At 45°, the shadow of a 2 m pole is 2 m long. | Adjust prices and visits. At 30 per visit vs 180 monthly, six visits tie and seven save 30. | Import once, then ask “Show 80% using project-progress.” Copy the JSX or save it as a file. |
-| <img src="docs/panel.png" alt="Sun angle" width="250"> | <img src="docs/pass.png" alt="Break-even point" width="250"> | <img src="docs/export.png" alt="Export progress template" width="250"> |
+| [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-<details><summary>Sidebar help (all screenshots use sample data)</summary>
+**4.2.0** ships [15 basic components](intelligent-ui/basic) and [10 separate demos](examples) for both hosts. Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
 
-<img src="docs/help.png" alt="Setup / 使用帮助" width="350">
+> Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
 
-</details>
+## DeepSeek Harness
 
-## Quick start
+Built for **DSH 0.3.0-rc.2**. The bundle registers its own skill and renders completed `intelligent-ui` blocks in chat. The declaration stays in the message with no per-figure HTML file. Personal library commands require Node.js 22+.
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.1.0`. Review the publisher and full-access worker before approving. CLI alternative:
+Enable Custom Plugin Index under experimental plugins. In Discover, add the following index, search for `dsh-intelligent-ui` and review the source and version before installing.
+
+```text
+https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json
+```
+
+Alternatively, download the [DSH package](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.0/dsh-intelligent-ui-4.2.0.tgz), run the command in the download folder, then restart the desktop app and open a new chat.
+
+```sh
+dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.0.tgz
+```
+
+[DSH build notes](dsh/README.md) · [Index guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)
+
+## Orca
+
+[Orca directory](https://www.onorca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.0/Intelligent-UI-4.2.0.zip)
+
+> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.2.0. Sidebar previews work without the skill.
+
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.2.0`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.1.0
+   orca plugin install lyh20073/orca-intelligent-ui@v4.2.0
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
@@ -60,7 +72,7 @@ Open the printed file in a browser. For a shared skill install with links for ot
 
 ## Design a figure once
 
-Choose **Import a template → Fill example → Save locally**, or run the commands below. Select the local template under **Export template** to copy or save JSX. Review defaults before sharing. Slider changes are temporary.
+Choose **Import a template → Fill example → Save to Advanced**, or run the commands below. Select the local template under **Export template** to copy or save JSX. Review defaults before sharing. Slider changes are temporary.
 
 ```sh
 node intelligent-ui/scripts/render.mjs --save project-progress examples/project-progress.jsx
@@ -78,6 +90,7 @@ In a writable Orca chat, pass the draft to `node intelligent-ui/scripts/render.m
 ## Local files and trust
 
 - The plugin runs a trusted worker with your OS account's access. It reads the bundled samples, checks the installed skill version and reads local templates. It writes templates or installs the shared skill on request. The MCP launcher imports the installed script from your home directory. Only use trusted installations.
+- Basic components ship offline from `intelligent-ui/basic/`. Advanced contains personal templates shared across local agents. Examples have their own view and stay out of both catalogs.
 - Installed files live under `~/.agents/skills/intelligent-ui`. Backups are in `~/.agents/.orca-skill-backups`. Local templates in `~/.agents/intelligent-ui/components` are shared across chats under your OS account. Archive keeps a .bak copy. Uninstalling the plugin leaves these files and any separately installed skill links in place. Remove only your own links and copies if desired.
 - Import only reviewed, generic JSX with Param defaults. Never include personal data, chat history, keys or private examples. Validation cannot identify every sensitive string. The renderer only interprets supported expressions. Generated pages run locally and may travel with shared conversations. Interacting with them does not send messages or grant approval.
 
@@ -85,11 +98,11 @@ In a writable Orca chat, pass the draft to `node intelligent-ui/scripts/render.m
 
 ```sh
 node plugin/build.mjs
-node --test test.mjs v2.test.mjs v3.test.mjs v4.test.mjs
+node --test dsh/test.mjs test.mjs v2.test.mjs v3.test.mjs v4.test.mjs
 orca plugin validate .
 orca plugin check .
 ```
 
 Regenerate the committed panel after changing its template, CSS or runtime. With Orca running, `node browser-check.mjs` tests narrow and wide layouts in a temporary browser tab. GitHub Actions runs offline tests on Windows and Linux and packages the tracked tree.
 
-Independent community project, unaffiliated with Orca or OpenAI. [MIT](LICENSE). The offline parser includes Acorn 8.15.0 and acorn-jsx 5.3.2, with local CommonJS import paths. See [Acorn license](intelligent-ui/vendor/LICENSE-acorn) and [acorn-jsx license](intelligent-ui/vendor/LICENSE-jsx).
+Independent community project, unaffiliated with Orca, DeepSeek or OpenAI. [MIT](LICENSE). The offline parser includes Acorn 8.15.0 and acorn-jsx 5.3.2, with local CommonJS import paths. See [Acorn license](intelligent-ui/vendor/LICENSE-acorn) and [acorn-jsx license](intelligent-ui/vendor/LICENSE-jsx).

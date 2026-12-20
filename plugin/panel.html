@@ -4,6 +4,7 @@
 body{
   --bg:var(--background,#fff);--fg:var(--foreground,#202631);--sub:var(--muted-foreground,#596574);
   --surface:var(--muted,#f4f6f8);--rule:var(--border,#dfe4ea);--tone:var(--chart-1,#087a77);
+  --empty:color-mix(in srgb,var(--fg) 14%,transparent);
   --corner:var(--radius,14px);margin:0;background:var(--bg);color:var(--fg);
   font:14px/1.55 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere
 }
@@ -24,26 +25,37 @@ mtext{white-space:pre;font-family:Georgia,serif}
 .legend{gap:6px 20px;margin-bottom:10px}
 .legend b{color:var(--fg)}
 .legend i{width:10px;height:10px;border-radius:50%}
-.legend>span:nth-child(even) i{border-radius:2px}
+.plot .legend>span:nth-child(even) i{border-radius:2px}
+.keys{margin:0;color:var(--fg);gap:6px 16px;font-size:13px}
+.keys>span{max-width:100%;gap:6px}
+.keys i{flex:none;border-radius:2px;width:13px;height:11px}
+.keys .empty{background:var(--empty)}
+.keys .dot{width:10px;height:10px;border-radius:50%}
+.keys .line{width:22px;height:3px}
+.keys .rule{width:3px;height:15px}
 label{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 8px}
 output{font-weight:650}
 input{width:100%;margin:0;height:24px;accent-color:var(--tone);grid-column:1/-1;cursor:pointer}
 button{cursor:pointer;max-width:100%;padding:7px 15px;background:var(--bg);color:var(--fg);
   border:1px solid var(--rule);border-radius:999px;font:inherit;font-size:13px;justify-self:start}
+.box .metric{background:color-mix(in srgb,var(--fg) 6%,var(--surface))}
 .grid>button{width:100%}
 button:disabled{opacity:.5;cursor:default}
 button:hover,summary:hover{background:var(--accent,#eef1f7);color:var(--accent-foreground,#19202a)}
 button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 :focus-visible{outline:2px solid var(--ring,#4267d9);outline-offset:2px}
-main>svg,.plot>svg,.box>svg,.grid>svg,.fold>svg,.show>svg{display:block;width:100%;height:auto}
+figure{margin:0;min-width:0}
+figcaption{margin-top:6px;font-size:13px}
+figure>svg,.plot>svg{display:block;width:100%;height:auto}
 .plot text{fill:currentColor;font-size:11px}
 .plot .guide{stroke:var(--rule)}
 .pick{touch-action:pan-y;cursor:crosshair;user-select:none}
 .band>div,.nodes{display:flex;gap:6px;justify-content:space-between;align-items:baseline}
-.band b{white-space:nowrap;font-weight:600}
+.band>div:first-child{flex-wrap:wrap;row-gap:2px}
+.band b{font-weight:600}
 .band .track{margin-top:6px;gap:clamp(1px,.28vw,3px)}
 .band i{flex:1;height:18px;border-radius:3px;
-  background:linear-gradient(to right,var(--ink) var(--fill),color-mix(in srgb,var(--fg) 14%,transparent) var(--fill))}
+  background:linear-gradient(to right,var(--empty) var(--start),var(--ink) var(--start) var(--fill),var(--empty) var(--fill))}
 .band i:only-child{height:10px;border-radius:6px}
 .flow{font-size:13px;text-align:center;line-height:1.4}
 .nodes{align-items:stretch;justify-content:center;gap:0}
@@ -73,6 +85,53 @@ details[open]>*+*{margin-top:10px}
   .grid:has(>.metric:nth-child(3):last-child){grid-template-columns:1fr}
 }
 
+.stack{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:5px}
+.row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.row>*{min-width:0;max-width:100%}
+.row>.stack{flex:1 1 132px}
+.row>.matrix{flex:1 1 56px}
+.row>small:last-child{margin-left:auto}
+hr{border:0;border-top:1px solid var(--rule);margin:0;width:100%}
+h3{margin:0;font-weight:650;font-size:16px;line-height:1.35}
+.badge{font-size:12px;font-weight:600;border-radius:20px;padding:2px 9px;width:fit-content;
+ color:color-mix(in srgb,var(--ink) 70%,var(--fg));background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.symbol{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;align-self:flex-start}
+.thumbnail{width:min(28%,118px);height:auto;max-height:100px;object-fit:contain;border-radius:10px}
+.stars,.ticks{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}
+.stars span:nth-child(2){font-size:16px;color:transparent;background:linear-gradient(to right,var(--ink) var(--fill),var(--empty) var(--fill));background-clip:text}
+.ticks{grid-column:1/-1;justify-content:space-between;color:var(--sub);font-size:11px}
+.band.inline{display:grid;align-items:center;grid-template-columns:minmax(0,30%) 1fr minmax(26px,auto);gap:8px;font-size:13px}
+.band.inline>div:first-child{display:contents}
+.band.inline b{grid-column:3;grid-row:1;text-align:right}
+.band.inline .track{grid-column:2;grid-row:1;margin:0}
+.band.slim i{height:7px;border-radius:4px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+.steps li+li{margin-top:18px}
+.steps li:not(:last-child):before{content:"";position:absolute;top:34px;bottom:-14px;left:16px;border-left:2px solid var(--rule)}
+.steps li>span:first-child{display:grid;place-items:center;border-radius:18px;height:30px;background:var(--empty);font-size:12px}
+.steps li>span.done{background:#087a77;color:white}
+.network{position:relative;isolation:isolate;display:grid;gap:30px;font-size:13px;text-align:center;line-height:1.35}
+.network svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:var(--sub);stroke-width:1.5;fill:none}
+.network.layers>div{display:flex;gap:7px;justify-content:center}
+.vertex{min-width:0;display:grid;gap:3px;align-content:center;padding:10px 4px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 65%,var(--rule));background:color-mix(in srgb,var(--ink) 9%,var(--surface))}
+.layers .vertex{flex:1;max-width:62%}
+.network.hub{grid-template-columns:repeat(3,minmax(0,1fr));gap:5%;align-items:center}
+.hub>div:not(.vertex){display:grid;gap:24px}
+.hub path{stroke-dasharray:5 4}
+.hub>.vertex,.layers>div:first-of-type>.vertex:only-child{background:#275dd0;color:white;border:0}
+.hub>.vertex small,.layers>div:first-of-type>.vertex:only-child small{color:inherit}
+.matrix{text-align:center}
+.matrix>div{position:relative;aspect-ratio:1;max-width:170px;margin:auto}
+.matrix>div>div{position:absolute;display:grid;gap:2px}
+.matrix i{border-radius:2px}
+.matrix>div:has(>div+div)>div{gap:1px;border:1px solid var(--sub)}
+.matrix>div:has(>div+div) i{border-radius:0}
+
+.plane{position:relative;touch-action:none;margin:6px;aspect-ratio:2.3;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 10%);border:1px solid var(--rule)}
+.plane>div{position:absolute;bottom:0;left:0;background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}
+.plane>div:after{content:"";position:absolute;right:-6px;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--ink)}
+
 body{--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
 header,nav{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
 header{padding:4px 0 0}
@@ -88,10 +147,16 @@ main h2{font-size:15px}
 summary{padding:12px 0}
 #install{margin:6px 0}
 main:empty{display:none}
-nav{margin-bottom:12px}
-#demos{display:flex;gap:6px;margin-bottom:10px}
-#demos button{flex:1;border-radius:9px;font-weight:600}
-#demos button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+nav{margin:0 0 14px}
+nav button{background:transparent;border:0;color:var(--sub);padding:6px 4px;font-size:13px}
+nav button[aria-pressed=true]{background:transparent;color:var(--fg);font-weight:650;box-shadow:0 2px var(--chart-1);border-radius:0}
+#reload{margin-left:auto}
+#description{color:var(--sub);margin:10px 0 12px}
+#params:empty{display:none}
+#params{background:var(--surface);padding:10px;border-radius:10px;user-select:all}
+.switch{display:flex;gap:6px;margin-bottom:10px}
+.switch button{flex:1;border-radius:9px;font-weight:600}
+.switch button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
 #status{color:var(--sub);margin:6px 0 18px;white-space:pre-wrap}
 details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #install,#save{background:var(--fg);color:var(--bg)}
@@ -106,7 +171,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.1.0</span></header>
+<header><h1>Intelligent UI</h1><span>v4.2.0</span></header>
 <div id="status" role="status">Loading…</div>
 <details id="help">
 <summary id="helpTitle"></summary>
@@ -123,8 +188,11 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <button id="recover"></button> <button id="clear"></button>
 <p id="result" role="status"></p>
 </details>
-<nav><b id="caption"></b><button id="reload"></button></nav>
-<div id="demos" role="group" aria-label="Examples"></div>
+<nav><button id="caption"></button><button id="examples"></button><button id="temporary" hidden></button><button id="reload"></button></nav>
+<div class="switch" id="tiers" role="group" aria-labelledby="caption">
+<button id="basic"></button><button id="advanced"></button>
+</div>
+<p id="description"></p>
 <select id="items" aria-label="Templates"></select>
 <main></main>
 <div id="params"></div>
@@ -139,7 +207,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 </div>
 </details>
 <button id="remove" hidden></button>
-<details><summary id="addTitle"></summary>
+<details id="import"><summary id="addTitle"></summary>
 <p id="hint"></p>
 <button id="example"></button>
 <label><span id="idLabel"></span><input id="key" aria-label="Template ID" placeholder="project-progress"></label>
@@ -148,8 +216,8 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <details id="setup"><summary id="setupTitle"></summary>
 <p id="note"></p><button id="install"></button><p id="next"></p></details>
 <script>
-function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
-  const main = document.querySelector('main')
+function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false) {
+  const main = container ?? document.querySelector('main')
   const state = {...initial}
   const read = tree=>evaluate(tree,state)
   const updates = []
@@ -183,7 +251,7 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
   }
   function bindText(el,tree,suffix='') {
     updates.push(()=>{
-      const value = format(read(tree))+suffix
+      const value = format(evaluate(tree,state,true))+suffix
       if (el.textContent!==value) el.textContent=value
     })
   }
@@ -223,7 +291,9 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
     svg.onpointermove=e=>{if(svg.hasPointerCapture(e.pointerId)) update(e)}
   }
   function diagram(parent,p,children) {
-    const svg=element(parent,'svg',undefined,'svg')
+    const figure=element(parent,'figure')
+    const svg=element(figure,'svg',undefined,'svg')
+    element(figure,'figcaption',p.label)
     svg.setAttribute('viewBox','0 0 '+p.width+' '+p.height)
     svg.setAttribute('role','img')
     svg.setAttribute('aria-label',p.label)
@@ -236,18 +306,34 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
         }
       })
     }
+    const arcs=[], labels=[]
     for (const {tag,p:s} of children) {
-      const shape=element(svg,({Dot:'circle',Line:'line',Rect:'rect',Label:'text',Trace:'path'})[tag],undefined,'svg')
+      const shape=element(svg,({Dot:'circle',Line:'line',Rect:'rect',Label:'text',Trace:'path',Arc:'path'})[tag],undefined,'svg')
       const map={size:'font-size',stroke:'stroke-width'}
       if (tag==='Dot') Object.assign(map,{x:'cx',y:'cy'})
       if (tag==='Label') {
+        labels.push(shape)
         shape.setAttribute('text-anchor','middle')
         shape.setAttribute('dominant-baseline','central')
         bindText(shape,s.text)
       }
-      if (tag==='Trace') {
+      if (tag==='Trace' || tag==='Arc') {
         shape.setAttribute('fill','none')
         shape.setAttribute('stroke-linecap','round')
+      }
+      if (tag==='Arc') {
+        const point=el=>el.localName==='circle' ? [el.cx.baseVal.value,el.cy.baseVal.value] :
+          [el.x.baseVal.value+el.width.baseVal.value/2,el.y.baseVal.value]
+        arcs.push(()=>{
+          const a=svg.children[s.from], b=svg.children[s.to], rise=read(s.rise)
+          if (!Number.isFinite(rise) || Math.abs(rise)>1e6 ||
+              [a,b].some(el=>el.style.display==='none' || el.getAttribute('opacity')==='0'))
+            return shape.removeAttribute('d')
+          const [x1,y1]=point(a), [x2,y2]=point(b)
+          shape.setAttribute('d',`M${x1} ${y1} Q${(x1+x2)/2} ${(y1+y2)/2-2*rise} ${x2} ${y2}`)
+        })
+      }
+      if (tag==='Trace') {
         const scope={...state}
         updates.push(()=>{
           Object.assign(scope,state)
@@ -265,19 +351,136 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
       updates.push(()=>{
         let valid=true
         for (const [key,tree] of Object.entries(s)) {
+          if (tag==='Arc' && ['from','to','rise'].includes(key)) continue
           if (key==='color'||key==='text'||(tag==='Trace' && (key==='x'||key==='y'))) continue
           const value=read(tree)
           if (!Number.isFinite(value) || Math.abs(value)>1e6 || (['r','width','height','size','stroke'].includes(key) && value<0)) { valid=false; break }
           shape.setAttribute(map[key]??key,value)
         }
-        shape.setAttribute(tag==='Line'||tag==='Trace'?'stroke':'fill',color(read(s.color)))
+        shape.setAttribute(tag==='Line'||tag==='Trace'||tag==='Arc'?'stroke':'fill',color(read(s.color)))
         shape.style.display=valid?'':'none'
       })
+    }
+    // Resolve both ends after all nodes have updated, regardless of SVG paint order.
+    updates.push(...arcs)
+    if (labels.length) {
+      // Measure in viewBox units after text and positions update. getBBox excludes our transform.
+      const fit=()=>{
+        if (!svg.clientWidth) return
+        const boxes=labels.map(el=>el.getBBox())
+        const pad=Math.min(2,p.width/10,p.height/10)
+        boxes.forEach(({x,y,width,height},i)=>{
+          const k=Math.min(1,(p.width-2*pad)/width,(p.height-2*pad)/height)
+          const dx=Math.max(pad-x*k,Math.min(0,p.width-pad-(x+width)*k))
+          const dy=Math.max(pad-y*k,Math.min(0,p.height-pad-(y+height)*k))
+          if (dx || dy || k<1) labels[i].setAttribute('transform',`translate(${dx} ${dy}) scale(${k})`)
+          else labels[i].removeAttribute('transform')
+        })
+      }
+      updates.push(fit)
+      const observer=new ResizeObserver(fit)
+      observer.observe(svg)
+      cleanup.push(()=>observer.disconnect())
     }
   }
   function build(parent,item) {
     const {tag,p,children}=item
-    if (tag==='Band' || tag==='Flow') return drawRelation(parent,tag,p,{element,updates,read,format,color})
+    if(tag==='Use'){
+      cleanup.push(mount(item.page,evaluate,drawPlot,drawRelation,parent,true))
+      return
+    }
+    if(tag==='Plane'){
+      const figure=element(parent,'figure')
+      const pad=element(figure,'div')
+      pad.className='plane'
+      const fill=element(pad,'div')
+      element(figure,'figcaption',p.label)
+      drag(pad,(x,y)=>{
+        for(const [key,n] of [[p.bindX,x],[p.bindY,y]]){
+          const {min,max}=controls[key]
+          set(key,min+n*(max-min))
+        }
+      })
+      const extent=key=>100*(state[key]-controls[key].min)/(controls[key].max-controls[key].min)+'%'
+      updates.push(()=>{
+        pad.style.setProperty('--ink',color(read(p.color??1)))
+        fill.style.width=extent(p.bindX)
+        fill.style.height=extent(p.bindY)
+      })
+      return
+    }
+    if (['Band','Flow','Network','Matrix'].includes(tag))
+      return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls})
+    if(tag==='Divider') return element(parent,'hr')
+    if(tag==='Image'){
+      const img=element(parent,'img')
+      img.className='thumbnail'
+      img.alt=p.label
+      img.src=p.src
+      return
+    }
+    if(tag==='Icon'){
+      const path={
+        desktop:'M2 4h20v13H2z M8 21h8 M12 17v4',terminal:'M2 4h20v16H2z M6 9l3 3-3 3 M12 15h5',
+        server:'M3 3h18v7H3z M3 14h18v7H3z M6 6.5h1 M6 17.5h1',
+        cloud:'M6 19a5 5 0 1 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8z',
+        phone:'M6 2h12v20H6z M11 18h2',message:'M3 4h18v13H9l-6 4z M7 9h10 M7 13h6',
+        memory:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3',
+        check:'M3 12l6 6L21 5',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
+        layers:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5'
+      }
+      const icon=element(parent,'svg',undefined,'svg')
+      icon.setAttribute('class','symbol')
+      icon.setAttribute('aria-hidden','true')
+      icon.setAttribute('viewBox','0 0 24 24')
+      element(icon,'path',undefined,'svg').setAttribute('d',path[p.name])
+      updates.push(()=>icon.style.color=color(read(p.color)))
+      return
+    }
+    if(tag==='Stars'){
+      const rating=element(parent,'div')
+      rating.className='stars'
+      element(rating,'span',p.label)
+      const marks=element(rating,'span','★★★★★')
+      marks.setAttribute('aria-hidden','true')
+      const value=element(rating,'span')
+      updates.push(()=>{
+        const n=read(p.value),ok=Number.isFinite(n)&&n>=0&&n<=5
+        marks.style.setProperty('--ink',color(read(p.color??1)))
+        marks.style.setProperty('--fill',(ok?n*20:0)+'%')
+        value.textContent=ok?format(n)+'/5':'—'
+      })
+      return
+    }
+    if(tag==='Steps'){
+      const list=element(parent,'ol')
+      list.className='steps'
+      children.forEach((child,i)=>{
+        const row=element(list,'li')
+        const mark=element(row,'span',i+1)
+        if(p.done!==undefined)updates.push(()=>{
+          const done=i<read(p.done)
+          mark.classList.toggle('done',done)
+          mark.textContent=(done?'✓ ':'')+(i+1)
+        })
+        build(row,child)
+      })
+      return
+    }
+    if (tag==='Legend') {
+      const legend=element(parent,'div')
+      legend.className='legend keys'
+      for (const {p:key} of children) {
+        const entry=element(legend,'span')
+        const swatch=element(entry,'i')
+        swatch.className=key.mark
+        swatch.setAttribute('aria-hidden','true')
+        element(entry,'span',key.label)
+        if (key.mark!=='empty') swatch.style.background=color(key.color)
+        if (key.opacity!==undefined) swatch.style.opacity=key.opacity
+      }
+      return
+    }
     if (tag==='Slider') {
       const row=element(parent,'div')
       row.className='control'
@@ -286,6 +489,12 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
       const output=element(label,'output')
       const input=element(label,'input')
       Object.assign(input,{type:'range',min:p.min,max:p.max,step:p.step})
+      if(p.ticks){
+        const ticks=element(label,'span')
+        ticks.className='ticks'
+        ticks.setAttribute('aria-hidden','true')
+        for(let i=0;i<=Math.round((p.max-p.min)/p.step);i++) element(ticks,'span',format(p.min+i*p.step))
+      }
       input.setAttribute('aria-label',p.label)
       input.oninput=()=>{
         players.forEach(stop=>stop())
@@ -334,8 +543,12 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
     }
     if (tag==='Plot') return drawPlot(parent,p,children,{element,updates,read,state,set,format,color,evaluate,drag,cleanup})
     if (tag==='Diagram') return diagram(parent,p,children)
-    if (tag==='Text') {
-      const text=element(parent,'p')
+    if (['Text','Heading','Note','Badge'].includes(tag)) {
+      const text=element(parent,({Text:'p',Heading:'h3',Note:'small',Badge:'span'})[tag])
+      if(tag==='Badge'){
+        text.className='badge'
+        updates.push(()=>text.style.setProperty('--ink',color(read(p.color??1))))
+      }
       for (const tree of children) bindText(element(text,'span'),tree)
       return
     }
@@ -358,8 +571,8 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
     if (tag==='Fold') element(box,'summary',p.label)
     for (const child of children) build(box,child)
   }
-  document.title=ui.p.title
-  element(main,'h2',ui.p.title)
+  if (!container) document.title=ui.p.title
+  if(!embedded) element(main,'h2',ui.p.title)
   for (const item of ui.children) build(main,item)
   if (ui.p.source) element(main,'footer',ui.p.source)
   const stop=()=>players.forEach(fn=>fn())
@@ -374,11 +587,96 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
     window.removeEventListener('pagehide',stop)
   }
 }
-function drawRelation(parent,tag,p,{element,updates,read,format,color}) {
+function drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls}) {
+  if(tag==='Matrix'){
+    const figure=element(parent,'figure')
+    figure.className='matrix'
+    const stack=element(figure,'div')
+    stack.setAttribute('role','img')
+    stack.setAttribute('aria-label',p.label+' · '+p.layers+' 层 · '+p.pattern.join(' / '))
+    for(let i=0;i<p.layers;i++){
+      const plane=element(stack,'div')
+      const shift=p.layers===1?0:22*i/(p.layers-1)
+      plane.style.inset=(p.layers===1?'0':shift+'% '+shift+'% '+(22-shift)+'% '+(22-shift)+'%')
+      plane.style.gridTemplateColumns='repeat('+p.pattern[0].length+',1fr)'
+      for(const row of p.pattern) for(const n of row){
+        const cell=element(plane,'i')
+        cell.style.background=n==='0'?'var(--empty)':color(+n)
+        if(p.layers>1)cell.style.opacity='.29'
+      }
+    }
+    element(figure,'figcaption',p.label)
+    return
+  }
+  if(tag==='Network'){
+    const figure=element(parent,'figure')
+    const hub=p.layout==='hub'
+    const net=element(figure,'div')
+    net.className='network '+p.layout
+    const svg=element(net,'svg',undefined,'svg')
+    svg.setAttribute('aria-hidden','true')
+    const node=(row,{p:n})=>{
+      const el=element(row,'div')
+      el.className='vertex'
+      element(el,'b',n.label)
+      if(n.detail)element(el,'span',n.detail)
+      if(n.note)element(el,'small',n.note)
+      updates.push(()=>el.style.setProperty('--ink',color(read(n.color??5))))
+      return el
+    }
+    const links=[]
+    function link(a,b){
+      const path=element(svg,'path',undefined,'svg')
+      links.push([a,b,path])
+    }
+    if(hub){
+      const left=element(net,'div'), center=node(net,children[0]),right=element(net,'div')
+      children.slice(1).forEach((child,i)=>link(center,node(i%2?right:left,child)))
+    }else{
+      let last=[]
+      for(const layer of children){
+        const row=element(net,'div')
+        const nodes=layer.children.map(child=>node(row,child))
+        for(const a of last)for(const b of nodes)link(a,b)
+        last=nodes
+      }
+    }
+    const connect=()=>{
+      const rect=net.getBoundingClientRect()
+      if(!rect.width)return
+      const pos=el=>{
+        const r=el.getBoundingClientRect()
+        return [r.left-rect.left+r.width/2,r.top-rect.top+r.height/2,r.height/2,r.width/2]
+      }
+      for(const [a,b,path] of links){
+        const [x,y,h,w]=pos(a),[u,v,k,q]=pos(b)
+        if(hub){
+          const dx=u-x,dy=v-y
+          const s=1/Math.max(Math.abs(dx)/w,Math.abs(dy)/h)
+          const t=1/Math.max(Math.abs(dx)/q,Math.abs(dy)/k)
+          path.setAttribute('d','M'+(x+dx*s)+' '+(y+dy*s)+' L'+(u-dx*t)+' '+(v-dy*t))
+        }else{
+          const mid=(y+h+v-k)/2
+          path.setAttribute('d','M'+x+' '+(y+h)+' V'+mid+' H'+u+' V'+(v-k))
+        }
+      }
+    }
+    const observer=new ResizeObserver(connect)
+    observer.observe(net)
+    for(const el of net.querySelectorAll('.vertex'))observer.observe(el)
+    cleanup.push(()=>observer.disconnect())
+    element(figure,'figcaption',p.label)
+    connect()
+    return
+  }
+  if(tag==='Band' && p.cells>1 && !p.slim && !parent.lastElementChild?.matches('.band,.keys'))
+    element(parent,'small','实色表示本行标出的数量，灰色表示剩余部分。')
   const root=element(parent,'div')
   root.className=tag.toLowerCase()
   updates.push(()=>root.style.setProperty('--ink',color(read(p.color??1))))
   if(tag==='Band') {
+    if(p.inline)root.classList.add('inline')
+    if(p.slim)root.classList.add('slim')
     const title=element(root,'div')
     element(title,'span',p.label)
     const value=element(title,'b')
@@ -386,12 +684,25 @@ function drawRelation(parent,tag,p,{element,updates,read,format,color}) {
     track.className='track'
     track.setAttribute('aria-hidden','true')
     const cells=Array.from({length:p.cells??1},()=>element(track,'i'))
+    if(p.bind)drag(track,x=>{
+      const {min,max}=controls[p.bind]
+      set(p.bind,min+x*(max-min))
+    })
+    const unit=p.unit??''
+    const prefix=unit.match(/^\s*[/／]\s*(\d+(?:\.\d+)?)/)
+    const total=p.cells>1||p.fraction
+    const suffix=(total?' / '+format(p.max):'')+(total && Number(prefix?.[1])===p.max ? unit.slice(prefix[0].length) : unit)
     updates.push(()=>{
       const n=read(p.value)
-      const valid=Number.isFinite(n) && n>=0 && n<=p.max
-      value.textContent=valid ? format(n)+(p.cells?' / '+format(p.max):'')+(p.unit??'') : '—'
-      const filled=valid?n/p.max*cells.length:0
-      cells.forEach((cell,i)=>cell.style.setProperty('--fill',100*Math.min(1,Math.max(0,filled-i))+'%'))
+      const start=p.bind?state[p.bind]:read(p.start??0)
+      const valid=Number.isFinite(n) && n>=0 && Number.isFinite(start) && start>=0 && start+n<=p.max
+      const share=p.percent?' ('+format(Math.round(n/p.max*1000)/10)+'%)':''
+      value.textContent=valid ? p.rating??(format(n)+suffix+share) : '—'
+      const percent=(v,i)=>100*Math.min(1,Math.max(0,v/p.max*cells.length-i))+'%'
+      cells.forEach((cell,i)=>{
+        cell.style.setProperty('--start',percent(valid?start:0,i))
+        cell.style.setProperty('--fill',percent(valid?start+n:0,i))
+      })
     })
     return
   }
@@ -534,11 +845,11 @@ function drawPlot(parent,p,children,{element,updates,read,state,set,format,color
   observer.observe(chart)
   cleanup.push(()=>observer.disconnect())
 }
-function evaluate(tree,state) {
+function evaluate(tree,state,text=false) {
   if (!Array.isArray(tree)) return tree
   const [op,a,b,c] = tree
   if (op === 'get') return state[a]
-  const read = x => evaluate(x,state)
+  const read = x => evaluate(x,state,text)
   const num = x => typeof x === 'number' && Number.isFinite(x) ? x : NaN
   if (op === 'fn') {
     const args = tree.slice(2).map(x=>num(read(x)))
@@ -553,6 +864,11 @@ function evaluate(tree,state) {
   if (op === '&&') return l ? read(b) : l
   if (op === '||') return l || read(b)
   const r = read(b)
+  if (text && op==='+' && (typeof l==='string' || typeof r==='string')) {
+    if (![l,r].every(v=>typeof v==='string' || Number.isFinite(v))) return NaN
+    const label=l+r
+    return label.length<=512 ? label : NaN
+  }
   if (!Number.isFinite(l) || !Number.isFinite(r)) return NaN
   switch (op) {
     case '+': return num(l+r)
@@ -583,25 +899,25 @@ const labels={
   ask:['Ask naturally. No need to reopen the panel. To request a visual explicitly, try this.','平时直接提问，无需打开侧边栏或重复安装。需要指定画图时，可以这样说。'],
   prompt:['Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.','用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数，看什么时候办卡更省钱。'],
   reuse:['Reuse and share','怎样复用和分享？'],
-  importHelp:['Import a template → Fill example → Save locally. Then ask the agent to show 80% using project-progress.','打开「导入组件 → 填入示例 → 存入本机库」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
-  exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
+  importHelp:['Advanced → Import a template → Fill example → Save to Advanced. Then ask the agent to show 80% using project-progress.','切到「进阶」，打开「导入进阶组件 → 填入示例 → 存入进阶区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
+  exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「进阶」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.1.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.1.0。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.2.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.2.0。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
-  caption:['Templates','组件库'],reload:['Refresh','刷新'],addTitle:['Import a template','导入组件'],
+  caption:['Library','组件库'],examples:['Examples','示例'],temporary:['Preview','临时预览'],reload:['Refresh','刷新'],addTitle:['Import a template','导入进阶组件'],
   hint:['Paste the complete JSX template with Param defaults. Review it first. No personal data or scripts.','粘贴从 <UI> 到 </UI> 的完整模板，须含 Param。不要粘贴调用 JSON、私有数据或脚本。'],
   idLabel:['ID · start with a lowercase letter, then a–z, 0–9 or -','组件名 · 小写字母开头，可含数字和连字符'],
   example:['Fill example','填入示例'],exportTitle:['Export template','导出组件'],
   copy:['Copy JSX','复制 JSX'],download:['Save .jsx file','另存为 .jsx'],
-  save:['Save locally','存入本机库'],setupTitle:['Set up chat','聊天接入'],
+  save:['Save to Advanced','存入进阶区'],setupTitle:['Set up chat','聊天接入'],
   note:['Install once to use visuals in native chat. Upgrade only when the skill is older. Known releases are backed up.','让 Agent 在原生聊天里插图。首次使用或技能版本较旧时点击下方按钮即可，已有同版无需重装。已知旧版会备份。'],
   install:['Install / upgrade skill','安装或升级共享技能'],
   next:['Use Node 22+. Enable Inline visuals. Optional MCP in Settings → MCP servers → From plugins. Start a new chat.','需要 Node 22+。开启内联可视化。可在设置 → MCP 服务器 → 来自插件中启用 MCP，再新建聊天。']
 }
 for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
-let dispose,active,serial=0,confirming=false,temporary=[],attempt=0
+let group='basic',catalog,first,dispose,active,serial=0,confirming=false,temporary=[],attempt=0
 const status=msg=>$('status').textContent=msg
 const run=fn=>async()=>{try{await fn()}catch(e){status(e.message)}}
 async function request(name,data){
@@ -622,48 +938,79 @@ async function preview(){
   $('params').textContent=''
   dispose?.()
   document.querySelector('main').replaceChildren()
-  const [kind,id]=$('items').value.split(':')
-  for(const btn of $('demos').children)btn.setAttribute('aria-pressed',String(btn.value===$('items').value))
-  const sample=kind!=='local'
-  const {page,source}=kind==='draft'?{page:temporary[id]}:await request('preview',{id,sample})
+  const id=$('items').value
+  const local=group==='advanced'
+  const sample=group==='demo'
+  $('export').hidden=!local||!id
+  if(!id)return
+  const {page,source}=group==='draft'?{page:temporary[id]}:await request('preview',{id,sample})
   if(n!==serial)return
   dispose=mount(page,evaluate,drawPlot,drawRelation)
   active={id,source}
-  $('remove').hidden=sample
+  $('remove').hidden=!local
   $('remove').textContent=t('Archive','移出组件库')
-  if(!sample){
-    $('params').textContent=JSON.stringify({use:id,params:page.defaults},null,2)
+  if(local||group==='basic'){
+    const call=JSON.stringify({use:id,params:page.defaults},null,2)
+    const use='<Use id="'+id.replace(/^basic:/,'')+'"' + Object.entries(page.defaults)
+      .map(([k,v])=>' '+k+'={'+JSON.stringify(v)+'}').join('')+'/>'
+    $('params').textContent=local?call:t('Standalone','单独调用')+'\n'+call+'\n\n'+t('Inside UI','组合到 UI 中')+'\n'+use
     $('exportHint').textContent=id+'.jsx · '+t('Includes template defaults, not live adjustments. Review before sharing.','包含模板默认值，不含预览时的调整。分享前请检查内容。')
     $('exportBody').hidden=false
     $('code').value=source
     $('download').hidden=!orca.files?.saveAs
   }
 }
-async function refresh(target){
-  const {version,samples,items}=await request('catalog',{})
-  const first=await orca.settings.get('sample')
+async function show(next,target){
+  group=next
+  const {samples,items}=catalog
+  const library=group==='basic'||group==='advanced'
   const select=$('items')
   select.replaceChildren()
-  $('demos').replaceChildren()
-  const names={'sun-shadow':t('Sun & shadow','太阳与影子'),'break-even':t('Pass or pay per visit','单次与月卡')}
-  for(const id of samples){
-    const btn=document.createElement('button')
-    btn.textContent=names[id]
-    btn.value='demo:'+id
-    btn.onclick=run(async()=>{select.value=btn.value;await preview()})
-    $('demos').append(btn)
-    select.add(new Option(t('Demo · ','示例 · ')+names[id],btn.value))
+  $('tiers').hidden=!library
+  $('import').hidden=group!=='advanced'
+  $('temporary').hidden=!temporary.length
+  for(const [id,on] of Object.entries({caption:library,examples:group==='demo',temporary:group==='draft',basic:group==='basic',advanced:group==='advanced'}))
+    $(id).setAttribute('aria-pressed',String(on))
+  for(const tier of ['basic','advanced']){
+    const title=tier==='basic'?t('Basic','基础'):t('Advanced','进阶')
+    $(tier).textContent=title+' · '+items.filter(i=>i.tier===tier).length
   }
-  temporary.forEach((page,i)=>select.add(new Option(t('Preview ','临时预览 ')+(i+1)+' · '+page.ui.p.title,'draft:'+i)))
-  select.hidden=!items.length&&!temporary.length
-  for(const {title,example} of items)select.add(new Option(title+' · '+example.use,'local:'+example.use))
-  select.value=target||'demo:'+first
-  if(select.selectedIndex<0)select.selectedIndex=0
-  status((version?'Skill '+version:t('Skill not installed','技能未安装'))+'   ·   '+items.length+t(' local',' 个本机组件'))
-  if(!version)$('help').open=true
-  $('setup').open=version!=='4.1.0'
+  if(library){
+    for(const {title,example,tier} of items)if(tier===group)
+      select.add(new Option(title+' · '+example.use,example.use))
+    $('description').textContent=group==='basic'?
+      t('Bundled and ready to use. Select a component to try its parameters.','随安装提供。下方可复制单独调用或组合写法。'):
+      t('Personal components saved by you and your agents on this device.','这里收录你和 Agent 在本机创建的组件。')+
+      (select.length?'':t(' Import one below to get started.','目前为空，可在下方导入，或让 Agent 在对话中保存。'))
+  }else if(group==='demo'){
+    samples.forEach((id,i)=>{
+      const [en,cn]=catalog.enumLabels[i].split(' · ')
+      select.add(new Option(t(en,cn??en),id))
+    })
+    target??=first
+    $('description').textContent=t('Interactive examples, separate from the library.','交互演示，独立于组件库。')
+  }else{
+    temporary.forEach((page,i)=>select.add(new Option((i+1)+' · '+page.ui.p.title,String(i))))
+    $('description').textContent=t('Temporary previews only.','仅供临时预览，不写入组件库。')
+  }
+  select.hidden=!select.length
+  if(target)select.value=target
+  if(select.selectedIndex<0 && select.length)select.selectedIndex=0
   await preview()
 }
+async function refresh(next=group,target=$('items').value){
+  catalog=await request('catalog',{})
+  first=await orca.settings.get('sample')
+  const {version}=catalog
+  status(version?'Skill '+version:t('Skill not installed','技能未安装'))
+  if(!version)$('help').open=true
+  $('setup').open=version!=='4.2.0'
+  await show(next,target || (next==='basic'?'interval-relation':''))
+}
+$('caption').onclick=run(()=>show('basic'))
+$('examples').onclick=run(()=>show('demo'))
+$('temporary').onclick=run(()=>show('draft'))
+for(const tier of ['basic','advanced'])$(tier).onclick=run(()=>show(tier))
 $('recover').onclick=async()=>{
   const n=++attempt
   try{
@@ -671,7 +1018,7 @@ $('recover').onclick=async()=>{
     if(n!==attempt)return
     temporary=pages
     $('draft').value=''
-    await refresh('draft:0')
+    await refresh('draft','0')
     if(n===attempt)$('result').textContent=t('Local previews · ','已恢复预览 · ')+pages.length
   }catch(e){
     if(n===attempt)$('result').textContent=t('Could not preview. Paste one complete JSX block. ','未能预览，请单独粘贴一段完整 JSX。')+e.message
@@ -687,7 +1034,7 @@ $('clear').onclick=run(async()=>{
   temporary=[]
   $('draft').value=''
   $('result').textContent=''
-  await refresh()
+  await refresh('basic','')
 })
 $('jump').onclick=()=>{
   $('setup').open=true
@@ -730,7 +1077,8 @@ $('install').onclick=run(async()=>{await request('install',{});await refresh();s
 $('save').onclick=run(async()=>{
   const result=await request('add',{id:$('key').value.trim(),source:$('src').value})
   $('key').value=$('src').value=''
-  await refresh('local:'+result.use)
+  await refresh(result.tier,result.use)
+  if(result.status==='kept')status(t('Already in library.','已在库中，未重复保存。'))
 })
 $('remove').onclick=run(async()=>{
   if(!active)return

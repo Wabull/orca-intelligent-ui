@@ -7,7 +7,7 @@ import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
 import {deploy} from '../deploy.mjs'
 
 const manifest=JSON.parse(readFileSync(new URL('../orca-plugin.json',import.meta.url),'utf8'))
-const samples=manifest.contributes.settings.find(s=>s.key==='sample').enum
+const {enum:samples,enumLabels}=manifest.contributes.settings.find(s=>s.key==='sample')
 function version(){
   try {return JSON.parse(readFileSync(join(homedir(),'.agents','skills','intelligent-ui','package.json'),'utf8')).version}
   catch {return null}
@@ -17,7 +17,7 @@ export default function activate(orca) {
     try { return {ok:true,value:fn(data)} }
     catch (e) {return {ok:false,error:e.message}}
   })
-  handle('catalog',()=>({version:version(),samples,items:list('',Infinity)}))
+  handle('catalog',()=>({version:version(),samples,enumLabels,items:list('',Infinity)}))
   handle('preview',({id,sample,params})=>{
     if(sample && !samples.includes(id)) throw Error('Unknown example')
     const src=sample?readFileSync(new URL('../examples/'+id+'.jsx',import.meta.url),'utf8'):load(id)

@@ -11,12 +11,18 @@ const legacy={
   'scripts/page.html':'d11e5a7933a810a2ba4d4d2f4e04c058cb7a2833fb927a3f3f9934d92773dbd9',
   'scripts/render.mjs':'f293f67c577bdd72cef649fcacda3bb5585c57e711e069fe2340f55a95166e13'
 }
-export const files=[...Object.keys(legacy),'package.json','package-lock.json','references/jsx.md','references/reply.md',
+export const files=[...Object.keys(legacy),
+  ...readdirSync(join(source,'basic')).filter(f=>/^[a-z][a-z0-9-]{0,47}\.jsx$/.test(f)).sort().map(f=>'basic/'+f),
+  'package.json','package-lock.json','references/jsx.md','references/reply.md',
   ...['compiler.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
   'scripts/mcp.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
+  '4.1.0-compose':'ef832f483cd98f45ad8f9d2b89c1d4ce564e65617b2b9b7d162ad64b190001a4',
+  '4.1.0-library':'f26ad1d794e61ba8de39f0a14e0e29c5b02dbbe6587c191707749f912d1ee19e',
+  '4.1.0-legend':'c32d8755e124ddad82bc6ffa435f26fe54a7f2cf9771ececc62aa5abbac840c0',
+  '4.1.0':'64d5522e7b9fab3907fc6e3112abc17ed296f7bc6c1c6290b1218e00beb6169c',
   '4.0.1':'29fa86dc430cdfcaa55661f4d86def08a81e9ecf284d330f62873153da46c76b',
   '4.0':'f16e81d119490e022068e8ad03556edb4bb54016c3942f5de6dd52b8e0972ac6',
   '3.0':'355455d10b837b438bc4b664e1717ec4d33e15cfcd4ed56a0bf5ba57d41eaeac',

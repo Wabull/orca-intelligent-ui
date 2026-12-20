@@ -7,29 +7,38 @@ import { mount } from './runtime.mjs'
 import { drawPlot } from './plot.mjs'
 import { drawRelation } from './relations.mjs'
 
+const basicSource=id=>readFileSync(new URL('../basic/'+id+'.jsx',import.meta.url),'utf8')
 const parser = acorn.Parser.extend(jsx())
+const textTags=['Text','Heading','Note','Badge']
+const icons=['desktop','terminal','server','cloud','phone','message','memory','check','clock','layers']
 const tags = {
+  Plane:'bindX bindY label color',Use:'',Row:'',Stack:'',Heading:'',Note:'',Badge:'color',Divider:'',Icon:'name color',Image:'src label',
+  Stars:'label value color',Steps:'done',Network:'layout label',Layer:'',Node:'label detail note color',
+  Matrix:'label pattern layers',
   UI:'title source', State:'name initial', Let:'name value', Grid:'', Box:'', Fold:'label', Show:'when',
   Text:'', Math:'', Term:'', Sup:'', Frac:'', Metric:'label value unit color',
-  Slider:'bind label min max step unit play', Choice:'bind label options', Button:'bind value label', Reset:'label',
-  Band:'label value max cells unit color', Flow:'from to via steps active color',
+  Slider:'bind label min max step unit play ticks', Choice:'bind label options', Button:'bind value label', Reset:'label',
+  Band:'label value max start bind cells unit color percent inline slim rating fraction', Flow:'from to via steps active color',
+  Legend:'', Key:'label mark color opacity',
   Plot:'xMin xMax yMin yMax xLabel yLabel logY bind', Curve:'label y color', Series:'label points color',
-  Diagram:'width height label bindX bindY', Line:'x1 y1 x2 y2 color opacity stroke', Dot:'x y r color opacity',
-  Rect:'x y width height color opacity', Label:'x y text color opacity size',Trace:'x y color opacity stroke'
+  Diagram:'width height label bindX bindY', Line:'x1 y1 x2 y2 color opacity stroke', Dot:'x y r color opacity anchor',
+  Rect:'x y width height color opacity anchor', Label:'x y text color opacity size',Trace:'x y color opacity stroke',
+  Arc:'from to rise color opacity stroke'
 }
-const shapes = ['Line','Dot','Rect','Label','Trace']
-const leaves = ['Slider','Choice','Button','Reset','Metric','Band','Flow',...shapes,'Curve','Series','State','Let']
-const special = {State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup']}
+const shapes = ['Line','Dot','Rect','Label','Trace','Arc']
+const leaves = ['Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
+const special = {Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
 const mathTags = ['Math','Term','Sup','Frac']
 const required = {
+  Plane:'bindX bindY label',Image:'src label',Icon:'name',Stars:'label value',Network:'layout label',Node:'label',Matrix:'label pattern',
   UI:'title', State:'name initial',Let:'name value',Show:'when',Fold:'label',Metric:'label value',
-  Band:'label value max',
+  Band:'label value max',Key:'label',
   Slider:'label bind min max', Choice:'bind label options',Button:'bind value label',
   Plot:'xMin xMax yMin yMax',Curve:'label y',Series:'label points',Diagram:'width height label',
-  Line:'x1 y1 x2 y2', Dot:'x y r', Rect:'x y width height',Label:'x y text', Trace:'x y'
+  Line:'x1 y1 x2 y2', Dot:'x y r', Rect:'x y width height',Label:'x y text', Trace:'x y', Arc:'from to rise'
 }
 
-export function compile(source,params={}) {
+export function compile(source,params={},embedded=false) {
   if (Buffer.byteLength(source)>128*1024) throw Error('JSX exceeds 128 KiB')
   const program = parser.parse(source,{ecmaVersion:2022,locations:true})
   const root = program.body[0]?.expression
@@ -42,7 +51,7 @@ export function compile(source,params={}) {
   if (!params || typeof params!=='object' || Array.isArray(params)) throw Error('Expected a parameter object')
   const defaults=Object.create(null), values=Object.create(null)
   const budget = {left:4096,values}
-  let count = 0, points = 0
+  let count = 0, points = 0, uses=0
   // Resolve template inputs as literal data, never by rewriting source text.
   for (const el of root.children) {
     if(el.openingElement?.name.name!=='Param') continue
@@ -71,9 +80,27 @@ export function compile(source,params={}) {
     if (Object.hasOwn(special,tag) && !special[tag].includes(parent)) fail('Invalid parent')
     if (shapes.includes(tag) !== (parent==='Diagram')) fail('Use drawing elements inside Diagram')
     if (parent==='Plot' && !['Curve','Series'].includes(tag)) fail('Expected Curve or Series')
+    if (parent==='Legend' && tag!=='Key') fail('Expected Key')
+    if (parent==='Layer' && tag!=='Node') fail('Expected Node')
+    if (parent==='Network' && !['Layer','Node'].includes(tag)) fail('Expected Layer or Node')
     if (mathTags.includes(parent) && !['Term','Sup','Frac'].includes(tag)) fail('Invalid math element')
     if (['Sup','Frac'].includes(tag) && !mathTags.includes(parent)) fail('Expected Math parent')
     const p = Object.create(null)
+    if (tag==='Use') {
+      if(embedded || !el.openingElement.selfClosing || ++uses>16) fail('Use up to 16 direct basic references')
+      for(const attr of el.openingElement.attributes) {
+        const key=attr.name?.name
+        if(!key || Object.hasOwn(p,key) || !attr.value) fail('Invalid component input')
+        p[key]=evaluate(expression(attr.value.expression??attr.value,new Set(),budget),{})
+      }
+      const {id,...args}=p
+      if(typeof id!=='string'||/^(con|prn|aux|nul|com\d|lpt\d)$/.test(id)||!/^[a-z][a-z0-9-]{0,47}$/.test(id)) fail('Invalid basic id')
+      let template
+      try { template=basicSource(id) } catch { fail('Unknown basic component') }
+      if(typeof template!=='string') fail('Unknown basic component')
+      const page=compile(template,args,true)
+      return {tag,page}
+    }
     const allowed = tags[tag].split(' ')
     const expr = (ast,curve=false) => {
       try { return expression(ast,curve?new Set([...names,'x']):names,budget) }
@@ -83,7 +110,12 @@ export function compile(source,params={}) {
       const key = attr.name?.name
       if (!allowed.includes(key) || Object.hasOwn(p,key)) fail('Unexpected or duplicate attribute '+key)
       const ast = attr.value?.expression ?? attr.value
-      if (key==='points') {
+      if (key==='anchor' || (tag==='Arc' && (key==='from' || key==='to'))) {
+        if (!ast) fail('Missing '+key)
+        const id=evaluate(expression(ast,new Set(),budget),{})
+        if (!(Number.isSafeInteger(id) || (typeof id==='string' && id.trim() && id.length<=64))) fail('Invalid anchor')
+        p[key]=String(id)
+      } else if (key==='points') {
         if (ast?.type!=='ArrayExpression' || ast.elements.length<2 || (points+=ast.elements.length)>2500) fail('Expected 2–2500 data pairs')
         p.points = ast.elements.map(pair=>{
           if (pair?.type!=='ArrayExpression' || pair.elements.length!==2) fail('Expected [x,y]')
@@ -94,16 +126,16 @@ export function compile(source,params={}) {
             return value
           })
         })
-      } else if (['title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps'].includes(key)) {
+      } else if (['pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
         const text=ast?.type==='Literal'?ast.value:ast?.type==='Identifier' && values[ast.name]
         if (typeof text!=='string' || !text.trim()) fail('Expected text for '+key)
         p[key] = text
-      } else if (['play','logY'].includes(key)) {
+      } else if (['inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
         if (ast) fail('Use bare '+key)
         p[key] = true
       } else {
         if (!ast) fail('Missing '+key)
-        if (['min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
+        if (tag==='Key' || ['layers','min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
             (tag==='Diagram' && ['width','height'].includes(key))) {
           const num = evaluate(expression(ast,new Set(),budget),{})
           if (!Number.isFinite(num) || Math.abs(num)>1e100) fail('Invalid constant '+key)
@@ -116,8 +148,26 @@ export function compile(source,params={}) {
       }
     }
     for (const key of required[tag]?.split(' ') ?? []) if (!Object.hasOwn(p,key)) fail('Missing '+key)
+    if(tag==='Image' && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]{1,65536}={0,2}$/.test(p.src)) fail('Use a small embedded PNG or JPEG')
+    if(tag==='Icon' && !icons.includes(p.name)) fail('Unknown icon')
+    if(tag==='Stars' && (typeof p.value==='string' || typeof p.value==='number' && (p.value<0||p.value>5))) fail('Expected 0–5')
+    if(tag==='Matrix'){
+      p.layers??=1
+      p.pattern=p.pattern.split('|')
+      if(!Number.isInteger(p.layers)||p.layers<1||p.layers>6||p.pattern.length>12||
+        p.pattern.some(row=>!/^[0-5]{1,12}$/.test(row)||row.length!==p.pattern[0].length)) fail('Expected rectangular grid of 0–5')
+      if((points+=p.pattern.length*p.pattern[0].length*p.layers)>2500) fail('Too many cells')
+    }
+    if (tag==='Key') {
+      p.mark??='block'
+      if (!['block','empty','dot','line','rule'].includes(p.mark)) fail('Invalid legend mark')
+      if (p.mark==='empty' && (p.color!==undefined || p.opacity!==undefined)) fail('Empty uses the Band background')
+      if (typeof p.color==='number' && !(Number.isInteger(p.color) && p.color>=1 && p.color<=5)) fail('Expected color 1–5')
+      if (typeof p.opacity==='number' && !(p.opacity>0 && p.opacity<=1)) fail('Expected opacity in (0,1]')
+    }
     if (tag==='Band') {
-      if (p.max<=0 || typeof p.value==='string' ||
+      if(p.bind && (p.start!==undefined || typeof p.value!=='number' || p.value<=0)) fail('A draggable band needs a positive fixed length and no start')
+      if (p.max<=0 || typeof p.start==='number' && (p.start<0 || p.start+(typeof p.value==='number'?p.value:0)>p.max) || typeof p.value==='string' ||
           (typeof p.value==='number' && (p.value<0 || p.value>p.max))) fail('Band requires 0 ≤ value ≤ max and positive max')
       if (p.cells!==undefined && (!Number.isInteger(p.cells) || p.cells<1 || p.cells>96)) fail('Expected 1–96 cells')
     }
@@ -159,6 +209,7 @@ export function compile(source,params={}) {
       }
       p.step ??= 1
       const steps = (p.max-p.min)/p.step
+      if(p.ticks && steps>7) fail('At most eight tick labels')
       const start = (initial[p.bind]-p.min)/p.step
       if (!(steps>=1 && steps<=1e6 && start>=0 && start<=steps+1e-7) ||
         [steps,start].some(v=>Math.abs(v-Math.round(v))>1e-7)) fail('Invalid range, step or initial value')
@@ -168,10 +219,10 @@ export function compile(source,params={}) {
     if (tag==='Diagram' && !(p.width>=1 && p.width<=4096 && p.height>=1 && p.height<=4096 && p.height<=p.width*3)) fail('Invalid viewBox')
     const children = []
     for (const child of el.children) {
-      if (child.type==='JSXText' && !child.value.trim() && (child.value.includes('\n') || !['Text','Math','Term'].includes(tag))) continue
+      if (child.type==='JSXText' && !child.value.trim() && (child.value.includes('\n') || ![...textTags,'Math','Term'].includes(tag))) continue
       if (leaves.includes(tag)) fail('Unexpected children')
       if (child.type==='JSXElement') {
-        if (tag==='Text') fail('Text takes text and expressions only')
+        if (textTags.includes(tag)) fail('Use text and expressions only')
         if (tag==='UI' && child.openingElement.name.name==='Param') continue
         if (tag==='Diagram') {
           const opening=child.openingElement
@@ -192,14 +243,37 @@ export function compile(source,params={}) {
         const item = node(child,tag,depth+1)
         if (!['State','Let'].includes(item.tag)) children.push(item)
       } else {
-        if (!['Text','Math','Term'].includes(tag)) fail('Wrap text in Text')
+        if (![...textTags,'Math','Term'].includes(tag)) fail('Wrap text in Text')
         if (child.type==='JSXText') children.push(child.value.replace(/\s+/g,' '))
         else if (child.type==='JSXExpressionContainer') children.push(expr(child.expression))
         else fail('Invalid child')
       }
     }
     if (!leaves.includes(tag) && !children.length) fail('Empty container')
+    if(tag==='Network'){
+      const hub=p.layout==='hub'
+      if(!['hub','layers'].includes(p.layout)||children.length<2||children.length>9||
+        children.some(c=>c.tag!==(hub?'Node':'Layer')||c.children.length>4)) fail('Expected hub nodes or layers of 1–4 nodes')
+      if(!hub && children.some((c,i)=>i && c.children.length>1 && children[i-1].children.length>1))
+        fail('Insert a shared layer between branches')
+    }
     if (['Sup','Frac'].includes(tag) && (children.length!==2 || children.some(x=>x.tag!=='Term'))) fail('Expected two Term children')
+    if (tag==='Diagram') {
+      const anchors=new Map()
+      children.forEach(({p},index)=>{
+        if (p.anchor===undefined) return
+        if (anchors.has(p.anchor)) fail('Duplicate anchor '+p.anchor)
+        anchors.set(p.anchor,index)
+        delete p.anchor
+      })
+      for (const {tag,p} of children) if (tag==='Arc') {
+        if (p.from===p.to) fail('Arc needs two different anchors')
+        for (const key of ['from','to']) {
+          if (!anchors.has(p[key])) fail('Unknown anchor '+p[key])
+          p[key]=anchors.get(p[key])
+        }
+      }
+    }
     if (tag==='Plot') {
       if (children.length>5) fail('At most 5 lines per chart')
       for (const series of children) {
@@ -222,7 +296,7 @@ export function render(source,params) {
   const nonce = randomBytes(16).toString('hex')
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'nonce-${nonce}';base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'nonce-${nonce}';base-uri 'none';form-action 'none'">
 <title>Intelligent UI</title><style>${css}</style><main></main>
 <script nonce="${nonce}">'use strict';
 ${evaluate}

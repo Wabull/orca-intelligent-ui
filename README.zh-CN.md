@@ -1,30 +1,42 @@
-# Intelligent UI for Orca
+# Intelligent UI · Orca & DeepSeek Harness
 
-[English](README.md) · [发布包](https://github.com/lyh20073/orca-intelligent-ui/releases) · [语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.2.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.2.0) · [组件语法](intelligent-ui/references/jsx.md)
 
-让 Agent 在解释到关键处时插入一张可操作的小图。读到费用比较时，直接改价格就能看到结论何时改变。
+在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
-> [!IMPORTANT]
-> **安装插件后，还需在侧边栏「Intelligent UI → 聊天接入 → 安装或升级共享技能」安装 Skill，才能在聊天里使用。** 仅预览示例无需安装 Skill。从旧版升级时，请确认面板顶部显示 Skill 4.1.0。MCP 可选。
-
-**4.1 新功能** · 追问时可一次渲染 1–8 张图，只向 Agent 返回内联指令。如果聊天里出现 JSX，[粘贴到侧边栏恢复预览](#recovery)，无需再次调用模型。
-
-## 功能亮点与示例
-
-| 动态讲解 · [太阳与影子](examples/sun-shadow.jsx) | 交互比较 · [单次与月卡](examples/break-even.jsx) | 模板复用 · [项目进度](examples/project-progress.jsx) |
+| 信息卡 | 点阵组合 | 参数联动 |
 | --- | --- | --- |
-| 拖动太阳或播放动画。高度角到 45° 时，2 米杆的影子也长 2 米。 | 改价格和次数。单次 30 元、月卡 180 元时，6 次持平，第 7 次省 30 元。 | 导入一次，下次只需说「用 project-progress 显示 80% 的进度」。可复制 JSX 或另存文件。 |
-| <img src="docs/panel.png" alt="太阳高度角" width="250"> | <img src="docs/pass.png" alt="月卡临界点" width="250"> | <img src="docs/export.png" alt="导出进度组件" width="250"> |
+| [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-<details><summary>查看侧边栏使用帮助（以上截图均使用示例数据）</summary>
+**4.2.0** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
 
-<img src="docs/help.png" alt="Setup / 使用帮助" width="350">
+> 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
 
-</details>
+## DeepSeek Harness
 
-## 使用插件
+适配 **DSH 0.3.0-rc.2**。组合包包含 Skill 和聊天渲染器，回复完成后直接显示图解。声明随消息保存，浏览图解不会为每幅图另写 HTML。仅操作本机进阶库需要 Node.js 22+。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.1.0`）。确认作者、版本、代码和权限后再批准。
+在「插件 → 实验性插件」开启「自定义插件索引」，进入「发现 → 添加索引源」，粘贴下列地址。搜索 `dsh-intelligent-ui` 并确认仓库、版本与权限。
+
+```text
+https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json
+```
+
+也可下载 [DSH 安装包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.0/dsh-intelligent-ui-4.2.0.tgz)，在下载目录执行下列命令，然后正常重启桌面端并新建聊天。
+
+```sh
+dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.0.tgz
+```
+
+[DSH 构建与说明](dsh/README.md) · [索引使用说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)
+
+## Orca
+
+[Orca 插件中心](https://www.onorca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.0/Intelligent-UI-4.2.0.zip)
+
+> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.2.0。侧边栏演示无需此步骤。
+
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.2.0`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请展开顶部「使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在设置的 MCP servers → From plugins 中为对应 Agent 和工作区启用 intelligent-ui。先安装 V4 Skill，确保 Node 在 PATH。服务器只从本机共享目录启动，提供 visual_list 和 visual_render。没有继承 ORCA_CHAT_SCRATCH_DIR 时改用当前会话的脚本。不要手填其他会话的路径。多图使用 --reply。
@@ -56,8 +68,12 @@ node install.mjs --upgrade
 
 ## 组件与权限
 
+- **基础**随首次安装离线提供，包括标题、条目、数值、比例条、星级、区间、二维选取、节点和点阵等。[组合基础组件](intelligent-ui/references/jsx.md#组合基础组件)说明了如何复用同一组件、共享状态和组装信息卡。使用通用关系命名。新增通用组件放入 intelligent-ui/basic/，每个 JSX 提供可复用的 Param，构建时两端共用。
+- **进阶**仅存放本机用户和 Agent 保存的组件，升级不会覆盖。旧名称仍可调用，已修改的个人版本优先，按搜索结果的 use 字段可精确选取基础版。
+- **示例**单独预览，不出现在组件检索或统计中。
+
 - 面板中可预览示例、导入已检查的通用 JSX、查看调用参数和移出本机模板。导入要求有 Param 和无敏感信息的示例值。仅使用小写字母开头的英文短名，可加数字和连字符。移出需再次确认，原文件保留为 .bak。
-- 试用「导入组件 → 填入示例 → 存入本机库」。在 ui 围栏中使用 `{"use":"project-progress","params":{"done":80}}`。选中本机组件，展开「导出组件」复制或另存 JSX。导出保留模板默认值，不包含滑块调整。分享前检查内容。完整示例见[分段图文](intelligent-ui/references/reply.md)。
+- 试用「进阶 → 导入进阶组件 → 填入示例 → 存入进阶区」。在 ui 围栏中使用 `{"use":"project-progress","params":{"done":80}}`。选中本机组件，展开「导出组件」复制或另存 JSX。导出保留模板默认值，不包含滑块调整。分享前检查内容。完整示例见[分段图文](intelligent-ui/references/reply.md)。
 - 插件使用本机账户权限运行 Node 工作进程。共享 Skill 位于 `~/.agents/skills/intelligent-ui`，备份位于 `~/.agents/.orca-skill-backups`，本机模板位于 `~/.agents/intelligent-ui/components`，同一系统用户下跨会话可见。请勿导入对话原文、个人信息、脚本或私有数据。语法检查不能确保所有内容均已脱敏。
 - 页面自包含，交互状态不回传。聊天图留在当前聊天目录，仍可能随聊天分享。停用或卸载插件不会移除用户选择安装的 Skill、链接、备份和模板。需要彻底移除时检查这些路径并仅清理自己安装的副本。
-- 该社区项目独立于 Orca 和 OpenAI。当前使用 Orca 的内联 HTML 能力，不修改消息流。开发、测试和许可证见[英文说明](README.md)。
+- 该社区项目独立于 Orca、DeepSeek 和 OpenAI。当前使用 Orca 的内联 HTML 能力，不修改消息流。开发、测试和许可证见[英文说明](README.md)。

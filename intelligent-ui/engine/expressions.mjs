@@ -22,11 +22,11 @@ export function expression(ast, names, budget, depth = 0) {
   throw Error('Unsupported expression or unknown variable: '+(ast.name ?? op ?? type))
 }
 
-export function evaluate(tree,state) {
+export function evaluate(tree,state,text=false) {
   if (!Array.isArray(tree)) return tree
   const [op,a,b,c] = tree
   if (op === 'get') return state[a]
-  const read = x => evaluate(x,state)
+  const read = x => evaluate(x,state,text)
   const num = x => typeof x === 'number' && Number.isFinite(x) ? x : NaN
   if (op === 'fn') {
     const args = tree.slice(2).map(x=>num(read(x)))
@@ -41,6 +41,11 @@ export function evaluate(tree,state) {
   if (op === '&&') return l ? read(b) : l
   if (op === '||') return l || read(b)
   const r = read(b)
+  if (text && op==='+' && (typeof l==='string' || typeof r==='string')) {
+    if (![l,r].every(v=>typeof v==='string' || Number.isFinite(v))) return NaN
+    const label=l+r
+    return label.length<=512 ? label : NaN
+  }
   if (!Number.isFinite(l) || !Number.isFinite(r)) return NaN
   switch (op) {
     case '+': return num(l+r)

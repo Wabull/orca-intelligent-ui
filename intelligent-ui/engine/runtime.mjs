@@ -1,5 +1,5 @@
-export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation) {
-  const main = document.querySelector('main')
+export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,container,embedded=false) {
+  const main = container ?? document.querySelector('main')
   const state = {...initial}
   const read = tree=>evaluate(tree,state)
   const updates = []
@@ -33,7 +33,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
   }
   function bindText(el,tree,suffix='') {
     updates.push(()=>{
-      const value = format(read(tree))+suffix
+      const value = format(evaluate(tree,state,true))+suffix
       if (el.textContent!==value) el.textContent=value
     })
   }
@@ -73,7 +73,9 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
     svg.onpointermove=e=>{if(svg.hasPointerCapture(e.pointerId)) update(e)}
   }
   function diagram(parent,p,children) {
-    const svg=element(parent,'svg',undefined,'svg')
+    const figure=element(parent,'figure')
+    const svg=element(figure,'svg',undefined,'svg')
+    element(figure,'figcaption',p.label)
     svg.setAttribute('viewBox','0 0 '+p.width+' '+p.height)
     svg.setAttribute('role','img')
     svg.setAttribute('aria-label',p.label)
@@ -86,18 +88,34 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
         }
       })
     }
+    const arcs=[], labels=[]
     for (const {tag,p:s} of children) {
-      const shape=element(svg,({Dot:'circle',Line:'line',Rect:'rect',Label:'text',Trace:'path'})[tag],undefined,'svg')
+      const shape=element(svg,({Dot:'circle',Line:'line',Rect:'rect',Label:'text',Trace:'path',Arc:'path'})[tag],undefined,'svg')
       const map={size:'font-size',stroke:'stroke-width'}
       if (tag==='Dot') Object.assign(map,{x:'cx',y:'cy'})
       if (tag==='Label') {
+        labels.push(shape)
         shape.setAttribute('text-anchor','middle')
         shape.setAttribute('dominant-baseline','central')
         bindText(shape,s.text)
       }
-      if (tag==='Trace') {
+      if (tag==='Trace' || tag==='Arc') {
         shape.setAttribute('fill','none')
         shape.setAttribute('stroke-linecap','round')
+      }
+      if (tag==='Arc') {
+        const point=el=>el.localName==='circle' ? [el.cx.baseVal.value,el.cy.baseVal.value] :
+          [el.x.baseVal.value+el.width.baseVal.value/2,el.y.baseVal.value]
+        arcs.push(()=>{
+          const a=svg.children[s.from], b=svg.children[s.to], rise=read(s.rise)
+          if (!Number.isFinite(rise) || Math.abs(rise)>1e6 ||
+              [a,b].some(el=>el.style.display==='none' || el.getAttribute('opacity')==='0'))
+            return shape.removeAttribute('d')
+          const [x1,y1]=point(a), [x2,y2]=point(b)
+          shape.setAttribute('d',`M${x1} ${y1} Q${(x1+x2)/2} ${(y1+y2)/2-2*rise} ${x2} ${y2}`)
+        })
+      }
+      if (tag==='Trace') {
         const scope={...state}
         updates.push(()=>{
           Object.assign(scope,state)
@@ -115,19 +133,136 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       updates.push(()=>{
         let valid=true
         for (const [key,tree] of Object.entries(s)) {
+          if (tag==='Arc' && ['from','to','rise'].includes(key)) continue
           if (key==='color'||key==='text'||(tag==='Trace' && (key==='x'||key==='y'))) continue
           const value=read(tree)
           if (!Number.isFinite(value) || Math.abs(value)>1e6 || (['r','width','height','size','stroke'].includes(key) && value<0)) { valid=false; break }
           shape.setAttribute(map[key]??key,value)
         }
-        shape.setAttribute(tag==='Line'||tag==='Trace'?'stroke':'fill',color(read(s.color)))
+        shape.setAttribute(tag==='Line'||tag==='Trace'||tag==='Arc'?'stroke':'fill',color(read(s.color)))
         shape.style.display=valid?'':'none'
       })
+    }
+    // Resolve both ends after all nodes have updated, regardless of SVG paint order.
+    updates.push(...arcs)
+    if (labels.length) {
+      // Measure in viewBox units after text and positions update. getBBox excludes our transform.
+      const fit=()=>{
+        if (!svg.clientWidth) return
+        const boxes=labels.map(el=>el.getBBox())
+        const pad=Math.min(2,p.width/10,p.height/10)
+        boxes.forEach(({x,y,width,height},i)=>{
+          const k=Math.min(1,(p.width-2*pad)/width,(p.height-2*pad)/height)
+          const dx=Math.max(pad-x*k,Math.min(0,p.width-pad-(x+width)*k))
+          const dy=Math.max(pad-y*k,Math.min(0,p.height-pad-(y+height)*k))
+          if (dx || dy || k<1) labels[i].setAttribute('transform',`translate(${dx} ${dy}) scale(${k})`)
+          else labels[i].removeAttribute('transform')
+        })
+      }
+      updates.push(fit)
+      const observer=new ResizeObserver(fit)
+      observer.observe(svg)
+      cleanup.push(()=>observer.disconnect())
     }
   }
   function build(parent,item) {
     const {tag,p,children}=item
-    if (tag==='Band' || tag==='Flow') return drawRelation(parent,tag,p,{element,updates,read,format,color})
+    if(tag==='Use'){
+      cleanup.push(mount(item.page,evaluate,drawPlot,drawRelation,parent,true))
+      return
+    }
+    if(tag==='Plane'){
+      const figure=element(parent,'figure')
+      const pad=element(figure,'div')
+      pad.className='plane'
+      const fill=element(pad,'div')
+      element(figure,'figcaption',p.label)
+      drag(pad,(x,y)=>{
+        for(const [key,n] of [[p.bindX,x],[p.bindY,y]]){
+          const {min,max}=controls[key]
+          set(key,min+n*(max-min))
+        }
+      })
+      const extent=key=>100*(state[key]-controls[key].min)/(controls[key].max-controls[key].min)+'%'
+      updates.push(()=>{
+        pad.style.setProperty('--ink',color(read(p.color??1)))
+        fill.style.width=extent(p.bindX)
+        fill.style.height=extent(p.bindY)
+      })
+      return
+    }
+    if (['Band','Flow','Network','Matrix'].includes(tag))
+      return drawRelation(parent,tag,p,{element,updates,read,format,color,children,cleanup,drag,set,state,controls})
+    if(tag==='Divider') return element(parent,'hr')
+    if(tag==='Image'){
+      const img=element(parent,'img')
+      img.className='thumbnail'
+      img.alt=p.label
+      img.src=p.src
+      return
+    }
+    if(tag==='Icon'){
+      const path={
+        desktop:'M2 4h20v13H2z M8 21h8 M12 17v4',terminal:'M2 4h20v16H2z M6 9l3 3-3 3 M12 15h5',
+        server:'M3 3h18v7H3z M3 14h18v7H3z M6 6.5h1 M6 17.5h1',
+        cloud:'M6 19a5 5 0 1 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8z',
+        phone:'M6 2h12v20H6z M11 18h2',message:'M3 4h18v13H9l-6 4z M7 9h10 M7 13h6',
+        memory:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3',
+        check:'M3 12l6 6L21 5',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
+        layers:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5'
+      }
+      const icon=element(parent,'svg',undefined,'svg')
+      icon.setAttribute('class','symbol')
+      icon.setAttribute('aria-hidden','true')
+      icon.setAttribute('viewBox','0 0 24 24')
+      element(icon,'path',undefined,'svg').setAttribute('d',path[p.name])
+      updates.push(()=>icon.style.color=color(read(p.color)))
+      return
+    }
+    if(tag==='Stars'){
+      const rating=element(parent,'div')
+      rating.className='stars'
+      element(rating,'span',p.label)
+      const marks=element(rating,'span','★★★★★')
+      marks.setAttribute('aria-hidden','true')
+      const value=element(rating,'span')
+      updates.push(()=>{
+        const n=read(p.value),ok=Number.isFinite(n)&&n>=0&&n<=5
+        marks.style.setProperty('--ink',color(read(p.color??1)))
+        marks.style.setProperty('--fill',(ok?n*20:0)+'%')
+        value.textContent=ok?format(n)+'/5':'—'
+      })
+      return
+    }
+    if(tag==='Steps'){
+      const list=element(parent,'ol')
+      list.className='steps'
+      children.forEach((child,i)=>{
+        const row=element(list,'li')
+        const mark=element(row,'span',i+1)
+        if(p.done!==undefined)updates.push(()=>{
+          const done=i<read(p.done)
+          mark.classList.toggle('done',done)
+          mark.textContent=(done?'✓ ':'')+(i+1)
+        })
+        build(row,child)
+      })
+      return
+    }
+    if (tag==='Legend') {
+      const legend=element(parent,'div')
+      legend.className='legend keys'
+      for (const {p:key} of children) {
+        const entry=element(legend,'span')
+        const swatch=element(entry,'i')
+        swatch.className=key.mark
+        swatch.setAttribute('aria-hidden','true')
+        element(entry,'span',key.label)
+        if (key.mark!=='empty') swatch.style.background=color(key.color)
+        if (key.opacity!==undefined) swatch.style.opacity=key.opacity
+      }
+      return
+    }
     if (tag==='Slider') {
       const row=element(parent,'div')
       row.className='control'
@@ -136,6 +271,12 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       const output=element(label,'output')
       const input=element(label,'input')
       Object.assign(input,{type:'range',min:p.min,max:p.max,step:p.step})
+      if(p.ticks){
+        const ticks=element(label,'span')
+        ticks.className='ticks'
+        ticks.setAttribute('aria-hidden','true')
+        for(let i=0;i<=Math.round((p.max-p.min)/p.step);i++) element(ticks,'span',format(p.min+i*p.step))
+      }
       input.setAttribute('aria-label',p.label)
       input.oninput=()=>{
         players.forEach(stop=>stop())
@@ -184,8 +325,12 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
     }
     if (tag==='Plot') return drawPlot(parent,p,children,{element,updates,read,state,set,format,color,evaluate,drag,cleanup})
     if (tag==='Diagram') return diagram(parent,p,children)
-    if (tag==='Text') {
-      const text=element(parent,'p')
+    if (['Text','Heading','Note','Badge'].includes(tag)) {
+      const text=element(parent,({Text:'p',Heading:'h3',Note:'small',Badge:'span'})[tag])
+      if(tag==='Badge'){
+        text.className='badge'
+        updates.push(()=>text.style.setProperty('--ink',color(read(p.color??1))))
+      }
       for (const tree of children) bindText(element(text,'span'),tree)
       return
     }
@@ -208,8 +353,8 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
     if (tag==='Fold') element(box,'summary',p.label)
     for (const child of children) build(box,child)
   }
-  document.title=ui.p.title
-  element(main,'h2',ui.p.title)
+  if (!container) document.title=ui.p.title
+  if(!embedded) element(main,'h2',ui.p.title)
   for (const item of ui.children) build(main,item)
   if (ui.p.source) element(main,'footer',ui.p.source)
   const stop=()=>players.forEach(fn=>fn())

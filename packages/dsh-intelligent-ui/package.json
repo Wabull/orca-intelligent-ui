@@ -1,0 +1,38 @@
+{
+  "name": "dsh-intelligent-ui",
+  "version": "4.2.0",
+  "type": "module",
+  "description": "Intelligent UI · 在 DeepSeek Harness 对话中显示可交互的图解",
+  "license": "MIT",
+  "main": "./host.mjs",
+  "exports": {
+    ".": "./host.mjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": "0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-chat"
+      ]
+    }
+  },
+  "author": "lyh20073",
+  "keywords": [
+    "dsh-plugin",
+    "interactive-visualizations"
+  ],
+  "homepage": "https://github.com/lyh20073/orca-intelligent-ui#deepseek-harness",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lyh20073/orca-intelligent-ui.git",
+    "directory": "packages/dsh-intelligent-ui"
+  }
+}

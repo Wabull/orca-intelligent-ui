@@ -23,18 +23,19 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.1.0')
-    assert.deepEqual(catalog.samples,['sun-shadow','break-even'])
+    assert.equal(catalog.version,'4.2.0')
+    assert(catalog.samples.includes('linked-controls'))
+    assert.equal(catalog.samples.length,catalog.enumLabels.length)
     assert.equal(JSON.parse(readFileSync('orca-plugin.json','utf8')).contributes.settings[0].default,catalog.samples[0])
     for(const id of catalog.samples) assert((await methods.preview({id,sample:true})).ok)
     assert(!(await methods.preview({id:'../deploy',sample:true})).ok)
-    const id='window',source=readFileSync('examples/window-overlap.jsx','utf8')
+    const id='window',source=readFileSync('intelligent-ui/basic/interval-relation.jsx','utf8').replace('区间关系','个人区间')
     assert((await methods.add({id,source})).ok)
     const preview=(await methods.preview({id})).value
     assert.equal(preview.page.initial.shift,2)
     assert(!(await methods.archive({id,source:'stale'})).ok)
     assert((await methods.archive({id,source:preview.source})).ok)
-    assert.equal((await methods.catalog()).value.items.length,0)
+    assert.equal((await methods.catalog()).value.items.length,catalog.items.length)
     const dir=homedir()+'/.agents/intelligent-ui/components/'
     const [backup]=readdirSync(dir)
     assert(backup.endsWith('.bak'))
@@ -65,7 +66,7 @@ test('manifest MCP command isolates chats, refuses paths and works without the s
     assert.equal(skill.version.split('.').slice(0,2).join('.'),manifest.version.split('.').slice(0,2).join('.'))
     assert.equal(rows[0].protocolVersion,'2025-06-18')
     assert.equal(rows[1].tools.length,2)
-    assert.equal(rows[2].content[0].text,'[]')
+    assert(JSON.parse(rows[2].content[0].text).some(x=>x.tier==='basic'))
     assert(rows.slice(4).every(row=>row.isError))
     if (!dir) return assert(rows[3].isError)
     const [file]=readdirSync(dir)
@@ -90,4 +91,30 @@ test('sidebar recovers only restricted JSX, without installing or saving',async 
   assert.deepEqual(both.value.map(p=>p.ui.p.title),['one','two'])
   for(const text of ['no draft',block.repeat(9),'<script/>',jsx.replace('hello','{process.exit()}'),block+'~~~ui\n','x'.repeat(524288)])
     assert.equal((await recover(text)).ok,false)
+})
+
+test('basic references are bounded, scoped and available in an offline install',async t=>{
+  const {compile}=await import('./intelligent-ui/engine/compiler.mjs')
+  const ui=body=>'<UI title="Test">'+body+'</UI>'
+  const source=ui('<Param name="n" value={4}/><Grid><Use id="ratio-product" start={n}/><Use id="ratio-product" start={32}/></Grid>')
+  const [a,b]=compile(source,{n:17}).ui.children[0].children
+  assert.equal(a.page.initial.a,17)
+  assert.equal(b.page.initial.a,32)
+  const env=fixture(t)
+  deploy(env.HOME)
+  const script=join(env.HOME,'.agents/skills/intelligent-ui/scripts/render.mjs')
+  const out=execFileSync(process.execPath,[script],{input:source,encoding:'utf8',env:{...env,ORCA_CHAT_SCRATCH_DIR:env.HOME}})
+  assert.match(out,/::orca-visual/)
+  const bad=[
+    '<Use id="../private"/>','<Use id="constructor"/>','<Use id="wave"/>','<Use id="heading" arbitrary={1}/>',
+    '<Use id="metric" amount={process.exit()}/>','<Use id="heading"/>'.repeat(17),
+    '<Image label="bad" src="https://example.org/a.png"/>','<Image label="bad" src="data:image/svg+xml;base64,abcd"/>',
+    '<Icon name="unknown"/>','<Matrix label="bad" pattern="01|1"/>','<Matrix label="bad" pattern="01" layers={100}/>',
+    '<Network layout="hub" label="n"><Node label="a"/></Network>','<Layer><Node label="a"/></Layer>',
+    '<Stars label="bad" value={6}/>','<Band start={8} label="bad" value={3} max={10}/>',
+    '<State name="n" initial={0}/><Slider bind="n" label="n" min={0} max={10} ticks/>'
+  ]
+  for(const fragment of bad)assert.throws(()=>compile(ui(fragment)),fragment)
+  for(const width of [-1,0,1.5,12])assert.throws(()=>compile(readFileSync('intelligent-ui/basic/interval-relation.jsx','utf8'),{width}))
+  assert.doesNotThrow(()=>compile(ui('<Image label="sample" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="/>')))
 })

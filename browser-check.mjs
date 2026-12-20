@@ -20,7 +20,35 @@ function runChecks(name) {
     el.value=value
     el.dispatchEvent(new Event('input'))
   }
-  if (name==='wave') {
+  if(name==='linked-controls'){
+    text('2880')
+    text('1728')
+    button(1)
+    slider(0,288)
+    text('576 / 6336')
+    text('432 / 6336')
+    button(4)
+    slider(0,576)
+  } else if(name==='matrix-sum'){
+    if(all('.matrix').length!==3 || all('.matrix i').length!==96)throw Error('Missing matrix')
+  } else if(name==='node-map'){
+    if(all('.network path[d]').length!==15)throw Error('Missing connector')
+    for(const link of all('.network path'))if(link.getAttribute('d').includes('NaN'))throw Error('Broken connector')
+  } else if(name==='stage-list'){
+    slider(0,3)
+    if(all('.done').length!==3)throw Error('Step update failed')
+  } else if(name==='scale-comparison'){
+    text('4.5 / 5')
+    if(all('.band.inline').length!==3)throw Error('Missing inline bars')
+  } else if(name==='summary-card'){
+    text('94%')
+    text('4.5/5')
+    if(all('.symbol').length!==2)throw Error('Missing icon')
+  } else if(name==='ratio-product'){
+    slider(0,50)
+    slider(1,80)
+    text('40%')
+  } else if (name==='wave') {
     slider(0,90)
     text('零线上方')
     button(1)
@@ -68,6 +96,40 @@ function runChecks(name) {
       if(active.length!==i+1 || +all('strong')[0].textContent!==6*(i+1) || +all('strong')[1].textContent!==6)
         throw Error('Flow failed to update')
     }
+  } else if(name==='anchored-arcs') {
+    text('每条弧线表示一次跨窗读取')
+    if(all('.keys .line').length!==3) throw Error('Missing source legend')
+    const dots=all('svg circle'), paths=all('svg path')
+    const edges=[[0,3],[1,4],[2,5],[1,3],[2,4],[2,3]]
+    if(paths.length!==6 || dots.length!==6) throw Error('Missing nodes or arcs')
+    for(const focus of [0,1,2,3,0]) {
+      button(focus)
+      text(['6 条边','t+8 读取 t+11','t+9 读取 t+11、t+12','t+10 读取 t+11、t+12、t+13'][focus])
+      paths.forEach((path,i)=>{
+        const [a,b]=edges[i]
+        if((+path.getAttribute('opacity')===1)!==(!focus || focus===a+1)) throw Error('Wrong source')
+        for(const [j,d] of [[a,0],[b,path.getTotalLength()]]) {
+          const point=path.getPointAtLength(d), dot=dots[j]
+          if(Math.hypot(point.x-dot.cx.baseVal.value,point.y-dot.cy.baseVal.value)>0.01) throw Error('Detached arc')
+          if(all('svg text')[j].textContent!=='t+'+(8+j)) throw Error('Wrong label')
+        }
+      })
+    }
+  } else if(name==='edges') {
+    text('5 / 44 列 (11.4%)')
+    text('剩余部分')
+    if(all('.band b')[1].textContent!=='4 / 44 列') throw Error('Duplicate denominator')
+    if(getComputedStyle(all('.keys .line')[0]).backgroundColor!==getComputedStyle(all('line')[0]).stroke)
+      throw Error('Legend color differs from line')
+    for(const i of [0,1,0]) {
+      button(i)
+      const box=all('svg')[0].getBoundingClientRect()
+      for(const el of all('svg text')) {
+        const r=el.getBoundingClientRect()
+        if(!r.width || r.left<box.left || r.right>box.right || r.top<box.top || r.bottom>box.bottom)
+          throw Error('Clipped label '+el.textContent)
+      }
+    }
   } else if(name==='sun-shadow') {
     const length=()=>Number(all('svg text')[3].textContent)
     slider(0,20)
@@ -78,9 +140,9 @@ function runChecks(name) {
     if(length()!==0.54) throw Error('High sun')
     button(2)
     if(length()!==3.46) throw Error('Shadow reset')
-  } else if(name==='window-overlap') {
+  } else if(name==='interval-relation') {
     text('重复覆盖 2块')
-    if(all('svg.pick rect').length!==44) throw Error('Incorrect number of cells')
+    if(all('.track i').length!==24) throw Error('Incorrect number of cells')
     slider(0,4)
     text('刚好衔接')
     slider(0,7)
@@ -138,16 +200,28 @@ try {
     encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}
   })
   const pages={}
-  const area=readFileSync('intelligent-ui/references/jsx.md','utf8').match(/```jsx\r?\n(<UI title="矩形面积[\s\S]*?<\/UI>)/)[1]
-  const markup=execFileSync(process.execPath,[renderer],{input:area,encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}})
-  pages.area=markup.match(/file="(ui-[\w-]+\.html)"/)[1]
+  const area=readFileSync('intelligent-ui/references/jsx.md','utf8').match(/```jsx\r?\n(<UI title="比例乘积[\s\S]*?<\/UI>)/)[1]
+  const edges=`<UI title="图例与边界"><State name="n" initial={0}/>
+    <Band label="甲" value={5} max={44} cells={44} unit=" 列" percent/>
+    <Band label="乙" value={4} max={44} cells={44} unit=" /44 列"/>
+    <Choice bind="n" label="标签" options="短|长"/>
+    <Legend><Key mark="line" color={2} label="观察区间"/></Legend>
+    <Diagram width={360} height={200} label="检查四边">
+      <Line x1={60} y1={100} x2={320} y2={100} color={2}/>
+      <Label repeat={8} x={0} y={i*21} size={14} text={n?"测试链 "+(i+1):"链"+(i+1)}/>
+      <Label x={360} y={200} size={14} text={n?"右端参考位置 (t≈493)":"结束"}/>
+    </Diagram></UI>`
+  for(const [name,input] of Object.entries({area,edges})) {
+    const markup=execFileSync(process.execPath,[renderer],{input,encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}})
+    pages[name]=markup.match(/file="(ui-[\w-]+\.html)"/)[1]
+  }
   for(const [file,names] of [['examples/timing.md',['timing','deadline']],['intelligent-ui/references/reply.md',['reach','branches','compare']]]) {
     const figures=Array.from(generate('--reply',file).matchAll(/file="(ui-[\w-]+\.html)"/g),m=>m[1])
     assert.equal(figures.length,names.length)
     names.forEach((name,i)=>pages[name]=figures[i])
   }
-  for(const name of ['sun-shadow','window-overlap','relations','wave','parabola','break-even','series','demo']){
-    const file=name==='demo'?'demo.json':'examples/'+name+'.jsx'
+  for(const name of ['summary-card','node-map','stage-list','scale-comparison','matrix-sum','linked-controls','ratio-product','anchored-arcs','sun-shadow','interval-relation','relations','wave','parabola','break-even','series','demo']){
+    const file=name==='demo'?'demo.json':['interval-relation','ratio-product'].includes(name)?'intelligent-ui/basic/'+name+'.jsx':'examples/'+name+'.jsx'
     pages[name]=generate(file).match(/file="(ui-[\w-]+\.html)"/)[1]
   }
   for(const [name,html] of Object.entries(pages)){

@@ -16,10 +16,16 @@ main h2{font-size:15px}
 summary{padding:12px 0}
 #install{margin:6px 0}
 main:empty{display:none}
-nav{margin-bottom:12px}
-#demos{display:flex;gap:6px;margin-bottom:10px}
-#demos button{flex:1;border-radius:9px;font-weight:600}
-#demos button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+nav{margin:0 0 14px}
+nav button{background:transparent;border:0;color:var(--sub);padding:6px 4px;font-size:13px}
+nav button[aria-pressed=true]{background:transparent;color:var(--fg);font-weight:650;box-shadow:0 2px var(--chart-1);border-radius:0}
+#reload{margin-left:auto}
+#description{color:var(--sub);margin:10px 0 12px}
+#params:empty{display:none}
+#params{background:var(--surface);padding:10px;border-radius:10px;user-select:all}
+.switch{display:flex;gap:6px;margin-bottom:10px}
+.switch button{flex:1;border-radius:9px;font-weight:600}
+.switch button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
 #status{color:var(--sub);margin:6px 0 18px;white-space:pre-wrap}
 details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #install,#save{background:var(--fg);color:var(--bg)}
@@ -34,7 +40,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.1.0</span></header>
+<header><h1>Intelligent UI</h1><span>v4.2.0</span></header>
 <div id="status" role="status">Loading…</div>
 <details id="help">
 <summary id="helpTitle"></summary>
@@ -51,8 +57,11 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <button id="recover"></button> <button id="clear"></button>
 <p id="result" role="status"></p>
 </details>
-<nav><b id="caption"></b><button id="reload"></button></nav>
-<div id="demos" role="group" aria-label="Examples"></div>
+<nav><button id="caption"></button><button id="examples"></button><button id="temporary" hidden></button><button id="reload"></button></nav>
+<div class="switch" id="tiers" role="group" aria-labelledby="caption">
+<button id="basic"></button><button id="advanced"></button>
+</div>
+<p id="description"></p>
 <select id="items" aria-label="Templates"></select>
 <main></main>
 <div id="params"></div>
@@ -67,7 +76,7 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 </div>
 </details>
 <button id="remove" hidden></button>
-<details><summary id="addTitle"></summary>
+<details id="import"><summary id="addTitle"></summary>
 <p id="hint"></p>
 <button id="example"></button>
 <label><span id="idLabel"></span><input id="key" aria-label="Template ID" placeholder="project-progress"></label>
@@ -90,25 +99,25 @@ const labels={
   ask:['Ask naturally. No need to reopen the panel. To request a visual explicitly, try this.','平时直接提问，无需打开侧边栏或重复安装。需要指定画图时，可以这样说。'],
   prompt:['Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.','用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数，看什么时候办卡更省钱。'],
   reuse:['Reuse and share','怎样复用和分享？'],
-  importHelp:['Import a template → Fill example → Save locally. Then ask the agent to show 80% using project-progress.','打开「导入组件 → 填入示例 → 存入本机库」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
-  exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
+  importHelp:['Advanced → Import a template → Fill example → Save to Advanced. Then ask the agent to show 80% using project-progress.','切到「进阶」，打开「导入进阶组件 → 填入示例 → 存入进阶区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
+  exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「进阶」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.1.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.1.0。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.2.0. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.2.0。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
-  caption:['Templates','组件库'],reload:['Refresh','刷新'],addTitle:['Import a template','导入组件'],
+  caption:['Library','组件库'],examples:['Examples','示例'],temporary:['Preview','临时预览'],reload:['Refresh','刷新'],addTitle:['Import a template','导入进阶组件'],
   hint:['Paste the complete JSX template with Param defaults. Review it first. No personal data or scripts.','粘贴从 <UI> 到 </UI> 的完整模板，须含 Param。不要粘贴调用 JSON、私有数据或脚本。'],
   idLabel:['ID · start with a lowercase letter, then a–z, 0–9 or -','组件名 · 小写字母开头，可含数字和连字符'],
   example:['Fill example','填入示例'],exportTitle:['Export template','导出组件'],
   copy:['Copy JSX','复制 JSX'],download:['Save .jsx file','另存为 .jsx'],
-  save:['Save locally','存入本机库'],setupTitle:['Set up chat','聊天接入'],
+  save:['Save to Advanced','存入进阶区'],setupTitle:['Set up chat','聊天接入'],
   note:['Install once to use visuals in native chat. Upgrade only when the skill is older. Known releases are backed up.','让 Agent 在原生聊天里插图。首次使用或技能版本较旧时点击下方按钮即可，已有同版无需重装。已知旧版会备份。'],
   install:['Install / upgrade skill','安装或升级共享技能'],
   next:['Use Node 22+. Enable Inline visuals. Optional MCP in Settings → MCP servers → From plugins. Start a new chat.','需要 Node 22+。开启内联可视化。可在设置 → MCP 服务器 → 来自插件中启用 MCP，再新建聊天。']
 }
 for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
-let dispose,active,serial=0,confirming=false,temporary=[],attempt=0
+let group='basic',catalog,first,dispose,active,serial=0,confirming=false,temporary=[],attempt=0
 const status=msg=>$('status').textContent=msg
 const run=fn=>async()=>{try{await fn()}catch(e){status(e.message)}}
 async function request(name,data){
@@ -129,48 +138,79 @@ async function preview(){
   $('params').textContent=''
   dispose?.()
   document.querySelector('main').replaceChildren()
-  const [kind,id]=$('items').value.split(':')
-  for(const btn of $('demos').children)btn.setAttribute('aria-pressed',String(btn.value===$('items').value))
-  const sample=kind!=='local'
-  const {page,source}=kind==='draft'?{page:temporary[id]}:await request('preview',{id,sample})
+  const id=$('items').value
+  const local=group==='advanced'
+  const sample=group==='demo'
+  $('export').hidden=!local||!id
+  if(!id)return
+  const {page,source}=group==='draft'?{page:temporary[id]}:await request('preview',{id,sample})
   if(n!==serial)return
   dispose=mount(page,evaluate,drawPlot,drawRelation)
   active={id,source}
-  $('remove').hidden=sample
+  $('remove').hidden=!local
   $('remove').textContent=t('Archive','移出组件库')
-  if(!sample){
-    $('params').textContent=JSON.stringify({use:id,params:page.defaults},null,2)
+  if(local||group==='basic'){
+    const call=JSON.stringify({use:id,params:page.defaults},null,2)
+    const use='<Use id="'+id.replace(/^basic:/,'')+'"' + Object.entries(page.defaults)
+      .map(([k,v])=>' '+k+'={'+JSON.stringify(v)+'}').join('')+'/>'
+    $('params').textContent=local?call:t('Standalone','单独调用')+'\n'+call+'\n\n'+t('Inside UI','组合到 UI 中')+'\n'+use
     $('exportHint').textContent=id+'.jsx · '+t('Includes template defaults, not live adjustments. Review before sharing.','包含模板默认值，不含预览时的调整。分享前请检查内容。')
     $('exportBody').hidden=false
     $('code').value=source
     $('download').hidden=!orca.files?.saveAs
   }
 }
-async function refresh(target){
-  const {version,samples,items}=await request('catalog',{})
-  const first=await orca.settings.get('sample')
+async function show(next,target){
+  group=next
+  const {samples,items}=catalog
+  const library=group==='basic'||group==='advanced'
   const select=$('items')
   select.replaceChildren()
-  $('demos').replaceChildren()
-  const names={'sun-shadow':t('Sun & shadow','太阳与影子'),'break-even':t('Pass or pay per visit','单次与月卡')}
-  for(const id of samples){
-    const btn=document.createElement('button')
-    btn.textContent=names[id]
-    btn.value='demo:'+id
-    btn.onclick=run(async()=>{select.value=btn.value;await preview()})
-    $('demos').append(btn)
-    select.add(new Option(t('Demo · ','示例 · ')+names[id],btn.value))
+  $('tiers').hidden=!library
+  $('import').hidden=group!=='advanced'
+  $('temporary').hidden=!temporary.length
+  for(const [id,on] of Object.entries({caption:library,examples:group==='demo',temporary:group==='draft',basic:group==='basic',advanced:group==='advanced'}))
+    $(id).setAttribute('aria-pressed',String(on))
+  for(const tier of ['basic','advanced']){
+    const title=tier==='basic'?t('Basic','基础'):t('Advanced','进阶')
+    $(tier).textContent=title+' · '+items.filter(i=>i.tier===tier).length
   }
-  temporary.forEach((page,i)=>select.add(new Option(t('Preview ','临时预览 ')+(i+1)+' · '+page.ui.p.title,'draft:'+i)))
-  select.hidden=!items.length&&!temporary.length
-  for(const {title,example} of items)select.add(new Option(title+' · '+example.use,'local:'+example.use))
-  select.value=target||'demo:'+first
-  if(select.selectedIndex<0)select.selectedIndex=0
-  status((version?'Skill '+version:t('Skill not installed','技能未安装'))+'   ·   '+items.length+t(' local',' 个本机组件'))
-  if(!version)$('help').open=true
-  $('setup').open=version!=='4.1.0'
+  if(library){
+    for(const {title,example,tier} of items)if(tier===group)
+      select.add(new Option(title+' · '+example.use,example.use))
+    $('description').textContent=group==='basic'?
+      t('Bundled and ready to use. Select a component to try its parameters.','随安装提供。下方可复制单独调用或组合写法。'):
+      t('Personal components saved by you and your agents on this device.','这里收录你和 Agent 在本机创建的组件。')+
+      (select.length?'':t(' Import one below to get started.','目前为空，可在下方导入，或让 Agent 在对话中保存。'))
+  }else if(group==='demo'){
+    samples.forEach((id,i)=>{
+      const [en,cn]=catalog.enumLabels[i].split(' · ')
+      select.add(new Option(t(en,cn??en),id))
+    })
+    target??=first
+    $('description').textContent=t('Interactive examples, separate from the library.','交互演示，独立于组件库。')
+  }else{
+    temporary.forEach((page,i)=>select.add(new Option((i+1)+' · '+page.ui.p.title,String(i))))
+    $('description').textContent=t('Temporary previews only.','仅供临时预览，不写入组件库。')
+  }
+  select.hidden=!select.length
+  if(target)select.value=target
+  if(select.selectedIndex<0 && select.length)select.selectedIndex=0
   await preview()
 }
+async function refresh(next=group,target=$('items').value){
+  catalog=await request('catalog',{})
+  first=await orca.settings.get('sample')
+  const {version}=catalog
+  status(version?'Skill '+version:t('Skill not installed','技能未安装'))
+  if(!version)$('help').open=true
+  $('setup').open=version!=='4.2.0'
+  await show(next,target || (next==='basic'?'interval-relation':''))
+}
+$('caption').onclick=run(()=>show('basic'))
+$('examples').onclick=run(()=>show('demo'))
+$('temporary').onclick=run(()=>show('draft'))
+for(const tier of ['basic','advanced'])$(tier).onclick=run(()=>show(tier))
 $('recover').onclick=async()=>{
   const n=++attempt
   try{
@@ -178,7 +218,7 @@ $('recover').onclick=async()=>{
     if(n!==attempt)return
     temporary=pages
     $('draft').value=''
-    await refresh('draft:0')
+    await refresh('draft','0')
     if(n===attempt)$('result').textContent=t('Local previews · ','已恢复预览 · ')+pages.length
   }catch(e){
     if(n===attempt)$('result').textContent=t('Could not preview. Paste one complete JSX block. ','未能预览，请单独粘贴一段完整 JSX。')+e.message
@@ -194,7 +234,7 @@ $('clear').onclick=run(async()=>{
   temporary=[]
   $('draft').value=''
   $('result').textContent=''
-  await refresh()
+  await refresh('basic','')
 })
 $('jump').onclick=()=>{
   $('setup').open=true
@@ -237,7 +277,8 @@ $('install').onclick=run(async()=>{await request('install',{});await refresh();s
 $('save').onclick=run(async()=>{
   const result=await request('add',{id:$('key').value.trim(),source:$('src').value})
   $('key').value=$('src').value=''
-  await refresh('local:'+result.use)
+  await refresh(result.tier,result.use)
+  if(result.status==='kept')status(t('Already in library.','已在库中，未重复保存。'))
 })
 $('remove').onclick=run(async()=>{
   if(!active)return

@@ -35,6 +35,16 @@ test('diagram choices preserve bounds, connection semantics and numerical accura
   for(const [k,v] of derived) initial[k]=evaluate(v,initial)
   assert.deepEqual(tree.children.filter(c=>c.tag==='Band').map(c=>evaluate(c.p.value,initial)),[2.309,1.908,1.626])
 })
+test('legend keys accept only labeled, bounded samples and percent is a flag',()=>{
+  const key='<Key label="A" color={1}/>'
+  const band='<Band label="A" value={5} max={44} cells={44} percent/>'
+  const page=compile(ui('<Legend>'+key+'<Key label="B" mark="empty"/></Legend>'+band))
+  assert.equal(page.ui.children[0].children[0].p.mark,'block')
+  assert.equal(page.ui.children[1].p.percent,true)
+  for(const invalid of [key,'<Legend/>','<Legend><Text>bad</Text></Legend>',band.replace('percent','percent={1}'),
+    ...['','label="x" mark="bad"','label="x" opacity={-1}','label="x" color={6}','label="x" mark="empty" color={1}']
+      .map(attrs=>'<Legend><Key '+attrs+'/></Legend>')]) assert.throws(()=>compile(ui(invalid)))
+})
 test('numeric dependencies, short circuit, rounding, invalid values',()=>{
   const {initial,derived}=compile(read('examples/break-even.jsx'))
   assert.equal(evaluate(derived[0][1],initial),30)

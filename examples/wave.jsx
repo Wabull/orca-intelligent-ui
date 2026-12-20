@@ -8,7 +8,8 @@
   <Let name="tx" value={238+330*angle/360}/>
   <Let name="ty" value={106-78*v}/>
   <Choice label="投影方式" bind="mode" options="看高度 · sin|看横坐标 · cos"/>
-  <Diagram label="圆周上点的投影与右侧波形的关系" width={600} height={228}>
+  <Legend><Key mark="dot" color={2} label="圆周上的点"/><Key mark="line" color={1} label="投影值与波形"/></Legend>
+  <Diagram label="左侧粗线是坐标轴上的投影。右侧竖线标出当前角度，实色曲线表示已经走过的部分，浅色曲线补全一个周期。" width={600} height={228}>
     <Line x1={15} y1={106} x2={200} y2={106} opacity={0.3}/>
     <Line x1={108} y1={15} x2={108} y2={197} opacity={0.3}/>
     <Trace x={108+78*cos(2*pi*x)} y={106-78*sin(2*pi*x)} stroke={2} opacity={0.4}/>

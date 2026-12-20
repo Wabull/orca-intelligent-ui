@@ -2,7 +2,7 @@
 
 ```ui
 <UI title="四人的出发时间">
-  <Diagram width={460} height={135} label="甲的四人分别等零、一、一、两分钟。乙改为零、零、两、两分钟。">
+  <Diagram width={460} height={135} label="每点代表一人。沿箭头从甲读到乙，两人分别提前和推迟一分钟，灰点表示等待时间不变。">
     <Label x={110} y={14} size={17} text="立即"/>
     <Label x={253} y={14} size={17} text="等 1 分钟"/>
     <Label x={396} y={14} size={17} text="等 2 分钟"/>
@@ -38,6 +38,7 @@
   <Let name="a" value={t===0?25:t===1?75:100}/>
   <Let name="b" value={t===2?100:50}/>
   <Choice label="截止时间" bind="t" options="现在|1 分钟后|2 分钟后"/>
+  <Legend><Key color={1} label="已出发"/><Key opacity={0.09} label="仍在等待"/></Legend>
   <Diagram width={460} height={86} label="截止时间内已出发的比例，甲和乙使用相同刻度">
     <Label x={33} y={22} size={18} text="甲"/>
     <Label x={33} y={63} size={18} text="乙"/>

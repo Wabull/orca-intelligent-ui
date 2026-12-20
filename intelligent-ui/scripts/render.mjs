@@ -113,7 +113,7 @@ function blocks(items, depth = 0) {
 
 if (process.argv[2]==='--list' || process.argv[2]==='--save') {
   const {list,save}=await import('../engine/library.mjs')
-  if (process.argv[2]==='--list') console.log(JSON.stringify(list(process.argv[3])))
+  if (process.argv[2]==='--list') console.log(JSON.stringify(list(process.argv[3],16,process.argv[4])))
   else {
     assert(process.argv[3] && process.argv.length<=5,'Use --save id [generic.jsx]')
     console.log(JSON.stringify(save(process.argv[3],readFileSync(process.argv[4]??0,'utf8'))))
@@ -148,7 +148,7 @@ async function generate() {
     return reply ? html.replace('</style>',`
       main>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       main,main section,main .panel,main .show{gap:9px}
-      main>svg{max-width:520px}
+      main>figure{max-width:520px}
       </style>`) : html
   }
 

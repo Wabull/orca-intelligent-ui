@@ -17,7 +17,8 @@ jobs:
           node-version: 22
       - run: node plugin/build.mjs
       - run: git diff --exit-code -- plugin/panel.html
-      - run: node --test test.mjs v2.test.mjs v3.test.mjs v4.test.mjs
+      - run: node --test dsh/test.mjs test.mjs v2.test.mjs v3.test.mjs v4.test.mjs
+      - run: git diff --no-index --exit-code packages/dsh-intelligent-ui dist/dsh-intelligent-ui
       - if: runner.os == 'Linux'
         run: git archive --format=zip --prefix=orca-intelligent-ui/ --output=orca-intelligent-ui.zip HEAD
       - if: runner.os == 'Linux'
