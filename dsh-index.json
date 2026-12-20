@@ -27,8 +27,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/lyh20073/orca-intelligent-ui",
-            "commit": "1792cfb56146af1e361966a3ec467a41d76264ce",
-            "path": "packages/dsh-intelligent-ui"
+            "commit": "96694b8b8e608af99a20c8d9ff7a172bb36bdb31"
           }
         }
       ]
