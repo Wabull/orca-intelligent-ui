@@ -19,6 +19,18 @@
       },
       "versions": [
         {
+          "version": "4.2.2",
+          "publishTimestamp": 1797787623,
+          "engines": {
+            "dsh": "0.3.0-rc.2"
+          },
+          "source": {
+            "type": "git",
+            "url": "https://github.com/lyh20073/orca-intelligent-ui",
+            "commit": "83dffe994816262146f2c71dffbb5bb153f43be0"
+          }
+        },
+        {
           "version": "4.2.0",
           "publishTimestamp": 1797780447,
           "engines": {

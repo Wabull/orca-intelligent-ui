@@ -1,4 +1,4 @@
-# Intelligent UI · DeepSeek Harness 4.2.0
+# Intelligent UI · DeepSeek Harness 4.2.2
 
 适配 DSH 0.3.0-rc.2 的桌面和 Web 聊天。与 Orca 共用受限 JSX 编译器、表达式、图例和绘图引擎。两个宿主的安装包各自独立。
 
