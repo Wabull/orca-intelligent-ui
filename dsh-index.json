@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Intelligent UI",
+    "zh": "Intelligent UI 交互图解"
+  },
+  "plugins": [
+    {
+      "name": "dsh-intelligent-ui",
+      "title": "Intelligent UI",
+      "author": "lyh20073",
+      "description": {
+        "en": "Interactive diagrams in chat with 15 reusable components and 10 demos.",
+        "zh": "在聊天中操作图解，内置 15 个可组合组件和 10 个演示。"
+      },
+      "homepage": "https://github.com/lyh20073/orca-intelligent-ui#deepseek-harness",
+      "repository": {
+        "url": "https://github.com/lyh20073/orca-intelligent-ui"
+      },
+      "versions": [
+        {
+          "version": "4.2.0",
+          "publishTimestamp": 1797780447,
+          "engines": {
+            "dsh": "0.3.0-rc.2"
+          },
+          "source": {
+            "type": "git",
+            "url": "https://github.com/lyh20073/orca-intelligent-ui",
+            "commit": "1792cfb56146af1e361966a3ec467a41d76264ce",
+            "path": "packages/dsh-intelligent-ui"
+          }
+        }
+      ]
+    }
+  ]
+}
