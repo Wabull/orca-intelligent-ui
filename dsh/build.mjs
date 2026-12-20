@@ -69,7 +69,7 @@ ${mount}
 return (${client})(require('react'),compile,templates,${JSON.stringify(demos)},${JSON.stringify(aliases)},${JSON.stringify(css)},mount,evaluate,drawPlot,drawRelation,${registerUpdates},${JSON.stringify(manifest.version)})
 }});`
 mkdirSync(dest,{recursive:true})
-for(const f of files.filter(f=>/^(basic|engine|vendor)\//.test(f))) {
+for(const f of files.filter(f=>/^(basic|engine|vendor|references\/use-cases)\//.test(f))) {
   mkdirSync(dirname(fileURLToPath(new URL(f,dest))),{recursive:true})
   write(f,read('../intelligent-ui/'+f))
 }

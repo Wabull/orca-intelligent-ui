@@ -94,6 +94,10 @@ Key 需要 label。mark 默认为 block，另有 dot、line、rule（竖线）�
 
 Label 按文字实际范围移回图内，超大文字会缩放。仍需给行名、弧顶和刻度留白，避免与图形或相邻文字重叠。长句优先放进图注或 Text。说明参考线代表的条件、数值、单位及是否为估计。
 
+For chat and standalone figures, use a `Legend` with explicit `Key` labels for a segmented `Band` and write a label for each `Reset`, such as `<Reset label="Reset to baseline"/>`. Use the answer language for these labels.
+
+对话和独立页面中的分段 `Band` 请用 `Legend` 和 `Key` 标清含义，并为 `Reset` 写上答复语言的标签，例如 `<Reset label="恢复基准值"/>`。
+
 ## 结构与分配
 
 - Band 表示有上限的单行量。label 是行名，max 为固定正数，value 是当前值，unit 和 color 可选。设 cells 为 1–96 之间的整数时自动显示数值和分母。unit 只写单位，裸属性 percent 按 value/max 算占比，最多一位小数。比较时共用上限，动态值超界时显示破折号。

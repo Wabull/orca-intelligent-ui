@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
-import {deploy} from '../deploy.mjs'
+import {deploy,files} from '../deploy.mjs'
 import {runInNewContext} from 'node:vm'
 import './build.mjs'
 
@@ -30,6 +30,16 @@ test('host registers DSH-specific guidance and a loadable skill',async()=>{
   assert.match(content,/图例与标注/)
   assert(content.includes(fileURLToPath(new URL('library.mjs',dist))))
   assert.doesNotMatch(content,/::orca-visual|render\.mjs/)
+})
+test("use-case reference files are bundled with the DSH skill",()=>{
+  const guide="references/use-cases/"
+  const references=files.filter(file=>file.startsWith(guide))
+  assert.equal(references.length,25)
+  assert.match(readFileSync(new URL("SKILL.md",dist),"utf8"),/\]\(references\/use-cases\/README\.md\)/)
+  for(const file of references) {
+    const source=readFileSync(new URL("../intelligent-ui/"+file,import.meta.url),"utf8").replaceAll("\r\n","\n")
+    assert.equal(readFileSync(new URL(file,dist),"utf8"),source)
+  }
 })
 test('client registers only the dedicated chat fence and renders with no Node globals',()=>{
   let entry,Figure,shown
