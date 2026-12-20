@@ -41,10 +41,11 @@ test("use-case reference files are bundled with the DSH skill",()=>{
     assert.equal(readFileSync(new URL(file,dist),"utf8"),source)
   }
 })
-test('client registers only the dedicated chat fence and renders with no Node globals',()=>{
+test('registered DSH fence renders ordinary guide replies with no Node globals',()=>{
   let entry,Figure,shown
   const root={replaceChildren(...nodes){shown=nodes.at(-1)}}
-  const element=()=>({setAttribute(){},style:{},append(){},addEventListener(){}})
+  const fences=new Map()
+  const element=()=>({children:[],setAttribute(){},style:{},append(child){this.children.push(child)},addEventListener(){}})
   const react={useRef:()=>({current:{shadowRoot:root}}),useLayoutEffect:fn=>fn(),createElement:t=>t}
   const window={__ModuleLoader__:{load:e=>entry=e},addEventListener(){}}
   const document={createElement:element,addEventListener(){},title:'DSH'}
@@ -54,12 +55,28 @@ test('client registers only the dedicated chat fence and renders with no Node gl
   plugin.apply({slots:{inject:(name,fn)=>fn(),register:({name,key},f)=>{
     assert.equal(name,'conversation.chat.markdown.fence')
     assert.equal(key,'intelligent-ui')
+    fences.set(key,f)
     Figure=f
   }}})
   assert.equal(Figure({streaming:true,code:'<UI'}),'span')
   Figure({code:'<UI title="T"><Text>ok</Text></UI>'})
   assert.equal(shown.textContent,undefined)
   assert.equal(document.title,'DSH')
+  const guideDir='references/use-cases/'
+  const example=readFileSync(new URL(guideDir+'intents/compare-quotes.md',dist),'utf8')
+  const jsx=example.match(/^```jsx\r?\n([\s\S]*?)^```/m)?.[1]
+  assert(jsx,'Packaged quote example is missing')
+  const reply='B costs 5 USD less. A arrives three days earlier.\n\n```intelligent-ui\n'+jsx+'```'
+  const block=reply.match(/^```([a-z-]+)\r?\n([\s\S]*?)^```$/m)
+  assert(block,'Reply has no visual fence')
+  const handler=fences.get(block[1])
+  assert.equal(typeof handler,'function','Reply fence has no registered handler')
+  handler({code:block[2]})
+  const figureText=node=>[node.textContent??'',...node.children.map(figureText)].filter(Boolean).join(' ')
+  assert.match(figureText(shown),/Delivered cost for 10 units.*A, delivered \(USD\) 120.*B, delivered \(USD\) 115/)
+  assert.doesNotMatch(figureText(shown),/<UI|图解未能显示/)
+  const guide=readFileSync(new URL(guideDir+'README.md',dist),'utf8')
+  assert.match(guide,/In DeepSeek Harness, use the registered `intelligent-ui` fence/)
   Figure({code:JSON.stringify({jsx:'<UI title="Snapshot"><Param name="n" value={2}/><Text>{n}</Text></UI>',params:{n:4}})})
   assert.equal(shown.textContent,undefined)
   Figure({code:'<UI title="T"><Row><Use id="heading" caption="Demo"/><Use id="metric" amount={3}/></Row></UI>'})
