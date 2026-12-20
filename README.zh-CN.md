@@ -81,3 +81,7 @@ node install.mjs --upgrade
 - 插件使用本机账户权限运行 Node 工作进程。共享 Skill 位于 `~/.agents/skills/intelligent-ui`，备份位于 `~/.agents/.orca-skill-backups`，本机模板位于 `~/.agents/intelligent-ui/components`，同一系统用户下跨会话可见。请勿导入对话原文、个人信息、脚本或私有数据。语法检查不能确保所有内容均已脱敏。
 - 页面自包含，交互状态不回传。聊天图留在当前聊天目录，仍可能随聊天分享。停用或卸载插件不会移除用户选择安装的 Skill、链接、备份和模板。需要彻底移除时检查这些路径并仅清理自己安装的副本。
 - 该社区项目独立于 Orca、DeepSeek 和 OpenAI。当前使用 Orca 的内联 HTML 能力，不修改消息流。开发、测试和许可证见[英文说明](README.md)。
+
+## Intelligent UI 讨论群
+
+欢迎加入 QQ 群 **425540944**，分享组件示例、交流使用经验或提出功能建议。

@@ -110,3 +110,7 @@ orca plugin check .
 Regenerate the committed panel after changing its template, CSS or runtime. With Orca running, `node browser-check.mjs` tests narrow and wide layouts in a temporary browser tab. GitHub Actions runs offline tests on Windows and Linux and packages the tracked tree.
 
 Independent community project, unaffiliated with Orca, DeepSeek or OpenAI. [MIT](LICENSE). The offline parser includes Acorn 8.15.0 and acorn-jsx 5.3.2, with local CommonJS import paths. See [Acorn license](intelligent-ui/vendor/LICENSE-acorn) and [acorn-jsx license](intelligent-ui/vendor/LICENSE-jsx).
+
+## Intelligent UI discussion group
+
+Join the QQ group **425540944** to share examples, ask questions and discuss new features.
