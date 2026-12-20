@@ -1,6 +1,6 @@
 {
   "name": "dsh-intelligent-ui",
-  "version": "4.3.0",
+  "version": "4.3.1",
   "type": "module",
   "description": "Intelligent UI · 在 DeepSeek Harness 对话中显示可交互的图解",
   "license": "MIT",

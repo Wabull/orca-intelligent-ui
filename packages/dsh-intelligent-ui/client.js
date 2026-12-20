@@ -8044,12 +8044,16 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     for(const listener of listeners)listener({...snapshot})
   }
   let market,disposed=false
+  function unwrap(answer){
+    if(!answer.ok)throw Error('DSH remote request failed')
+    return answer.value
+  }
   async function addIndex(){
     if(!market || snapshot.busy)return
     publish({busy:true})
     try{
-      const sources=(await market.listIndexes()).map(s=>s.url)
-      if(!sources.includes(url))await market.setIndexes([...sources,url])
+      const sources=unwrap(await market.listIndexes()).map(s=>s.url)
+      if(!sources.includes(url))unwrap(await market.setIndexes([...sources,url]))
     }catch{publish({state:'failed'});return}
     finally{publish({busy:false})}
     await check()
@@ -8068,9 +8072,9 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     if(!market)return publish({state:'index'})
     publish({busy:true,state:'checking',target:null,latest:null,migration:null})
     try{
-      const sources=await market.listIndexes()
+      const sources=unwrap(await market.listIndexes())
       if(!sources.some(s=>s.url===url))return publish({state:'index'})
-      const result=await market.search(url,{text:name,sort:{kind:'index'},refresh:true,offset:0,limit:10})
+      const result=unwrap(await market.search(url,{text:name,sort:{kind:'index'},refresh:true,offset:0,limit:10}))
       const entry=result.entries.find(e=>e.name===name)
       if(!entry)throw Error()
       const latest=entry.versions.find(v=>/^\d+\.\d+\.\d+$/.test(v.version) && v.compatibility.compatible)
@@ -8087,7 +8091,7 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
       if(!auto)return publish({state:'available',target:{packageName:name,version:latest.version,spec}})
       if(disposed || !snapshot.auto || localStorage.getItem(prefix+'auto')!=='on')return
       publish({state:'updating'})
-      const {result:change,restore}=await ctx.remote.pluginManager.updateBundle(name,latest.version,{spec})
+      const {result:change,restore}=unwrap(await ctx.remote.pluginManager.updateBundle(name,latest.version,{spec}))
       if(restore?.application==='failed')return publish({state:'restore'})
       publish({state:change.application==='applied'?'updated':change.application==='restart-required'?'restart':'failed'})
     }catch{publish({state:'failed'})}
@@ -8141,5 +8145,5 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     const timer=setInterval(automatic,86400000)
     return ()=>{disposed=true;clearInterval(timer);listeners.clear()}
   })
-},"4.3.0")
+},"4.3.1")
 }});

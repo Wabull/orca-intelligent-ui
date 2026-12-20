@@ -55,13 +55,14 @@ test('DSH uses its own update dialog, filters unsafe targets and runs opt-in upd
   const entry={name,installation:{installedVersion:'4.3.0'},versions:[
     {...target,version:'5.0.0-rc.1'},{...target,version:'4.5.0',compatibility:{compatible:false}},target]}
   let Tab,state,checks=0,indexes=['https://example.org/existing']
+  const ok=value=>({ok:true,value})
   const ctx={
     slots:{inject:(_,f)=>f(),register:({name},f)=>{assert.equal(name,'plugins.tab');Tab=f}},
     effect:f=>cleanup.push(f()),inject:(_,f)=>f(ctx),
     remote:{pluginMarket:{
-      listIndexes:async()=>indexes.map(url=>({url})),setIndexes:async urls=>{indexes=urls},
-      search:async()=>{checks++;return {entries:[entry]}}
-    },pluginManager:{updateBundle:async(...args)=>{updates.push(args);return {result:{application:'restart-required'}}}}}
+      listIndexes:async()=>ok(indexes.map(url=>({url}))),setIndexes:async urls=>{indexes=urls;return ok()},
+      search:async()=>{checks++;return ok({entries:[entry]})}
+    },pluginManager:{updateBundle:async(...args)=>{updates.push(args);return ok({result:{application:'restart-required'}})}}}
   }
   t.after(()=>cleanup.forEach(f=>f()))
   const react={createElement:(tag,props,...children)=>({tag,props,children}),
@@ -73,10 +74,21 @@ test('DSH uses its own update dialog, filters unsafe targets and runs opt-in upd
   const check=()=>render()[3].children[0].props.onClick()
   await check()
   assert.equal(state.state,'index')
+  const setIndexes=ctx.remote.pluginMarket.setIndexes
+  ctx.remote.pluginMarket.setIndexes=async()=>({ok:false,error:{message:'denied'}})
+  await render()[3].children[2].props.onClick()
+  assert.equal(state.state,'failed')
+  assert.equal(checks,0)
+  ctx.remote.pluginMarket.setIndexes=setIndexes
+  await check()
   await render()[3].children[2].props.onClick()
   assert.deepEqual(indexes,['https://example.org/existing','https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json'])
   render()[3].children[1].props.onClick()
   assert.deepEqual(updates.pop(),{packageName:name,version:target.version,spec})
+  entry.installation.installedVersion=target.version='4.3.0'
+  await check()
+  assert.equal(state.state,'current')
+  target.version='4.3.1'
   target.install.spec='git+https://example.org/other'
   await check()
   assert.equal(state.state,'failed')
@@ -91,6 +103,6 @@ test('DSH uses its own update dialog, filters unsafe targets and runs opt-in upd
   assert.equal(state.state,'restart')
   mount()
   await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(checks,4)
+  assert.equal(checks,5)
   assert.deepEqual(updates,[[name,'4.3.1',{spec}]])
 })
