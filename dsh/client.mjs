@@ -1,5 +1,5 @@
 // The DSH loader supplies React. The compiler only produces validated drawing instructions.
-export function client(React,compile,templates,demos,aliases,css,mount,evaluate,drawPlot,drawRelation) {
+export function client(React,compile,templates,demos,aliases,css,mount,evaluate,drawPlot,drawRelation,registerUpdates,version) {
   function parse(code) {
     if (typeof code!=='string' || new TextEncoder().encode(code).length>131072) throw Error('Invalid figure size')
     const source=code.trim()
@@ -39,5 +39,6 @@ export function client(React,compile,templates,demos,aliases,css,mount,evaluate,
   const name='conversation.chat.markdown.fence'
   return {inject:['slots'],apply(ctx){
     ctx.slots.inject(name,()=>ctx.slots.register({name,key:'intelligent-ui',id:'dsh-intelligent-ui/figure'},Figure))
+    ctx.inject?.(['remote','remote.pluginManager'],scope=>registerUpdates(scope,React,version))
   }}
 }

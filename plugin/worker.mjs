@@ -6,6 +6,7 @@ import {splitReply} from '../intelligent-ui/engine/reply.mjs'
 import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
 import {deploy} from '../deploy.mjs'
+import {newer,updateOrca} from './updates.mjs'
 
 const manifest=JSON.parse(readFileSync(new URL('../orca-plugin.json',import.meta.url),'utf8'))
 const {enum:samples,enumLabels}=manifest.contributes.settings.find(s=>s.key==='sample')
@@ -21,13 +22,35 @@ function version(){
 }
 export default function activate(orca) {
   const handle=(method,fn)=>orca.panels.handle(method,async data=>{
-    try { return {ok:true,value:fn(data)} }
+    try { return {ok:true,value:await fn(data)} }
     catch (e) {return {ok:false,error:e.message}}
   })
-  handle('catalog',({lang}={})=>{
+  let checking=false
+  handle('updates',async ({action,expected}={})=>{
+    if(!['check','install','auto'].includes(action))throw Error('action')
+    if(checking)throw Error('busy')
+    checking=true
+    try {
+      if(action==='auto'){
+        if(await orca.settings.get('autoUpdate')!==true)return null
+        const last=await orca.settings.get('lastAutoCheck')
+        if(last<=Date.now() && Date.now()-last<86400000)return null
+        await orca.settings.set('lastAutoCheck',Date.now())
+      }
+      return await updateOrca(manifest.version,async latest=>action==='auto'
+        ? await orca.settings.get('autoUpdate')===true
+        : action==='install' && expected===latest)
+    } finally {checking=false}
+  })
+  handle('catalog',async ({lang}={})=>{
+    const skill=version()
+    let retained=false
+    if(skill && newer(manifest.version,skill) && await orca.settings?.get('autoUpdate')===true){
+      try{deploy(homedir(),'--upgrade')}catch{retained=true}
+    }
     const items=list('',Infinity)
     if(lang==='en')for(const item of items)if(item.tier==='basic')item.title=english[item.title]??item.title
-    return {version:version(),samples,enumLabels,items}
+    return {version:version(),retained,samples,enumLabels,items}
   })
   handle('preview',({id,sample,basic,params,lang})=>{
     if(sample && !samples.includes(id)) throw Error('Unknown example')

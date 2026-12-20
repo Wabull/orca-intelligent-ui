@@ -1,6 +1,6 @@
 {
   "name": "orca-intelligent-ui",
-  "version": "4.2.4",
+  "version": "4.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node plugin/build.mjs",
     "build:dsh": "node dsh/build.mjs",
-    "test": "node --test dsh/test.mjs test/test.mjs test/v2.test.mjs test/v3.test.mjs test/v4.test.mjs",
+    "test": "node --test dsh/test.mjs test/test.mjs test/v2.test.mjs test/v3.test.mjs test/v4.test.mjs test/updates.test.mjs",
     "test:browser": "node test/browser-check.mjs",
     "validate": "orca plugin validate . && orca plugin check ."
   }

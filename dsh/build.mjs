@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {client} from './client.mjs'
+import {registerUpdates} from './updates.mjs'
 import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {arity,expression,evaluate} from '../intelligent-ui/engine/expressions.mjs'
 import {mount} from '../intelligent-ui/engine/runtime.mjs'
@@ -49,6 +50,7 @@ assert(declarations)
 const vendor=name=>`(function(module,require){const exports=module.exports;
 ${read('../intelligent-ui/vendor/'+name+'.cjs')}
 return module.exports})({exports:{}},id=>modules[id])`
+const manifest=JSON.parse(read('package.json'))
 const bundle=`window.__ModuleLoader__.load({id:"dsh-intelligent-ui",factory:require=>{
 const modules=Object.create(null)
 const acorn=modules['./acorn.cjs']=${vendor('acorn')}
@@ -64,14 +66,13 @@ ${compile.toString().replace('Buffer.byteLength(source)','new TextEncoder().enco
 ${drawPlot}
 ${drawRelation}
 ${mount}
-return (${client})(require('react'),compile,templates,${JSON.stringify(demos)},${JSON.stringify(aliases)},${JSON.stringify(css)},mount,evaluate,drawPlot,drawRelation)
+return (${client})(require('react'),compile,templates,${JSON.stringify(demos)},${JSON.stringify(aliases)},${JSON.stringify(css)},mount,evaluate,drawPlot,drawRelation,${registerUpdates},${JSON.stringify(manifest.version)})
 }});`
 mkdirSync(dest,{recursive:true})
 for(const f of files.filter(f=>/^(basic|engine|vendor)\//.test(f))) {
   mkdirSync(dirname(fileURLToPath(new URL(f,dest))),{recursive:true})
   write(f,read('../intelligent-ui/'+f))
 }
-const manifest=JSON.parse(read('package.json'))
 delete manifest.private
 write('package.json',JSON.stringify(manifest,null,2)+'\n')
 for(const f of ['host.mjs','cordis.patch.yml','library.mjs']) write(f,read(f))
