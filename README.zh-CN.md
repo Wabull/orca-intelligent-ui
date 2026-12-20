@@ -8,12 +8,12 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.2.2 · DeepSeek Harness 4.2.2** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
+**Orca 4.2.2 · DeepSeek Harness 4.2.3-rc.1** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
 
-| 宿主 | 当前版本 | 下载 / 索引 | 最低版本 |
+| 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
 | Orca | **4.2.2** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/Intelligent-UI-4.2.2.zip) | Orca 1.4.314+ |
-| DeepSeek Harness | **4.2.2** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/dsh-intelligent-ui-4.2.2.tgz) · [自定义索引](#deepseek-harness) | DSH 0.3.0-rc.2 |
+| DeepSeek Harness | **4.2.3-rc.1** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/dsh-v4.2.3-rc.1/dsh-intelligent-ui-4.2.3-rc.1.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 
 > 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
 
@@ -25,7 +25,7 @@
 
 ## DeepSeek Harness
 
-适配 **DSH 0.3.0-rc.2**。组合包包含 Skill 和聊天渲染器，回复完成后直接显示图解。声明随消息保存，浏览图解不会为每幅图另写 HTML。仅操作本机进阶库需要 Node.js 22+。
+若「发现」默认显示正式版，请在版本列表选择 **4.2.3-rc.1**。声明范围包含 DSH 0.3.0-rc.4 和后续 0.3.x（含预发布版）。组合包包含 Skill 和聊天渲染器，回复完成后直接显示图解。声明随消息保存，浏览图解不会为每幅图另写 HTML。仅操作本机进阶库需要 Node.js 22+。
 
 在「插件 → 实验性插件」开启「自定义插件索引」，进入「发现 → 添加索引源」，粘贴下列地址。搜索 `dsh-intelligent-ui` 并确认仓库、版本与权限。
 
@@ -33,10 +33,10 @@
 https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json
 ```
 
-也可下载 [DSH 安装包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/dsh-intelligent-ui-4.2.2.tgz)，在下载目录执行下列命令，然后正常重启桌面端并新建聊天。
+也可下载 [DSH 安装包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/dsh-v4.2.3-rc.1/dsh-intelligent-ui-4.2.3-rc.1.tgz)，在下载目录执行下列命令，然后正常重启桌面端并新建聊天。
 
 ```sh
-dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.2.tgz
+dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.3-rc.1.tgz
 ```
 
 [DSH 构建与说明](dsh/README.md) · [索引使用说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)

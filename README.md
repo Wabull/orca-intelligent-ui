@@ -8,12 +8,12 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.2.2 · DeepSeek Harness 4.2.2** — Both hosts share [15 basic components](intelligent-ui/basic) and [10 separate demos](examples). Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
+**Orca 4.2.2 · DeepSeek Harness 4.2.3-rc.1** — Both hosts share [15 basic components](intelligent-ui/basic) and [10 separate demos](examples). Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
 
-| Host | Current version | Download / Index | Minimum host |
+| Host | Current version | Download / Index | Host range |
 | --- | --- | --- | --- |
 | Orca | **4.2.2** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/Intelligent-UI-4.2.2.zip) | Orca 1.4.314+ |
-| DeepSeek Harness | **4.2.2** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/dsh-intelligent-ui-4.2.2.tgz) · [Index](#deepseek-harness) | DSH 0.3.0-rc.2 |
+| DeepSeek Harness | **4.2.3-rc.1** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/dsh-v4.2.3-rc.1/dsh-intelligent-ui-4.2.3-rc.1.tgz) · [Index](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 
 > Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
 
@@ -25,7 +25,7 @@ Still in Chinese: the shared skill instructions and reference docs ([`SKILL.md`]
 
 ## DeepSeek Harness
 
-Built for **DSH 0.3.0-rc.2**. The bundle registers its own skill and renders completed `intelligent-ui` blocks in chat. The declaration stays in the message with no per-figure HTML file. Personal library commands require Node.js 22+.
+Select **4.2.3-rc.1** in the version list if Discover defaults to the stable release. The declared range includes DSH 0.3.0-rc.4 and later 0.3.x builds, including prereleases. The bundle registers its own skill and renders completed `intelligent-ui` blocks in chat. The declaration stays in the message with no per-figure HTML file. Personal library commands require Node.js 22+.
 
 Enable Custom Plugin Index under experimental plugins. In Discover, add the following index, search for `dsh-intelligent-ui` and review the source and version before installing.
 
@@ -33,10 +33,10 @@ Enable Custom Plugin Index under experimental plugins. In Discover, add the foll
 https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json
 ```
 
-Alternatively, download the [DSH package](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.2.2/dsh-intelligent-ui-4.2.2.tgz), run the command in the download folder, then restart the desktop app and open a new chat.
+Alternatively, download the [DSH package](https://github.com/lyh20073/orca-intelligent-ui/releases/download/dsh-v4.2.3-rc.1/dsh-intelligent-ui-4.2.3-rc.1.tgz), run the command in the download folder, then restart the desktop app and open a new chat.
 
 ```sh
-dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.2.tgz
+dsh plugin --profile desktop add ./dsh-intelligent-ui-4.2.3-rc.1.tgz
 ```
 
 [DSH build notes](dsh/README.md) · [Index guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)

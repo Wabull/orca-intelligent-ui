@@ -10,6 +10,14 @@ import {runInNewContext} from 'node:vm'
 import './build.mjs'
 
 const dist=new URL('../dist/dsh-intelligent-ui/',import.meta.url)
+test('the first DSH index entry matches the installable bundle',()=>{
+  const manifest=JSON.parse(readFileSync(new URL('package.json',dist),'utf8'))
+  const index=JSON.parse(readFileSync(new URL('../dsh-index.json',import.meta.url),'utf8'))
+  const [latest]=index.plugins.find(p=>p.name===manifest.name).versions
+  assert.equal(latest.version,manifest.version)
+  assert.deepEqual(latest.engines,manifest.engines)
+})
+
 test('host registers DSH-specific guidance and a loadable skill',async()=>{
   const host=await import(new URL('host.mjs',dist))
   let prompt,provider
