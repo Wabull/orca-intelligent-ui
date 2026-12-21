@@ -358,7 +358,10 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
 }
 
 export function render(source,params) {
-  const {defaults,...page}=compile(source,params)
+  return renderCompiled(compile(source,params))
+}
+
+export function renderCompiled({defaults,...page}) {
   const en=/[A-Za-z]/.test(page.ui.p.title) && !/[\u3400-\u9fff]/.test(page.ui.p.title)
   const data = JSON.stringify(page).replaceAll('<','\\u003c')
   const css = readFileSync(new URL('./theme.css',import.meta.url),'utf8')

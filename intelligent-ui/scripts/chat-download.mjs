@@ -120,6 +120,7 @@ function chatDownload(base){
     return
   }
   if(location.href.split('#')[0]!==base+'PNG' && location.href.split('#')[0]!==base+'SVG')return
+  document.querySelector('main').classList.add('download')
   const format=location.pathname.split('/').at(-1)
   const note=document.createElement('p')
   note.style.cssText='font:14px system-ui;padding:12px'

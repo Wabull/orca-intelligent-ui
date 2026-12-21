@@ -43,6 +43,9 @@ async function runChecks(name) {
     el.dispatchEvent(new Event('input'))
   }
   if(name==='components'){
+    const bar=document.querySelector('main>.iui-export')
+    if(bar.getBoundingClientRect().top<bar.previousElementSibling.getBoundingClientRect().bottom)
+      throw Error('Chat downloads cover figure content')
     const count=()=>text('已完成 2 / 4')
     all('.checklist button')[1].click()
     count()

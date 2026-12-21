@@ -19,7 +19,7 @@ test('chat emits unique directives, isolates text and accepts the entire demo',(
   for (const title of [demo.title,text]) {
     const result = run({...demo,title})
     assert.equal(result.status,0,result.stderr)
-    const file = result.stdout.trim().match(/^::orca-visual\{file="([a-z0-9-]+\.html)"\}$/)[1]
+    const file = result.stdout.trim().match(/^::orca-visual\{file="([a-z0-9-]+\.html)" title="[^"\\\r\n]{1,120}"\}$/)[1]
     names.add(file)
     const html = readFileSync(join(scratch,file),'utf8')
     assert.equal(html.match(/<script>/g).length,1)
@@ -27,6 +27,15 @@ test('chat emits unique directives, isolates text and accepts the entire demo',(
     assert(html.includes('150 元'))
   }
   assert.equal(names.size,2)
+})
+test('Orca titles occupy one safe attribute and truncate at character boundaries',()=>{
+  const title='标题 "A"\\B\n'+ 'x'.repeat(110)+'😀'.repeat(10)
+  const result=run({...demo,title})
+  assert.equal(result.status,0,result.stderr)
+  const label=result.stdout.trim().match(/ title="([^"]+)"\}$/)[1]
+  assert.match(label,/^标题 ＂A＂＼B x+…$/)
+  assert.ok(label.length<=120)
+  assert.equal(run({...demo,title:'\x7f'}).stdout.trim().endsWith('title="Intelligent UI"}'),true)
 })
 test('reject invalid data and oversized output without writing',()=>{
   const before = readdirSync(scratch)
@@ -61,7 +70,7 @@ test('reply keeps native prose, math, other fences and the order of distinct JSX
   const result=reply(prose[0]+first+prose[1]+second+prose[2])
   assert.equal(result.status,0,result.stderr)
   const output=result.stdout.trimEnd()
-  const directive=/^::orca-visual\{file="(ui-[a-z0-9-]+\.html)"\}$/gm
+  const directive=/^::orca-visual\{file="(ui-[a-z0-9-]+\.html)" title="[^"\\\r\n]{1,120}"\}$/gm
   const [one,two]=Array.from(output.matchAll(directive),m=>m[1])
   assert.notEqual(one,two)
   assert.equal(output.replace(directive,'<figure>'),prose.join('<figure>'))
@@ -102,7 +111,7 @@ test('compact follow-ups emit fresh directives only and reject leftover UI befor
     const lines=result.stdout.trim().split('\n')
     assert.equal(lines.length,2)
     for(const line of lines){
-      const file=line.match(/^::orca-visual\{file="(ui-[a-f0-9-]+\.html)"\}$/)?.[1]
+      const file=line.match(/^::orca-visual\{file="(ui-[a-f0-9-]+\.html)" title="[^"\\\r\n]{1,120}"\}$/)?.[1]
       assert(file && readdirSync(scratch).includes(file))
       files.add(file)
     }

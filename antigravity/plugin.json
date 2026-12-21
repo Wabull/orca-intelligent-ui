@@ -1,0 +1,15 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "intelligent-ui",
+  "displayName": "Intelligent UI",
+  "version": "0.1.1",
+  "description": "Interactive diagrams, checklists, comparisons and charts inline in Antigravity conversations. Runs locally with 18 bundled templates.",
+  "author": {
+    "name": "lyh20073"
+  },
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "用 Intelligent UI 做一个可勾选的出行清单",
+    "Show a before and after comparison with Intelligent UI"
+  ]
+}

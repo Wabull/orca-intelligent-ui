@@ -1,6 +1,6 @@
 # Intelligent UI · Orca & DeepSeek Harness
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.5.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.1) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.5.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.1) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
@@ -52,6 +52,20 @@
 
 - **Orca** · 进入侧边栏「设置 → 版本与更新」，点「检查更新」查询 GitHub 最新正式版。「立即更新」只调用 Orca CLI 更新此插件。建议从版本标签或社区目录安装。本地目录用户需先切换到 Git 安装。目录同步、固定提交和权限审批仍由 Orca 管理。更新后重新打开面板，手动模式请在「聊天接入」升级共享技能，自动模式会备份并升级可识别的旧版技能。
 - **DeepSeek Harness** · 打开「插件 → 已安装 → dsh-intelligent-ui」，在「来源信息」下方的「版本」区检查更新、展开历史版本查看兼容性、就地确认更新。开启自定义插件索引，按需添加下方来源。DSH 插件管理器负责安装，仅接受同仓库、固定提交且兼容的正式版。自动更新开关保存在当前客户端。本地链接和 TGZ 安装需先切换到索引指定的 Git 来源。缺少详情页扩展或更新接口的旧版 DSH 仍可通过 TGZ 安装。
+
+## Antigravity
+
+[Antigravity 桌面端](https://antigravity.google/docs/mcp-apps/) 2.34 及以上版本支持在对话中显示交互卡片，CLI 和 IDE 接收文字摘要。本地试用版通过插件自带的 MCP 服务渲染，不需要公网地址。在安装了 Node.js 22+ 与 Antigravity CLI 的环境中，从源码根目录执行以下命令。
+
+```sh
+npm run build:antigravity
+agy plugin validate ./dist/antigravity-intelligent-ui --strict
+agy plugin install ./dist/antigravity-intelligent-ui
+```
+
+Orca 会话中，Antigravity 插件会隐藏图解工具并拒绝直接调用。Orca 自己的 MCP 服务只在当前聊天目录有效时提供工具。两端查库默认返回简表，传入 `query` 后显示匹配的参数示例。升级后，已打开的会话可能需要重启插件或新建对话。
+
+试试“用 Intelligent UI 做一个可勾选的出行清单”。[安装与卸载说明](antigravity/README.md)
 
 ## DeepSeek Harness
 

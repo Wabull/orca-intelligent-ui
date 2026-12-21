@@ -1,6 +1,6 @@
 # Intelligent UI · Orca & DeepSeek Harness
 
-[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [v4.5.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.1) · [JSX reference](intelligent-ui/references/jsx.en.md)
+[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.5.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.1) · [JSX reference](intelligent-ui/references/jsx.en.md)
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
@@ -17,7 +17,9 @@ Both hosts share [18 basic components](intelligent-ui/basic) and [10 separate de
 | Orca | **4.5.1** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.1/Intelligent-UI-4.5.1.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [Index](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 
-> Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
+> The Antigravity plugin hides its tools in Orca sessions and rejects direct calls. Orca exposes its own tools only with a valid chat directory. Both catalogs return a short list by default. Pass `query` for matching parameter examples. Restart existing servers or open a new conversation after upgrading.
+
+Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
 
 ## DeepSeek Harness chat example
 
@@ -52,6 +54,18 @@ Automatic updates are **off by default**. The option applies only to Intelligent
 
 - **Orca** · Open **Settings → Version & updates** in the sidebar. **Check for updates** reads the latest stable GitHub release. **Update now** uses the Orca CLI for this plugin only. Use a version tag or the community catalog. Local folders need a one-time Git install. Orca keeps control of approvals, catalog timing and commit pins. After updating, reopen the panel. In automatic mode, known older shared skills are backed up and upgraded on open. In manual mode use **Set up chat**.
 - **DeepSeek Harness** · Open **Plugins → Installed → dsh-intelligent-ui**. In **Version** below the source information, check for updates and expand the release history to see compatibility. Enable Custom Plugin Index and add the index below if needed. Confirm a manual update in place. DSH handles installation for compatible stable releases pinned to commits in this repository. Automatic updates are local to the client. Local links and TGZ files need a one-time switch to the indexed Git source. Older DSH builds without detail sections or the update API can still use the TGZ.
+
+## Antigravity
+
+The [Antigravity App](https://antigravity.google/docs/mcp-apps/) (2.34+) can display interactive cards in chat. The CLI and IDE receive a text summary. This local preview uses a bundled MCP server and requires no cloud deployment. Run these commands from a source checkout with Node.js 22+ and the Antigravity CLI.
+
+```sh
+npm run build:antigravity
+agy plugin validate ./dist/antigravity-intelligent-ui --strict
+agy plugin install ./dist/antigravity-intelligent-ui
+```
+
+Try “Use Intelligent UI for an interactive packing checklist.” [Plugin guide](antigravity/README.md)
 
 ## DeepSeek Harness
 

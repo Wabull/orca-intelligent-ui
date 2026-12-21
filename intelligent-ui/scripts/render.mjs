@@ -121,6 +121,13 @@ if (process.argv[2]==='--list' || process.argv[2]==='--save') {
   }
 } else await generate()
 
+// Orca rejects quoted attributes with backslashes, control characters or titles over 120 UTF-16 units.
+function visualTitle(title) {
+  const text=title.replace(/[\s\x00-\x1f\x7f]+/g,' ').trim().replaceAll('"','＂').replaceAll('\\','＼')
+  if(!text)return 'Intelligent UI'
+  return text.length<=120?text:text.slice(0,119).replace(/[\ud800-\udbff]$/,'')+'…'
+}
+
 async function generate() {
   const standalone = process.argv[2] === '--standalone'
   const reply = process.argv[2] === '--reply'
@@ -137,23 +144,27 @@ async function generate() {
     return template.replace('<script>',()=>'<script>\n'+exportTools+'\nexportTools(document.querySelector("main"),false)\n').replace(/@@(title|body)@@/g,(_,key)=>key==='title'?title:body)
   }
   async function compilePage(input) {
-    let html
-    if (input.startsWith('<')) html=(await import('../engine/compiler.mjs')).render(input)
-    else {
-      const spec=JSON.parse(input)
-      if (spec && Object.hasOwn(spec,'use')) {
-        fields(spec,['use','params'])
-        html=(await import('../engine/library.mjs')).reuse(spec.use,spec.params)
-      } else html=legacy(spec)
+    const spec=input.startsWith('<')?null:JSON.parse(input)
+    let html,title
+    if(spec && !Object.hasOwn(spec,'use')){
+      html=legacy(spec)
+      title=spec.title
+    }else{
+      if(spec)fields(spec,['use','params'])
+      const source=spec?(await import('../engine/library.mjs')).load(spec.use):input
+      const {compile,renderCompiled}=await import('../engine/compiler.mjs')
+      const page=compile(source,spec?.params)
+      title=page.ui.p.title
+      html=renderCompiled(page)
     }
-    const inline=reply ? `
-      main>.iui-export{top:0;right:1px;opacity:.18}
-      main>.iui-export:is(:hover,:focus-within){opacity:1}
-      main>h2{padding:0;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    const inline=!standalone ? `
+      main:not(.download)>.iui-export{position:static;justify-self:end;opacity:.65}
+      main:not(.download)>.iui-export:is(:hover,:focus-within){opacity:1}
+      main:not(.download)>h2{padding:0;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       main,main section,main .panel,main .show{gap:9px}
       main>figure{width:min(100%,520px);margin-inline:auto}
     ` : ''
-    return html.replace('</style>',`main{padding:clamp(10px,2.4vw,16px)}${inline}</style>`)
+    return {title,html:html.replace('</style>',`main{padding:clamp(10px,2.4vw,16px)}${inline}</style>`)}
   }
 
   const input=raw.trim()
@@ -167,11 +178,11 @@ async function generate() {
   }
   const pages=[]
   for (let i=1;i<parts.length;i+=2) {
-    const html=await compilePage(parts[i])
+    const {html,title}=await compilePage(parts[i])
     assert(Buffer.byteLength(html) < 512000, 'Visual too large. Use fewer points.')
     const file='ui-'+randomUUID()+'.html'
     pages.push({file,html})
-    parts[i]=standalone ? file : `::orca-visual{file="${file}"}`
+    parts[i]=standalone ? file : `::orca-visual{file="${file}" title="${visualTitle(title)}"}`
   }
   const dir = standalone ? mkdtempSync(join(tmpdir(),'intelligent-ui-')) : scratch
   if(!standalone && process.env.ORCA_USER_DATA_PATH && dirname(dir)===join(process.env.ORCA_USER_DATA_PATH,'chat-scratch')){

@@ -89,7 +89,7 @@ test('a second installation can discover and reuse a local template without copy
   assert.deepEqual(spec,{use:'windows',params:{width:4,step:2,unit:'块'}})
   const draft=params=>'正文\n```ui\n'+JSON.stringify({...spec,params})+'\n```\n结论'
   const msg=run(['--reply'],draft({width:3,unit:'仅本次传入'}))
-  const file=msg.match(/^正文\n::orca-visual\{file="([^"]+)"\}\n结论$/)[1]
+  const file=msg.match(/^正文\n::orca-visual\{file="([^"]+)" title="[^"\\\r\n]{1,120}"\}\n结论$/)[1]
   assert.match(read(join(home,file)),/仅本次传入/)
   run(['--reply'],draft({unit:'页'})+'\n'+draft({width:23}),false)
   run([],JSON.stringify({use:'../windows'}),false)

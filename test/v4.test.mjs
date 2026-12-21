@@ -24,7 +24,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.5.1')
+    assert.equal(catalog.version,'4.5.2-rc.2')
     assert.equal(catalog.downloadError,null)
     assert.equal(catalog.downloads,true)
     assert.equal((await methods.downloads('false')).ok,false)
@@ -94,13 +94,19 @@ test('manifest MCP command isolates chats, refuses paths and works without the s
     assert.equal(rows[0].serverInfo.version,skill.version)
     assert.equal(skill.version.split('.').slice(0,2).join('.'),manifest.version.split('.').slice(0,2).join('.'))
     assert.equal(rows[0].protocolVersion,'2025-06-18')
+    if(!dir){
+      assert.deepEqual(rows[1].tools,[])
+      assert.equal(rows[0].instructions,undefined)
+      assert(rows.slice(2).every(row=>row.isError))
+      return
+    }
     assert.equal(rows[1].tools.length,2)
     assert(JSON.parse(rows[2].content[0].text).some(x=>x.tier==='basic'))
     assert(rows.slice(4).every(row=>row.isError))
-    if (!dir) return assert(rows[3].isError)
+    assert(JSON.parse(rows[2].content[0].text).every(x=>x.use && !x.example))
     assert.match(rows.at(-1).content[0].text,/Allowed parents: Plot/)
     const [file]=readdirSync(dir)
-    assert.equal(rows[3].content[0].text,'::orca-visual{file="'+file+'"}')
+    assert.equal(rows[3].content[0].text,'::orca-visual{file="'+file+'" title="'+name+'"}')
     assert(readFileSync(join(dir,file),'utf8').includes(name))
   }
   call(a,'only-first')

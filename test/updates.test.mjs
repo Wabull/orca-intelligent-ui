@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {updateOrca,cliPath} from '../plugin/updates.mjs'
+import {updateOrca,cliPath,newer} from '../plugin/updates.mjs'
 import activate from '../plugin/worker.mjs'
 import {registerUpdates} from '../dsh/updates.mjs'
 
@@ -141,4 +141,12 @@ test('DSH shows updates only in bundle details, confirms exact targets and limit
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(checks,7)
   assert.deepEqual(updates,[[name,'4.3.1',{spec}]])
+})
+
+test('Orca upgrades local previews in order and recognizes the final stable version',()=>{
+  assert(newer('4.5.2-rc.2','4.5.2-rc.1'))
+  assert(newer('4.5.2','4.5.2-rc.2'))
+  assert(newer('4.5.3','4.5.2-rc.2'))
+  assert(!newer('4.5.2-rc.2','4.5.2'))
+  assert(!newer('4.5.1','4.5.2-rc.2'))
 })

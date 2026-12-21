@@ -53,7 +53,7 @@ test('all use-case examples compile through the real Orca renderer',t=>{
     }).trim().split('\n')
     assert.equal(output.length,batch.length)
     for(const line of output) {
-      const file = line.match(/^::orca-visual\{file="(ui-[a-f0-9-]+\.html)"\}$/)?.[1]
+      const file = line.match(/^::orca-visual\{file="(ui-[a-f0-9-]+\.html)" title="[^"\\\r\n]{1,120}"\}$/)?.[1]
       assert(file,line)
       assert.match(read(join(scratch,file)),/^<!doctype html>/)
     }

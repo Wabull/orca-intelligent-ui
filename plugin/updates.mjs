@@ -7,8 +7,12 @@ const repo='lyh20073/orca-intelligent-ui'
 const execute=promisify(execFile)
 
 export function newer(version,current) {
-  const a=version.split('.').map(Number), b=current.split('.').map(Number)
-  return (a[0]-b[0] || a[1]-b[1] || a[2]-b[2])>0
+  const parts=v=>{
+    const [base,rc]=v.split('-rc.')
+    return [...base.split('.').map(Number),rc===undefined?Infinity:Number(rc)]
+  }
+  const a=parts(version), b=parts(current)
+  return (a[0]-b[0] || a[1]-b[1] || a[2]-b[2] || a[3]-b[3])>0
 }
 
 export function cliPath(platform,executable,override) {

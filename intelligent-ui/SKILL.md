@@ -1,9 +1,11 @@
 ---
 name: intelligent-ui
-description: Orca 原生聊天的图文解释。解读其他会话、论文原理、多方案、结构、流程、时序和参数影响时主动使用。随文设计合适的图形与交互，检索或积累本机通用组件。In Orca design original inline figures for the question, even when there is no matching template.
+description: Orca 原生聊天专用图解。Only for Orca chats with ORCA_CHAT_SCRATCH_DIR.
 ---
 
 # Inline figures in Orca / 用图讲清问题
+
+仅在当前 Orca 聊天目录可用时启用内联图解。其他宿主使用各自的图解入口。每幅图只选一种调用方式，已获得指令就直接使用，不再通过其他工具重复生成。明确要求独立页面时仍可使用 --standalone。
 
 For English conversations, use English labels, explanations, legends and units. On follow-ups too, illustrate relationships, flows, comparisons and parameter effects where a diagram saves reading. Respect text-only requests. Start with the answer, place each figure next to its explanation, and keep assumptions and limitations in prose. Never turn a figure into a request for approval.
 
@@ -72,7 +74,7 @@ Use Checklist for independent local checks, Tabs for browsing and Comparison for
 node "$HOME/.agents/skills/intelligent-ui/scripts/render.mjs" --reply --compact $draft
 ```
 
-精简模式只按顺序返回指令。需要保留整篇草稿并检查图文分布时去掉 `--compact`。草稿是正常 Markdown，每幅图用顶格的三个反引号加 ui 开始，另起一行写完整 JSX 或 JSON，再用三个反引号结束。每幅图要有上下文，图题可供无障碍阅读，正文已点明时无需重复可见标题。把输出中的每条 `::orca-visual{file="…"}` 单独放回对应的段落之间，上下留空行，不能包进代码围栏。可以只写提纲定位，最终回复自然补全文字。勿把图合并列在文首文末，勿编造文件名。
+精简模式只按顺序返回指令。需要保留整篇草稿并检查图文分布时去掉 `--compact`。草稿是正常 Markdown，每幅图用顶格的三个反引号加 ui 开始，另起一行写完整 JSX 或 JSON，再用三个反引号结束。每幅图要有上下文，图题可供无障碍阅读，正文已点明时无需重复可见标题。把输出中的每条 `::orca-visual{file="…" title="…"}` 单独放回对应的段落之间，上下留空行，不能包进代码围栏。可以只写提纲定位，最终回复自然补全文字。勿把图合并列在文首文末，勿编造文件名。
 
 单幅图可省略 `--reply --compact` 并输入一个 JSX 或 JSON 文件。没有内联能力时直接给出可独立理解的文字答案。若用户仍希望单独打开且允许写本地文件，使用 `--standalone <单图文件>`。
 
