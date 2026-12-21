@@ -43,6 +43,13 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
     "const {key,rev}=panel({});assert.throws(()=>save(b,null))",
     "assert.throws(()=>save({...b,failed:['Kanso']},rev))",
     "assert.equal(panel({team:true,cached:true}).total,1)",
+    "const change={action:'complete',task:panel({}).checks[1].task,value:true,rev:null}",
+    "assert.throws(()=>panel({...change,task:'bogus'}));panel(change)",
+    "assert.equal(panel({team:true,attention:true}).total,0);assert.equal(panel({team:true,cached:true}).checks[1].checked,true)",
+    "const full=panel({team:true});save({...b,key:'overview',rows:[{...b.rows[0],status:'waiting'}]},full.rev)",
+    "assert.equal(panel({team:true}).checks[1].checked,true);assert.equal(panel({}).scopes[0].needs,0)",
+    "assert.throws(()=>panel({...change,value:false}));panel({...change,value:false,rev:full.completionRev,team:true})",
+    "assert.equal(panel({}).scopes[0].needs,1);assert.equal(panel({team:true}).page.ui.children[0].p.tasks[0].s,'waiting')",
     "panel({action:'archive',key,rev,archived:true});assert(!panel({}).page)",
     "const next=panel({archived:true});assert(next.page)",
     "panel({action:'delete',key,rev:next.rev});assert.throws(()=>save(b,rev))",
@@ -52,5 +59,10 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
     {env,encoding:'utf8',input:JSON.stringify([one]),stdio:'pipe'})
   assert.match(run(['--no-save']),/^::orca-visual/)
   assert.match(run([]),/^::orca-visual/)
+  const check=code=>execFileSync(process.execPath,['--input-type=module','-e',
+    "import {panel} from '"+script+"';import assert from 'node:assert/strict';const p=panel({});"+code],{env})
+  check("assert.equal(p.topTasks[0],p.checks[1].task);panel({action:'complete',task:p.topTasks[0],value:true,rev:p.completionRev})")
+  assert.match(run([]),/^::orca-visual/)
+  check("assert(p.checks[1].checked);assert.equal(p.top.length,0);panel({action:'complete',task:p.checks[1].task,value:false,rev:p.completionRev});assert.equal(panel({attention:true}).total,1)")
   assert.match(readFileSync(join(home,'.agents/intelligent-ui/boards/overview.json'),'utf8'),/A-1/)
 })

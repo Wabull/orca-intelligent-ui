@@ -362,12 +362,13 @@ async function checkTrackerSettings(page,dir){
     const values={singleTaskTracker:true,teamTaskTracker:true}
     const items=${JSON.stringify(items)}
     const snapshot=()=>({values:{...values},revision:'test',error:null})
-    let language='en'
-    window.orca={locale:'en',settings:{get:async key=>key==='language'?language:false,
-      set:async(key,value)=>{if(key==='language')language=value}},plugin:{request:async(name,data)=>{
+    let language='en',theme='auto'
+    window.orca={locale:'en',settings:{get:async key=>key==='language'?language:key==='theme'?theme:false,
+      set:async(key,value)=>{if(key==='language')language=value;if(key==='theme')theme=value}},plugin:{request:async(name,data)=>{
       let value
-      if(name==='catalog')value={node:'v22.0.0',version:'4.8.0-rc.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
+      if(name==='catalog')value={node:'v22.0.0',version:'4.8.0-rc.2',samples:[],enumLabels:[],trackerPreferences:snapshot(),
         items:items.filter(item=>item.example.use==='team-tracker'?values.teamTaskTracker:item.example.use==='task-tracker'?values.singleTaskTracker:true)}
+      if(name==='boards')value={stamp:'a',scopes:[],errors:0,enabled:true}
       if(name==='preview')value={page:${JSON.stringify(ordinary)},source:''}
       if(name==='trackerPreferences'){values[data.key]=data.value;value=snapshot()}
       return {ok:true,value}
@@ -381,6 +382,11 @@ async function checkTrackerSettings(page,dir){
   orca('goto','--page',page,'--url',pathToFileURL(fixture).href)
   assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('20')"),'passed')
   orca('click','--page',page,'--selector','#gear')
+  assert.equal(evalPage("document.querySelectorAll('#optsave,#optkanso,#optorca').length"),'0')
+  for(const mode of ['dark','light']){
+    evalPage("document.getElementById('"+mode+"').click()")
+    assert.equal(evalWait("document.body.dataset.theme==='"+mode+"'"),'passed')
+  }
   for(const [key,count] of [['singleTaskTracker',19],['teamTaskTracker',18],['singleTaskTracker',19],['teamTaskTracker',20]]){
     evalPage(`document.getElementById('${key}').focus()`)
     orca('keypress','--page',page,'--key','Space')
@@ -396,7 +402,8 @@ async function checkTrackerSettings(page,dir){
   }
   const ready={stamp:'ready',key:'work',rev:'rev',scopes:[{key:'work',kind:'workspace',name:'Workspace',needs:1,at:Date.now()}],
     enabled:true,at:Date.now(),projects:['A','B'],meta:'A',top:['Next'],index:0,count:1,page:compile(load('team-tracker'))}
-  evalPage("orca.plugin.request=async(n,d)=>n==='boards'?{ok:true,value:d.action==='stamp'?'ready':"+JSON.stringify(ready)+"}:orig(n,d)")
+  ready.checks=Object.fromEntries(ready.page.ui.children[0].p.tasks.map(t=>[t.id,{task:t.id,checked:false}]))
+  evalPage("const boardMock="+JSON.stringify(ready)+";orca.plugin.request=async(n,d)=>{if(n!=='boards')return orig(n,d);if(d.action==='complete')boardMock.checks[d.task].checked=d.value;return {ok:true,value:d.action==='stamp'?'ready':boardMock}}")
   for(const width of [320,360,480,800]){
     orca('viewport','--page',page,'--width',String(width),'--height','850','--scale','1')
     for(const tab of ['scopes','overview']){
@@ -404,6 +411,14 @@ async function checkTrackerSettings(page,dir){
       assert.equal(evalWait("document.querySelector('main .tracker') && document.documentElement.scrollWidth<=innerWidth+1"),'passed')
     }
   }
+  for(const [tab,checked] of [['scopes',true],['overview',false]]){
+    evalPage("document.querySelector('.t-id input').click()")
+    assert.equal(evalWait("document.querySelector('.t-id input')?.checked==="+checked),'passed')
+    evalPage("document.getElementById('"+tab+"').click()")
+    assert.equal(evalWait("document.querySelector('.t-id input')?.checked==="+checked),'passed')
+  }
+  evalPage("document.getElementById('learn').click()")
+  assert.equal(evalWait("document.querySelector('#examples').offsetHeight>0"),'passed')
   console.log('Board panels 320/360/480/800 passed')
   orca('click','--page',page,'--selector','#caption')
   assert.equal(evalWait("document.querySelector('#board').hidden"),'passed')

@@ -16,7 +16,7 @@ const clean=(x,n=90)=>String(x??'').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice
 const uniq=xs=>[...new Set(xs.filter(Boolean))]
 const missing={save:false,kanso:false,orca:false}
 function path(key){
-  assert(/^(overview|settings|[0-9a-f]{64})$/.test(key),'Invalid board key')
+  assert(/^(overview|settings|completed|[0-9a-f]{64})$/.test(key),'Invalid board key')
   return join(root,key+'.json')
 }
 function read(key){
@@ -51,12 +51,23 @@ export function settings(change){
   commit('settings',{...old,[key]:value},rev)
   return settings()
 }
-export function boards(){
+function completion(){
+  const data=read('completed')
+  return {ids:new Set(data?.ids),rev:data?.rev??null}
+}
+// Keep the source snapshot intact so undo always reveals the latest scan.
+function marked(b,ids){
+  if(!ids.size||!b?.rows)return b
+  const rows=b.rows.map(r=>ids.has(hash(r.id))?
+    {...r,local:true,status:'done',outcome:'本机完成 · Local',next:''}:r)
+  return {...b,rows:sort(rows)}
+}
+export function boards({ids}=completion()){
   const list=[],errors=[]
   if(existsSync(root))for(const name of readdirSync(root)){
     if(!/^(overview|[a-f0-9]{64})\.json$/.test(name))continue
     try{
-      const b=read(name.slice(0,-5))
+      const b=marked(read(name.slice(0,-5)),ids)
       if(b&&!b.deleted)list.push({...b,needs:b.rows.filter(r=>r.status==='needs_you').length})
     }catch{errors.push(name)}
   }
@@ -115,26 +126,43 @@ export function view(b,{en=false,project='',part=0,attention=false}={}){
   const str=x=>JSON.stringify(x).replaceAll('<','\\u003c')
   const source='<UI title={'+str(title)+'}><TaskTracker '+Object.entries(attrs).map(([k,v])=>k+'={'+str(v)+'}').join(' ')+
     ' total={'+rows.length+'} search/></UI>'
-  return {source,index,count:batches.length,total:rows.length,meta,top:rows.filter(x=>x.status==='needs_you'||x.outcome==='可开始 · Ready'||x.priority===3&&rank(x)<4).slice(0,3).map(x=>[x.ref,x.title,x.next||x.outcome].filter(Boolean).join(' · '))}
+  const priority=rows.filter(x=>rank(x)<4&&(x.status==='needs_you'||x.outcome==='可开始 · Ready'||x.priority===3)).slice(0,3)
+  return {source,index,count:batches.length,total:rows.length,meta,topTasks:priority.map(x=>hash(x.id)),
+    top:priority.map(x=>[x.ref,x.title,x.next||x.outcome].filter(Boolean).join(' · '))}
 }
 export function panel({action,key,rev,archived,...opts}){
   if(action==='settings')return settings(opts.change)
   if(action==='archive'||action==='delete'){
     const old=read(key)
-    assert(old&&!old.deleted&&key!=='settings')
+    assert(old&&!old.deleted&&Array.isArray(old.rows))
     commit(key,action==='delete'?{deleted:true}:{...old,archived:!!archived},rev)
   }
   const stamp=existsSync(root)?String(lstatSync(root,{bigint:true}).mtimeNs):'empty'
   if(action==='stamp')return stamp
-  const {list,errors}=boards()
+  const done=completion()
+  const {list,errors}=boards(done)
   const scopes=list.filter(x=>x.key!=='overview'&&!!x.archived===!!archived)
   let b=opts.team?list.find(x=>x.key==='overview'):scopes.find(x=>x.key===key)??scopes[0]
   if(opts.cached)b=cached(list)
   const data={stamp,errors:errors.length,scopes:scopes.map(x=>({key:x.key,name:x.name,kind:x.kind,needs:x.needs,at:x.at})),enabled:settings().save}
+  if(action==='complete'){
+    const {task,value}=opts
+    const row=b?.rows.find(r=>hash(r.id)===task)
+    assert(row&&typeof value==='boolean'&&(value?rank(row)<4:row.local),'Task changed. Reload the board.')
+    if(value)done.ids.add(task)
+    else done.ids.delete(task)
+    commit('completed',{ids:[...done.ids]},rev)
+    return true
+  }
   if(!b)return data
   const {source,...details}=view(b,opts)
   const page=compile(source,{},false,undefined,undefined,readPreferences().values)
-  return {...data,...details,page,key:b.key,rev:b.rev,at:b.at,partial:!!b.failed.length,
+  const checks={}
+  for(const {id} of page.ui.children[0].p.tasks){
+    const row=b.rows[id-1]
+    checks[id]={task:hash(row.id),checked:row.status==='done',disabled:!row.local&&rank(row)>=4}
+  }
+  return {...data,...details,checks,completionRev:done.rev,page,key:b.key,rev:b.rev,at:b.at,partial:!!b.failed.length,
     newer:opts.team&&!opts.cached&&list.some(x=>x.key!=='overview'&&!x.archived&&x.at>b.at),
     projects:uniq(b.rows.map(x=>x.project)),prompt:b.prompt}
 }
@@ -287,15 +315,16 @@ async function main(){
   assert(['scope','overview','cached'].includes(mode)&&!rest.length,'Use scope | overview | cached')
   assert([opts.project,opts.workspace,opts.module,opts.bot].filter(Boolean).length<=(mode==='scope'?1:0))
   const config=settings()
-  const {b,rev}=mode==='cached'?{b:cached(boards().list)}:await scan(mode,opts,config)
-  assert(b,'No saved scopes')
+  const {b:raw,rev}=mode==='cached'?{b:cached(boards().list)}:await scan(mode,opts,config)
+  assert(raw,'No saved scopes')
+  const b=raw.cached?raw:marked(raw,completion().ids)
   const {source,total,count,meta,top}=view(b,opts)
   const output=execFileSync(process.execPath,[fileURLToPath(new URL('./render.mjs',import.meta.url)),'--reply','--compact'],
     {input:'~~~ui\n'+source+'\n~~~',encoding:'utf8',windowsHide:true})
   const counts=Object.fromEntries(states.map(s=>[s,b.rows.filter(r=>r.status===s).length]))
   console.error(JSON.stringify({scope:b.name,total,batches:count,meta,top,counts,first:b.rows.slice(0,3)}))
   if(!b.cached&&mode!=='cached'&&!opts['no-save']&&config.save){
-    try{save(b,rev);console.error('Board saved')}
+    try{save(raw,rev);console.error('Board saved')}
     catch(e){console.error('Not saved:',e.message)}
   }else console.error('Preview only')
   process.stdout.write(output)

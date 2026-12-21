@@ -4,7 +4,7 @@
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
-**Local trial 4.8.0-rc.1** adds Scopes and Overview. Enable local snapshots, Kanso and Orca activity in settings, then ask about current workspace tasks or local priorities in a new chat. Reopening the panel reads saved data. Copy the prompt into chat to scan again. Titles and brief evidence live under `~/.agents/intelligent-ui/boards`. You can archive or delete snapshots, or ask for a preview without saving. Bot ownership requires explicit evidence.
+**Local trial 4.8.0-rc.2** adds Scopes and Overview. The Tasks tab uses existing local permissions. Check a task to mark it complete locally across scans and views. Uncheck to restore its latest source status. Ask about current workspace tasks or local priorities in a new chat. Reopening the panel reads saved data. Copy the prompt into chat to scan again. Titles and brief evidence live under `~/.agents/intelligent-ui/boards`. You can archive or delete snapshots, or ask for a preview without saving. Bot ownership requires explicit evidence.
 
 **Orca 4.6.1** puts diagrams in the final reply by default. Codex and Claude can generate 1–8 independent figures in one batch and place each beside the paragraph it explains.
 
@@ -44,9 +44,9 @@ Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test
 
 ## Language
 
-Use **Auto / 中文 / English** under the gear in the Orca sidebar. Auto follows Orca. The selection updates the panel UI, help text, controls, available basic previews, and **10 bundled demos**.
+Use **Auto / 中文 / English** in Settings at the bottom of the Orca sidebar. Auto follows Orca. The selection updates the panel UI, help text, controls, available basic previews, and **10 bundled demos**.
 
-This local candidate has separate **Single task tracker** and **Team task tracker** switches under the same gear. Both start enabled. The candidate offers 20 basic components with both on, 19 with either off, and 18 with both off. The released 4.6.1 package has 18. The sidebar and newer shared Skill, CLI, and MCP tools running as the same local user apply these settings to new figures and recompilation. Existing self-contained figures keep their controls and the existing download rules. Check the live catalog before choosing a tracker, and use a plain list if the needed mode is off.
+This local candidate has separate **Single task tracker** and **Team task tracker** switches in Settings. Both start enabled. The candidate offers 20 basic components with both on, 19 with either off, and 18 with both off. The released 4.6.1 package has 18. The sidebar and newer shared Skill, CLI, and MCP tools running as the same local user apply these settings to new figures and recompilation. Existing self-contained figures keep their controls and the existing download rules. Check the live catalog before choosing a tracker, and use a plain list if the needed mode is off.
 
 All three plugins include English instructions and an [English JSX guide](intelligent-ui/references/jsx.en.md). The longer Chinese reference, reply examples, DSH developer notes and raw bundled template labels remain in Chinese. For English chat labels, request custom JSX in English.
 
@@ -141,7 +141,7 @@ Open the printed file in a browser. For a shared skill install with links for ot
 
 ## Design a figure once
 
-Choose **Import a template → Fill example → Save to Advanced**, or run the commands below. Select the local template under **Export template** to copy or save JSX. Review defaults before sharing. Slider changes are temporary.
+Choose **Import a template → Fill example → Save to Personal**, or run the commands below. Select the local template under **Export template** to copy or save JSX. Review defaults before sharing. Slider changes are temporary.
 
 ```sh
 node intelligent-ui/scripts/render.mjs --save project-progress examples/project-progress.jsx
