@@ -1,4 +1,5 @@
 import {execFile} from 'node:child_process'
+import {win32} from 'node:path'
 import {promisify} from 'node:util'
 
 const key='lyh20073.intelligent-ui'
@@ -10,8 +11,17 @@ export function newer(version,current) {
   return (a[0]-b[0] || a[1]-b[1] || a[2]-b[2])>0
 }
 
+export function cliPath(platform,executable,override) {
+  if(platform!=='win32')return override||'orca'
+  if(override && win32.isAbsolute(override))return override
+  // Windows can resolve a bare orca.exe to the desktop worker itself.
+  if(win32.basename(executable).toLowerCase()==='orca.exe')
+    return win32.join(win32.dirname(executable),'resources','bin','orca.exe')
+  return override||'orca.exe'
+}
+
 async function cli(command) {
-  const exe=process.env.ORCA_CLI_COMMAND || (process.platform==='win32'?'orca.exe':'orca')
+  const exe=cliPath(process.platform,process.execPath,process.env.ORCA_CLI_COMMAND)
   const args=['plugin',command,...(command==='update'?[key]:[]),'--environment','local','--json']
   const {stdout}=await execute(exe,args,{windowsHide:true,timeout:90000,maxBuffer:4194304}).catch(error=>{
     if(!error.stdout)throw Error('cli')
@@ -33,7 +43,12 @@ export async function updateOrca(current,canInstall,run=cli,get=fetch) {
   const latest=tag.slice(1)
   if(!newer(latest,current))return {latest,state:'current'}
   const installed=async()=> (await run('list')).plugins.find(p=>p.pluginKey===key)
-  const entry=await installed()
+  let entry
+  try{entry=await installed()}
+  catch(e){
+    if(e.message==='cli')return {latest,state:'cli'}
+    throw e
+  }
   const source=entry?.source
   const origin=source?.kind==='marketplace'?source.authorRepository:source?.kind==='git'?source.url:null
   if(!entry || entry.isDev || entry.version!==current || !origin ||

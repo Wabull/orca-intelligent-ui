@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {updateOrca} from '../plugin/updates.mjs'
+import {updateOrca,cliPath} from '../plugin/updates.mjs'
 import activate from '../plugin/worker.mjs'
 import {registerUpdates} from '../dsh/updates.mjs'
 
@@ -8,6 +8,15 @@ const url='https://github.com/lyh20073/orca-intelligent-ui'
 const release=version=>async()=>({ok:true,json:async()=>({
   tag_name:'v'+version,assets:[{name:'Intelligent-UI-'+version+'.zip'}]
 })})
+
+test('Windows worker selects the bundled CLI instead of launching the desktop executable',()=>{
+  const app='D:\\Orca App\\Orca.exe'
+  const cli='D:\\Orca App\\resources\\bin\\orca.exe'
+  assert.equal(cliPath('win32',app,''),cli)
+  assert.equal(cliPath('win32',app,'orca.exe'),cli)
+  assert.equal(cliPath('win32',app,'C:\\tools\\orca.exe'),'C:\\tools\\orca.exe')
+  assert.equal(cliPath('linux','/opt/Orca/orca',''),'orca')
+})
 
 test('Orca checks stable versions numerically, respects source and approval, then verifies installation',async()=>{
   const entry={pluginKey:'lyh20073.intelligent-ui',version:'4.9.0',source:{kind:'git',url}}
@@ -23,6 +32,9 @@ test('Orca checks stable versions numerically, respects source and approval, the
   await assert.rejects(updateOrca('4.9.0',()=>true,run,async()=>({ok:false})),/release/)
   assert.equal((await check(true,'4.8.0')).state,'current')
   assert.deepEqual(calls,[])
+  const broken=async()=>{throw Error('cli')}
+  assert.deepEqual(await updateOrca('4.9.0',()=>assert.fail(),broken,release('4.10.0')),
+    {latest:'4.10.0',state:'cli'})
   assert.equal((await check(false)).state,'available')
   entry.source.kind='local-path'
   assert.equal((await check(true)).state,'source')
