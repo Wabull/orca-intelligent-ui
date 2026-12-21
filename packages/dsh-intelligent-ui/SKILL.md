@@ -24,9 +24,9 @@ When useful, open the [index](references/use-cases/README.md) from this skill's 
 
 按需从技能资源目录读取[用途索引](references/use-cases/README.md)，条目相对索引定位。可自由组合、改写或跳过示例，没有匹配时自主设计。
 
-Use Checklist for independent local checks, Tabs for browsing and Comparison for two aligned alternatives. Keep the central comparison visible. Local clicks never submit a decision.
+Use Checklist for independent local checks, Tabs for browsing, Comparison for two aligned alternatives, and task-tracker / team-tracker for compact single-bot or whole-team task snapshots. Keep the central comparison visible. Local clicks never submit a decision, and native links belong in the surrounding reply.
 
-独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison。需要同时对照的结论保持同屏。图内操作不会提交任务或授权。
+独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison，单机器人或全团队任务进度快照用 task-tracker / team-tracker。需要同时对照的结论保持同屏。图内操作不会提交任务或授权，外部链接放在正文。
 
 ## 自定义图
 
@@ -62,6 +62,8 @@ Use Checklist for independent local checks, Tabs for browsing and Comparison for
 - 星级 {"use":"stars","params":{"caption":"评分","score":4.5}}
 - 有序步骤 {"use":"steps","params":{"first":"准备","second":"执行","third":"复核","done":1}}
 - 分类切换 {"use":"tabs","params":{"caption":"按主题浏览","options":"入门|进阶|实践","panels":"了解基本概念;比较常用方法;完成练习并复盘","start":0}}
+- 任务追踪 {"use":"task-tracker","params":{"title":"任务追踪","scope":"工坊 · 进行中与今日完成","updated":"示例 · 09:00","items":"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|工坊|Issue example/events#23|确认周五上午时段|已提交两处备选场地|2;103|in_progress|核对节目单印前样张|初稿版面已就绪|工坊|PR #18|复核字号与页码|初版 PDF 已生成|0;104|waiting|确认物资配送时段|等待承运方回复|工坊||收到时段后通知前台|已发预约单 #D4|0;105|waiting|复核舞台尺寸图|舞台组需最终尺寸|工坊||补充灯光位净高|旧版尺寸图已归档|0;106|planned|整理嘉宾邀请名单|待日期确定后启动|工坊||导出往届联络清单|模板已备妥|0;107|done|归档场地定金收据|收据已入账|工坊||无需后续操作|收据编号 R-204 已核对|0"}}
+- 团队任务追踪 {"use":"team-tracker","params":{"title":"团队任务追踪","scope":"全部成员 · 进行中与今日完成","updated":"示例 · 09:00","bots":"工坊;活动;运营;发布;支持;归档|paused","items":"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|活动|Issue example/events#23|确认周五上午时段|已提交两处备选场地|3;103|in_progress|核对节目单印前样张|初稿版面已就绪|运营|PR #18|复核字号与页码|初版 PDF 已生成|0;104|waiting|确认物资配送时段|等待承运方回复|发布||收到时段后通知前台|已发预约单 #D4|0;105|waiting|复核舞台尺寸图|舞台组需最终尺寸|支持||补充灯光位净高|旧版尺寸图已归档|0;106|planned|整理嘉宾邀请名单|待日期确定后启动|工坊||导出往届联络清单|模板已备妥|0;107|done|归档场地定金收据|收据已入账|活动||无需后续操作|收据编号 R-204 已核对|0;108|done|发布公开日程表|日历已更新|运营|PR #19|保持变更同步|已核对 4 个时段|0;109|canceled|旧版座位排布方案|已由小厅方案替代|发布||已归档供参考|场地变更记录 #C2|0","pageSize":7}}
 
 省略 params 即用默认值。interval-relation 共 12 格，width 为 1–11 的整数，step 为 0 到 12-width 的整数，unit 为单位。ratio-product 的 start 为 0–100 的整数。数据或语义不匹配时再查进阶区或画新图。
 
@@ -121,6 +123,23 @@ Use one UI root with a title. JSX here is data. Never include JS statements, pro
     <Text>Check each destination.</Text>
   </Tabs>
   <Comparison label="Two builds" columns="Metric|Previous|Current" rows="Time (s)|7|5;Checks|12|12" delta/>
+</UI>
+```
+
+## Task and team trackers
+
+- `TaskTracker` displays a static, read-only task snapshot for a single bot (`mode="single"`, template `task-tracker`) or a whole team (`mode="team"`, template `team-tracker`). It never polls live sources, runs actions, or embeds clickable external URLs; place native links in the surrounding reply.
+- Required attributes: `scope`, `updated`, and `items` (up to 200 semicolon-separated rows / 36,864 chars, or `"none"` for a zero state). Each row uses pipe-separated fields: `id|status|title|outcome|owner|ref|next|evidence|workers` (3–9 fields; trailing optional fields may be omitted; escape literal `|` or `;` as `\|` or `\;`).
+- Allowed statuses: `needs_you`, `in_progress`, `waiting`, `planned`, `done`, `canceled`. Each task `#id` must be unique and is counted once even when `workers` (0–99) is greater than 1; active workers are summed separately. Exceeding input limits rejects clearly rather than silently dropping items; optional `total` (integer ≥ listed tasks) explicitly labels an incomplete scope when only a subset is supplied.
+- Team mode accepts `bots` (up to 64 semicolon-separated entries / 4,096 chars like `Studio;Archive|paused`, or `"none"`) and optional `pageSize` (1–50, default 7), adding bot selection, a Bots roster with empty/paused states, per-row owners, search, and paging (with first/last controls beyond 2 pages). General `Param` strings remain capped at 512 chars; larger bounds apply only to `Param`s bound exclusively to `TaskTracker` `items` or `bots`. Optional `labels` overrides the 6 pipe-separated status labels; `footnote` overrides the snapshot note; bare `search` enables search in single mode.
+
+```jsx
+<UI title="Studio · Tasks">
+  <TaskTracker
+    scope="Studio · Open + closed today"
+    updated="Example · 9:00 AM"
+    items="101|needs_you|Approve poster|Two drafts ready|Studio||Pick option A or B|Drafts uploaded|0;102|in_progress|Book room|Venue checking dates|Studio|Issue example/events#23|Confirm Friday slot|Two venues queried|2"
+  />
 </UI>
 ```
 
@@ -262,5 +281,22 @@ Plot 中 Bar 使用严格递增的采样点，多组横坐标需对齐，默认�
     <Text>核对链接目标。</Text>
   </Tabs>
   <Comparison label="版本对照" columns="指标|旧版|新版" rows="耗时（秒）|7|5;检查项数|12|12" delta/>
+</UI>
+```
+
+## 单机器人与团队任务追踪
+
+- `TaskTracker` 展示静态只读的任务进度快照：单成员模式（`mode="single"`，基础模板 `task-tracker`）与多成员团队模式（`mode="team"`，基础模板 `team-tracker`）。组件只接收传入数据，不读取实时来源、不触发外部操作，也不渲染外部链接；原生链接应放在图外正文。
+- 必填属性为 `scope`、`updated` 和 `items`（最多 200 条分号分隔的任务、上限 36,864 字符，空状态写 `"none"`）。每行以竖线分隔 3–9 个字段：`编号|状态|标题|一句话进展|负责人|关联编号|下一步|依据|活跃进程数`；末尾可选字段可省略，字面 `|` 或 `;` 用 `\|`、`\;` 转义。
+- 状态仅限 `needs_you`、`in_progress`、`waiting`、`planned`、`done`、`canceled`。每条任务编号唯一且只计一次，即使 `workers`（0–99）大于 1 也不重复计入任务总数，活跃进程数单独汇总。超出上限会明确报错，不静默截断；仅传入子集时可用可选整数 `total`（不小于已列任务数）明示范围不完整。
+- 团队模式支持 `bots`（最多 64 个分号分隔成员、上限 4,096 字符，如 `工坊;归档|paused` 或 `"none"`）和可选 `pageSize`（1–50，默认 7），提供成员下拉筛选、成员总览（含空成员与已暂停成员）、行内负责人、搜索与分页（超过 2 页时显示首页/末页跳转）。普通 `Param` 字符串仍保持 512 字符上限，仅专用于 `TaskTracker` 的 `items`/`bots` 参数使用上述有界额度。可选 `labels` 覆盖 6 个状态文案，`footnote` 覆盖底部说明，单成员模式可加裸属性 `search` 开启搜索。
+
+```jsx
+<UI title="工坊 · 任务追踪">
+  <TaskTracker
+    scope="工坊 · 进行中与今日完成"
+    updated="示例 · 09:00"
+    items="101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|工坊|Issue example/events#23|确认周五上午时段|已提交两处备选场地|2"
+  />
 </UI>
 ```

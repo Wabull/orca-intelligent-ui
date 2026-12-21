@@ -42,7 +42,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     for(const id of catalog.samples) assert((await methods.preview({id,sample:true})).ok)
     assert(!(await methods.preview({id:'../deploy',sample:true})).ok)
     const en=(await methods.catalog({lang:'en'})).value
-    assert.equal(en.items.length,18)
+    assert.equal(en.items.length,20)
     for(const item of en.items){
       const {page}=(await methods.preview({id:item.example.use,basic:true,lang:'en'})).value
       assert.equal(item.title,page.ui.p.title)

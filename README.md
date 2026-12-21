@@ -16,7 +16,7 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-All three hosts support [18 built-in components](intelligent-ui/basic). Orca and DeepSeek Harness also offer [10 demos](examples) and a personal template library.
+All three hosts support [20 built-in components](intelligent-ui/basic). Orca and DeepSeek Harness also offer [10 demos](examples) and a personal template library.
 
 | Host | Current version | Download / Index | Host range |
 | --- | --- | --- | --- |
@@ -38,11 +38,11 @@ The [agent use-case guide](intelligent-ui/references/use-cases/README.md) covers
 
 Thanks to [Wabull](https://github.com/Wabull) for the optional guide in [PR #2](https://github.com/lyh20073/orca-intelligent-ui/pull/2). Orca and DeepSeek Harness can draw directly when the design is clear or a guide is missing.
 
-Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test/fixtures/components.jsx). Checking items is local to the figure and cannot submit approvals or change tasks.
+Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test/fixtures/components.jsx). The bundled `task-tracker` and `team-tracker` templates (backed by `<TaskTracker>`) add compact single-bot and whole-team task snapshots with status filters, distribution bars, expandable next steps/evidence, and team search, roster, and paging. Checking items or filtering is local to the figure, counts each task once, and cannot submit approvals or modify live tasks.
 
 ## Language
 
-Use **Auto / 中文 / English** under the gear in the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **18 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.
+Use **Auto / 中文 / English** under the gear in the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **20 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.
 
 All three plugins include English instructions and an [English JSX guide](intelligent-ui/references/jsx.en.md). The longer Chinese reference, reply examples, DSH developer notes and raw bundled template labels remain in Chinese. For English chat labels, request custom JSX in English.
 
@@ -108,7 +108,7 @@ Windows users on 4.4.0 or 4.5.0 who see “Orca CLI unavailable” can install `
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
-3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 18 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
+3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 20 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
 4. Optionally enable Intelligent UI in **Settings → Skills & MCP → From plugins**. Inline batch rendering works without MCP.
 
 <a id="recovery"></a>

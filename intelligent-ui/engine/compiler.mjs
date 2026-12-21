@@ -13,6 +13,7 @@ const parser = acorn.Parser.extend(jsx())
 const textTags=['Text','Heading','Note','Badge']
 const icons=['desktop','terminal','server','cloud','phone','message','memory','check','clock','layers']
 const tags = {
+  TaskTracker:'scope updated items bots mode pageSize total search labels footnote',
   Checklist:'label items checked',Tabs:'label options panels initial',Comparison:'label columns rows delta',
   Graph:'label nodes edges active',Sequence:'label nodes edges active',Table:'label columns rows active filter',
   Toggle:'bind label',Bar:'label points color stack when',Area:'label points y color when',
@@ -30,10 +31,11 @@ const tags = {
   Arc:'from to rise color opacity stroke'
 }
 const shapes = ['Line','Dot','Rect','Label','Trace','Arc']
-const leaves = ['Checklist','Comparison','Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
+const leaves = ['TaskTracker','Checklist','Comparison','Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
 const special = {Area:['Plot'],Bar:['Plot'],Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
 const mathTags = ['Math','Term','Sup','Frac']
 const required = {
+  TaskTracker:'scope updated items',
   Checklist:'label items',Tabs:'label options',Comparison:'label columns rows',
   Graph:'nodes edges label',Sequence:'nodes edges label',Table:'label columns rows',Toggle:'bind label',Bar:'label points',Area:'label',
   Plane:'bindX bindY label',Image:'src label',Icon:'name',Stars:'label value',Network:'layout label',Node:'label',Matrix:'label pattern',
@@ -59,6 +61,48 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
   const defaults=Object.create(null), values=Object.create(null)
   const budget = {left:4096,values}
   let count = 0, points = 0, uses=0
+  // Keep general Param strings capped at 512 chars; allow larger bounded strings
+  // only when a Param feeds TaskTracker.items or TaskTracker.bots exclusively.
+  const paramUses=new Map()
+  const markUse=(id,slot)=>{
+    let set=paramUses.get(id)
+    if(!set){set=new Set();paramUses.set(id,set)}
+    set.add(slot)
+  }
+  const walkExpr=ast=>{
+    if(!ast||typeof ast!=='object')return
+    if(ast.type==='Identifier')markUse(ast.name,'other')
+    else for(const [k,v] of Object.entries(ast)){
+      if(k==='loc'||k==='start'||k==='end')continue
+      if(Array.isArray(v))for(const item of v)walkExpr(item)
+      else if(v&&typeof v==='object')walkExpr(v)
+    }
+  }
+  const scanNode=(el,isRoot=false)=>{
+    if(!el||el.type!=='JSXElement')return
+    const tag=el.openingElement?.name?.name
+    if(!isRoot && tag==='Param')return
+    for(const attr of el.openingElement?.attributes??[]){
+      const key=attr.name?.name
+      const exprAst=attr.value?.expression
+      if(tag==='TaskTracker' && (key==='items'||key==='bots') && exprAst?.type==='Identifier'){
+        markUse(exprAst.name,'TaskTracker.'+key)
+      }else if(exprAst){
+        walkExpr(exprAst)
+      }
+    }
+    for(const child of el.children??[]){
+      if(child.type==='JSXElement')scanNode(child,false)
+      else if(child.type==='JSXExpressionContainer')walkExpr(child.expression)
+    }
+  }
+  scanNode(root,true)
+  const paramLimit=key=>{
+    const set=paramUses.get(key)
+    if(set?.size===1 && set.has('TaskTracker.items'))return 36864
+    if(set?.size===1 && set.has('TaskTracker.bots'))return 4096
+    return 512
+  }
   // Resolve template inputs as literal data, never by rewriting source text.
   for (const el of root.children) {
     if(el.openingElement?.name.name!=='Param') continue
@@ -70,8 +114,9 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
         key in arity || !v || Object.keys(defaults).length>=24) throw Error('Invalid or duplicate Param')
     const sample=evaluate(expression(v.expression??v,new Set(),{left:32}),{})
     const value=Object.hasOwn(params,key)?params[key]:sample
+    const limit=paramLimit(key)
     if (typeof value!==typeof sample || ![sample,value].every(n=>typeof n==='string'?
-      n.trim() && n.length<=512 : Number.isFinite(n) && Math.abs(n)<=1e100)) throw Error('Invalid parameter '+key)
+      n.trim() && n.length<=limit : Number.isFinite(n) && Math.abs(n)<=1e100)) throw Error('Invalid parameter '+key)
     names.add(key)
     defaults[key]=sample
     if(Object.hasOwn(inputs,key)){
@@ -141,16 +186,16 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
             return value
           })
         })
-      } else if (['items','checked','panels','nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
+      } else if (['scope','updated','bots','mode','labels','footnote','items','checked','panels','nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
         const text=ast?.type==='Literal'?ast.value:ast?.type==='Identifier' && values[ast.name]
         if (typeof text!=='string' || !text.trim()) fail('Expected text for '+key)
         p[key] = text
-      } else if (['delta','stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
+      } else if (['search','delta','stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
         if (ast) fail('Use bare '+key)
         p[key] = true
       } else {
         if (!ast) fail('Missing '+key)
-        if (tag==='Key' || ['layers','min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
+        if (tag==='Key' || ['pageSize','total','layers','min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
             (tag==='Diagram' && ['width','height'].includes(key))) {
           const num = evaluate(expression(ast,new Set(),budget),{})
           if (!Number.isFinite(num) || Math.abs(num)>1e100) fail('Invalid constant '+key+'. Use a literal or static Param, not State.')
@@ -164,6 +209,95 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
     }
     for (const key of required[tag]?.split(' ') ?? []) if (!Object.hasOwn(p,key)) fail('Missing '+key)
     if(tag==='Area' && (p.points!==undefined)===(p.y!==undefined))fail('Provide either points or y for Area')
+    if(tag==='TaskTracker'){
+      const splitEsc=(text,sep,unescape)=>{
+        const out=[]; let cur='',esc=false
+        for(const ch of text){
+          if(esc){cur+=(unescape||ch===sep)?ch:'\\'+ch;esc=false}
+          else if(ch==='\\'){esc=true}
+          else if(ch===sep){out.push(cur);cur=''}
+          else cur+=ch
+        }
+        if(esc)cur+='\\'
+        out.push(cur)
+        return out
+      }
+      const statuses=['needs_you','in_progress','waiting','planned','done','canceled']
+      p.key='$'+count
+      p.mode??=p.bots!==undefined?'team':'single'
+      if(!['single','team'].includes(p.mode))fail('Expected mode single or team')
+      p.pageSize??=7
+      if(!Number.isInteger(p.pageSize)||p.pageSize<1||p.pageSize>50)fail('Expected pageSize integer 1–50')
+      if(p.items.length>36864)fail('Task items exceed 36864 characters. Narrow the scope or split snapshots.')
+      if(p.bots!==undefined && p.bots.length>4096)fail('Bot list exceeds 4096 characters.')
+      if(p.labels!==undefined){
+        p.labels=splitEsc(p.labels,'|',true).map(v=>v.trim())
+        if(p.labels.length!==6||p.labels.some(v=>!v))fail('Expected 6 non-empty status labels separated by |')
+      }
+      const seen=new Set()
+      if(p.items.trim()==='none'){
+        p.tasks=[]
+      }else{
+        const rows=splitEsc(p.items,';',false)
+        if(rows.length>200)fail('Expected up to 200 tasks (got '+rows.length+'). Narrow the scope or split snapshots.')
+        p.tasks=rows.map(raw=>{
+          if(!raw.trim())fail('Empty task row')
+          const cells=splitEsc(raw,'|',true).map(v=>v.trim())
+          if(cells.length<3||cells.length>9)fail('Expected 3–9 fields per task')
+          const [rawId,status,title,outcome='',owner='',ref='',next='',evidence='',workersRaw='']=cells
+          const id=rawId.replace(/^#/,'').trim()
+          if(!id||id.length>16||/[\x00-\x1f\x7f]/.test(id))fail('Invalid task id: '+rawId)
+          if(seen.has(id.toLowerCase()))fail('Duplicate task #'+id)
+          seen.add(id.toLowerCase())
+          if(!statuses.includes(status))fail('Invalid status '+status+'. Allowed: '+statuses.join(', '))
+          if(!title)fail('Missing task title for #'+id)
+          let workers=0
+          if(workersRaw!==''){
+            if(!/^\d+$/.test(workersRaw)||Number(workersRaw)>99)fail('Expected workers 0–99 for #'+id)
+            workers=Number(workersRaw)
+          }
+          return {id,s:status,t:title,o:outcome,b:owner,r:ref,n:next,e:evidence,w:workers}
+        })
+      }
+      if(p.total!==undefined){
+        if(!Number.isInteger(p.total)||p.total<p.tasks.length||p.total>100000)fail('Expected total integer >= listed tasks ('+p.tasks.length+') and <= 100000')
+      }
+      p.roster=[]
+      const botNames=new Set()
+      if(p.bots!==undefined && p.bots.trim()!=='none'){
+        const list=splitEsc(p.bots,';',false)
+        if(list.length>64)fail('Expected up to 64 bots (got '+list.length+').')
+        for(const raw of list){
+          if(!raw.trim())fail('Empty bot entry')
+          const parts=splitEsc(raw,'|',true).map(v=>v.trim())
+          if(parts.length>2||!parts[0])fail('Invalid bot entry')
+          const [name,flag='']=parts
+          if(flag && !['active','paused'].includes(flag))fail('Invalid bot state: '+flag)
+          if(botNames.has(name.toLowerCase()))fail('Duplicate bot: '+name)
+          botNames.add(name.toLowerCase())
+          p.roster.push({name,paused:flag==='paused'})
+        }
+      }
+      if(p.mode==='team'){
+        for(const task of p.tasks){
+          if(task.b && !botNames.has(task.b.toLowerCase())){
+            if(p.roster.length>=64)fail('Expected up to 64 bots including task owners.')
+            botNames.add(task.b.toLowerCase())
+            p.roster.push({name:task.b,paused:false})
+          }
+        }
+      }
+      delete p.items
+      delete p.bots
+      initial[p.key+'s']='all'
+      initial[p.key+'b']=''
+      initial[p.key+'q']=''
+      initial[p.key+'p']=0
+      initial[p.key+'v']='items'
+      initial[p.key+'o']=''
+      points+=p.tasks.length*4+p.roster.length
+      if(points>2500)fail('Too many tasks or cells')
+    }
     if(['Graph','Sequence','Table','Comparison','Tabs','Checklist'].includes(tag)){
       const split=(text,sep,min,max)=>{
         const items=text.split(sep).map(v=>v.trim())
@@ -367,6 +501,7 @@ export function renderCompiled({defaults,...page}) {
   const nonce = randomBytes(16).toString('hex')
   return `<!doctype html><html lang="${en?'en':'zh-CN'}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'nonce-${nonce}';base-uri 'none';form-action 'none'">
 <title>Intelligent UI</title><style>${css}</style><main></main>
 <script nonce="${nonce}">'use strict';

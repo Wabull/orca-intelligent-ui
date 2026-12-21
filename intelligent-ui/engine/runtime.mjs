@@ -274,6 +274,416 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       }
       return
     }
+    if(tag==='TaskTracker'){
+      const keys=['needs_you','in_progress','waiting','planned','done','canceled']
+      const defaultLabels=en?['Needs you','In progress','Waiting','Planned','Done','Canceled']:['需你处理','进行中','等待中','计划中','已完成','已取消']
+      const statusLabel=Object.fromEntries(keys.map((k,i)=>[k,p.labels?p.labels[i]:defaultLabels[i]]))
+      const defaultOutcome=en
+        ?{needs_you:'Decision requested',in_progress:'In progress',waiting:'Waiting for update',planned:'Planned',done:'Completed',canceled:'Canceled'}
+        :{needs_you:'等待你的决定',in_progress:'正在推进',waiting:'等待外部回复',planned:'已列入计划',done:'已完成',canceled:'已取消'}
+      const team=p.mode==='team'
+      const sk=p.key+'s', bk=p.key+'b', qk=p.key+'q', pk=p.key+'p', vk=p.key+'v', ok=p.key+'o'
+      const icon=(parentEl,name,cls='')=>{
+        const svg=element(parentEl,'svg',undefined,'svg')
+        svg.setAttribute('viewBox','0 0 24 24')
+        svg.setAttribute('aria-hidden','true')
+        if(cls)svg.setAttribute('class',cls)
+        const add=(t,a)=>{const n=element(svg,t,undefined,'svg');for(const [k,v] of Object.entries(a))n.setAttribute(k,v);return n}
+        if(name==='stack')add('path',{d:'M3 5h3m4 0h11M3 12h3m4 0h11M3 19h3m4 0h11'})
+        else if(name==='inbox')add('path',{d:'m3 13 4-9h10l4 9v6H3zm0 0h5l2 3h4l2-3h5'})
+        else if(name==='needs_you'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M12 7v6m0 3.2v.6'})}
+        else if(name==='in_progress'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M12 6a6 6 0 0 1 0 12Z',fill:'currentColor',stroke:'none'})}
+        else if(name==='waiting'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M9.5 9v6m5-6v6','stroke-width':2.3})}
+        else if(name==='planned')add('circle',{cx:12,cy:12,r:8.5,'stroke-dasharray':'3 3.5'})
+        else if(name==='done'){add('circle',{cx:12,cy:12,r:9,fill:'currentColor',stroke:'none'});add('path',{d:'m7.8 12 2.9 3 5.6-6',stroke:'var(--bg)','stroke-width':2.2})}
+        else if(name==='canceled'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'m9 9 6 6m0-6-6 6'})}
+        else if(name==='right')add('path',{d:'m9 6 6 6-6 6'})
+        else if(name==='ref'){add('circle',{cx:6,cy:5,r:2.2});add('circle',{cx:6,cy:19,r:2.2});add('circle',{cx:18,cy:19,r:2.2});add('path',{d:'M6 7.5v9m12 0V9a4 4 0 0 0-4-4h-3'})}
+        else if(name==='expand')add('path',{d:'m7 7 5-5 5 5M7 17l5 5 5-5'})
+        return svg
+      }
+      const tally=(rows,k)=>rows.filter(t=>k==='all'||t.s===k).length
+      const clear=el=>{if(el.replaceChildren)el.replaceChildren();else if(Array.isArray(el.children))el.children.length=0}
+      const openSet=()=>new Set((state[ok]||'').split('\n').filter(Boolean))
+      const setOpen=(id,isOpen)=>{
+        const cur=openSet()
+        if(isOpen)cur.add(id); else cur.delete(id)
+        state[ok]=[...cur].join('\n')
+      }
+      const root=element(parent,'section')
+      root.className='tracker'
+      root.setAttribute('aria-label',p.scope)
+
+      const head=element(root,'header')
+      head.className='t-head'
+      const heading=element(head,'div')
+      heading.className='t-scope'
+      icon(heading,'stack','t-ico')
+      element(heading,'span',p.scope).className='t-scope-text'
+      const right=element(head,'div')
+      right.className='t-head-meta'
+      const flag=element(right,'span')
+      flag.className='t-flag'
+      icon(flag,'inbox','t-flag-ico')
+      const flagText=element(flag,'span')
+      const stamp=element(right,'span',p.updated)
+      stamp.className='t-stamp'
+
+      const meta=element(root,'div')
+      meta.className='t-meta'
+      const metaLeft=element(meta,'span')
+      const metaRight=element(meta,'span')
+      const incomplete=p.total!==undefined && p.total>p.tasks.length
+      if(incomplete){
+        const warn=element(root,'div',en
+          ?('Incomplete scope: showing '+p.tasks.length+' of '+p.total+' tasks.')
+          :('范围不完整：仅展示 '+p.total+' 项任务中的 '+p.tasks.length+' 项。'))
+        warn.className='t-partial'
+        warn.setAttribute('role','note')
+      }
+
+      const tools=element(root,'div')
+      tools.className='t-tools'
+      const select=element(tools,'select')
+      select.className='t-select'
+      select.setAttribute('aria-label',en?'Filter by bot':'按成员筛选')
+      const search=element(tools,'input')
+      search.className='t-search'
+      search.type='search'
+      search.autocomplete='off'
+      const rosterBtn=button(tools,'',()=>{
+        state[vk]=state[vk]==='bots'?'items':'bots'
+        state[sk]='all';state[qk]='';state[pk]=0
+        search.value=''
+        refresh()
+      })
+      rosterBtn.className='t-roster-btn'
+
+      if(team){
+        const allOpt=element(select,'option',(en?'All ':'全部 ')+p.roster.length+(en?(p.roster.length===1?' bot':' bots'):' 个成员'))
+        allOpt.value=''
+        for(const b of p.roster){
+          const cnt=p.tasks.filter(t=>t.b===b.name).length
+          const opt=element(select,'option',b.name+(b.paused?(en?' · paused':' · 已暂停'):'')+' ('+cnt+')')
+          opt.value=b.name
+        }
+        select.onchange=()=>{
+          state[bk]=select.value
+          state[sk]='all';state[qk]='';state[pk]=0
+          search.value=''
+          refresh()
+        }
+      }
+      search.oninput=()=>{
+        state[qk]=search.value
+        state[pk]=0
+        refresh()
+      }
+      search.onkeydown=e=>{
+        if(e.key==='Escape' && state[qk]){
+          e.preventDefault()
+          state[qk]='';search.value='';state[pk]=0
+          refresh()
+        }
+      }
+
+      const filters=element(root,'div')
+      filters.className='t-filters'
+      filters.setAttribute('role','group')
+      filters.setAttribute('aria-label',en?'Filter by status':'按状态筛选')
+      const chips={}
+      for(const k of ['all',...keys]){
+        const chip=button(filters,'',()=>{
+          state[sk]=k
+          state[pk]=0
+          refresh()
+        })
+        chip.className='t-chip s-'+k
+        if(k!=='all')icon(chip,k,'t-chip-ico')
+        element(chip,'span',k==='all'?(en?'All':'全部'):statusLabel[k])
+        const num=element(chip,'span','0')
+        num.className='t-num'
+        chips[k]={chip,num}
+      }
+
+      const strip=element(root,'div')
+      strip.className='t-strip'
+      strip.setAttribute('aria-hidden','true')
+
+      const list=element(root,'div')
+      list.className='t-list'
+      list.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){
+          const det=e.target.closest('details')
+          if(det && det.open){
+            e.preventDefault()
+            det.open=false
+            setOpen(det.getAttribute('data-id'),false)
+            syncExpand()
+            det.querySelector('summary')?.focus()
+          }
+        }
+      })
+
+      const foot=element(root,'div')
+      foot.className='t-foot'
+      const readout=element(foot,'span')
+      readout.className='t-readout'
+      readout.setAttribute('aria-live','polite')
+      const firstBtn=button(foot,'«',()=>{
+        if(state[pk]>0){state[pk]=0;refresh()}
+      })
+      firstBtn.setAttribute('aria-label',en?'First page':'第一页')
+      firstBtn.title=en?'First page':'第一页'
+      const prevBtn=button(foot,en?'Previous':'上一页',()=>{
+        if(state[pk]>0){state[pk]--;refresh()}
+      })
+      const nextBtn=button(foot,en?'Next':'下一页',()=>{
+        state[pk]++;refresh()
+      })
+      const lastBtn=button(foot,'»',()=>{
+        state[pk]=999999;refresh()
+      })
+      lastBtn.setAttribute('aria-label',en?'Last page':'最后一页')
+      lastBtn.title=en?'Last page':'最后一页'
+      const expandBtn=button(foot,'',()=>{
+        const dets=[...list.querySelectorAll('details')]
+        const openAll=dets.some(d=>!d.open)
+        for(const d of dets){d.open=openAll;setOpen(d.getAttribute('data-id'),openAll)}
+        syncExpand()
+      })
+      expandBtn.className='t-expand'
+      const expandIco=icon(expandBtn,'expand','t-btn-ico')
+      const expandTxt=element(expandBtn,'span')
+
+      const note=element(root,'small',p.footnote??(en?'Each task is counted once; active worker totals are separate. Snapshot only.':'每项任务仅计一次，活跃进程总数单独统计。仅为静态快照。'))
+      note.className='t-note'
+
+      function syncExpand(){
+        const dets=[...list.querySelectorAll('details')]
+        const allOpen=dets.length>0 && dets.every(d=>d.open)
+        expandTxt.textContent=allOpen?(en?'Collapse all':'全部收起'):(en?'Expand all':'全部展开')
+        expandBtn.setAttribute('aria-expanded',String(allOpen))
+        expandIco.style.display=''
+      }
+      function fillBar(target,rows,activeStatus){
+        clear(target)
+        for(const k of keys){
+          const n=tally(rows,k)
+          if(!n)continue
+          const seg=element(target,'i')
+          seg.className='s-'+k+(activeStatus && activeStatus!=='all' && activeStatus!==k?' off':'')
+          seg.style.flex=String(n)
+          seg.title=statusLabel[k]+' · '+n
+        }
+      }
+      function renderRow(t,showBot){
+        const det=element(list,'details')
+        det.className='t-row s-'+t.s
+        det.setAttribute('data-id',t.id)
+        det.open=openSet().has(t.id)
+        det.addEventListener('toggle',()=>{setOpen(t.id,det.open);syncExpand()})
+
+        const sum=element(det,'summary')
+        sum.className='t-sum'
+        element(sum,'span','#'+t.id).className='t-id'
+
+        const copy=element(sum,'span')
+        copy.className='t-copy'
+        const top=element(copy,'span')
+        top.className='t-top'
+        element(top,'span',t.t).className='t-title'
+        if(t.r){
+          const ref=element(top,'span')
+          ref.className='t-ref'
+          icon(ref,'ref','t-ref-ico')
+          element(ref,'span',t.r)
+        }
+        const hint=element(copy,'span')
+        hint.className='t-hint'
+        const outcomeText=t.o||defaultOutcome[t.s]
+        if(showBot && t.b){
+          element(hint,'b',t.b)
+          element(hint,'span',' · '+outcomeText)
+        }else{
+          hint.textContent=outcomeText
+        }
+
+        const pill=element(sum,'span')
+        pill.className='t-pill s-'+t.s
+        icon(pill,t.s,'t-pill-ico')
+        element(pill,'span',statusLabel[t.s])
+        icon(sum,'right','t-twist')
+
+        const aside=element(det,'aside')
+        aside.className='t-detail'
+        const ownerName=t.b||(team?(en?'Unassigned':'未指派'):'')
+        if(ownerName || t.w>0 || t.r){
+          const info=element(aside,'div')
+          info.className='t-info'
+          if(ownerName){
+            element(info,'span',(en?'Owner: ':'负责人：')).className='t-lbl'
+            element(info,'b',ownerName)
+          }
+          if(t.w>0){
+            element(info,'span',(ownerName?' · ':'')+t.w+(en?(t.w===1?' active worker':' active workers'):' 个活跃进程')).className='t-workers'
+          }
+          if(t.r){
+            element(info,'span',(ownerName||t.w>0?' · ':'')+(en?'Ref: ':'关联：')+t.r).className='t-detail-ref'
+          }
+        }
+
+        if(t.n){
+          const pNext=element(aside,'p')
+          element(pNext,'span',(en?'Next step: ':'下一步：')).className='t-lbl'
+          element(pNext,'span',t.n)
+        }
+        if(t.e){
+          const pEv=element(aside,'p')
+          pEv.className='t-ev'
+          element(pEv,'span',(en?'Evidence: ':'依据：')).className='t-lbl'
+          element(pEv,'span',t.e)
+        }
+        if(!t.n && !t.e){
+          const emptyNote=element(aside,'p',en?'No next step or evidence recorded.':'暂未记录下一步或依据。')
+          emptyNote.className='t-ev'
+        }
+      }
+
+      updates.push(()=>{
+        const rosterView=team && state[vk]==='bots'
+        const by=team?state[bk]:''
+        const rawQ=state[qk]||''
+        const q=rawQ.trim().toLowerCase().replace(/^#/,'')
+        if(search.value!==rawQ)search.value=rawQ
+        if(team && select.value!==by)select.value=by
+
+        const scoped=by?p.tasks.filter(t=>t.b===by):p.tasks
+        const base=rosterView?p.tasks:scoped
+        const matches=t=>!q||[t.id,t.t,t.b,t.o,t.r,t.n,t.e,statusLabel[t.s]].join(' ').toLowerCase().includes(q)
+        const searched=base.filter(matches)
+
+        const needsCount=tally(scoped,'needs_you')
+        flag.className=needsCount>0?'t-flag has-needs':'t-flag'
+        flagText.textContent=en?(needsCount+(needsCount===1?' needs you':' need you')):(statusLabel.needs_you+' '+needsCount)
+
+        const openCount=base.filter(t=>t.s!=='done'&&t.s!=='canceled').length
+        const workerCount=base.reduce((sum,t)=>sum+t.w,0)
+        const botsWithItems=p.roster.filter(b=>p.tasks.some(t=>t.b===b.name)).length
+        const pausedBots=p.roster.filter(b=>b.paused).length
+        const selectedBot=by?p.roster.find(b=>b.name===by):null
+        metaLeft.textContent=team
+          ?(by?(selectedBot?.name+(selectedBot?.paused?(en?' · paused':' · 已暂停'):''))
+            :(en?(botsWithItems+' of '+p.roster.length+' bots with tasks'+(pausedBots?' · '+pausedBots+' paused':'')):(p.roster.length+' 个成员中 '+botsWithItems+' 个有任务'+(pausedBots?' · '+pausedBots+' 个已暂停':''))))
+          :(en?(scoped.length+(scoped.length===1?' task':' tasks')):(scoped.length+' 项任务'))
+        const taskTotalPrefix=team?(en?(base.length+(base.length===1?' task · ':' tasks · ')):(base.length+' 项任务 · ')):''
+        metaRight.textContent=taskTotalPrefix+(en?(openCount+' open'):(openCount+' 项未完成'))+
+          (workerCount>0?(en?(' · '+workerCount+(workerCount===1?' active worker':' active workers')):(' · '+workerCount+' 个活跃进程')):'')
+
+        const showTools=team||p.search||p.tasks.length>p.pageSize
+        tools.hidden=!showTools
+        select.hidden=!team||rosterView
+        rosterBtn.hidden=!team
+        rosterBtn.textContent=rosterView?(en?'Show tasks':'查看任务'):(en?'Bots ('+p.roster.length+')':'成员 ('+p.roster.length+')')
+        rosterBtn.setAttribute('aria-pressed',String(rosterView))
+        search.placeholder=rosterView?(en?'Find a bot':'搜索成员'):(en?'Search tasks, # or owner':'搜索任务、编号或负责人')
+        search.setAttribute('aria-label',search.placeholder)
+
+        filters.hidden=rosterView
+        if(!rosterView){
+          const curStatus=state[sk]
+          for(const k of ['all',...keys]){
+            const {chip,num}=chips[k]
+            const baseCount=tally(base,k)
+            const shownCount=tally(searched,k)
+            chip.hidden=k!=='all' && baseCount===0 && curStatus!==k
+            chip.setAttribute('aria-pressed',String(curStatus===k))
+            num.textContent=String(shownCount)
+          }
+          fillBar(strip,searched,curStatus)
+          strip.hidden=searched.length===0
+        }else{
+          strip.hidden=true
+        }
+
+        clear(list)
+        if(rosterView){
+          const entries=p.roster
+            .map(b=>({b,set:p.tasks.filter(t=>t.b===b.name)}))
+            .filter(x=>!q||x.b.name.toLowerCase().includes(q)||(x.b.paused && (en?'paused':'已暂停').includes(q)))
+            .sort((a,b)=>tally(b.set,'needs_you')-tally(a.set,'needs_you')||b.set.length-a.set.length||a.b.name.localeCompare(b.b.name))
+          const size=10
+          const maxPage=Math.max(0,Math.ceil(entries.length/size)-1)
+          if(state[pk]>maxPage)state[pk]=maxPage
+          const page=state[pk]
+          const part=entries.slice(page*size,page*size+size)
+          if(!part.length){
+            element(list,'div',q?(en?'No matching bots. Press Esc or clear search.':'无匹配成员。按 Esc 或清空搜索框。'):(en?'No bots in this team.':'当前团队暂无成员。')).className='t-empty'
+          }else{
+            for(const {b,set} of part){
+              const row=button(list,'',()=>{
+                state[bk]=b.name
+                state[vk]='items';state[sk]='all';state[qk]='';state[pk]=0
+                search.value=''
+                refresh()
+              })
+              row.className='t-bot'
+              const left=element(row,'span')
+              left.className='t-bot-info'
+              const titleLine=element(left,'span')
+              titleLine.className='t-bot-name'
+              element(titleLine,'b',b.name)
+              if(b.paused)element(titleLine,'span',en?'Paused':'已暂停').className='t-paused'
+              const breakdown=keys.filter(k=>tally(set,k)).map(k=>tally(set,k)+' '+statusLabel[k].toLowerCase()).join(' · ')
+              const fallback=b.paused?(en?'Paused · No tasks in this view':'已暂停 · 当前范围无任务'):(en?'No tasks in this view':'当前范围无任务')
+              element(left,'span',breakdown||fallback).className='t-hint'
+              const mini=element(row,'span')
+              mini.className='t-minibar'
+              mini.setAttribute('aria-hidden','true')
+              fillBar(mini,set,'all')
+              element(row,'span',String(set.length)).className='t-bot-count'
+              icon(row,'right','t-twist')
+            }
+          }
+          const n=entries.length
+          const totalPages=Math.max(1,Math.ceil(n/size))
+          readout.textContent=(n>size?(1+page*size)+'–'+Math.min((page+1)*size,n)+(en?' of ':' / '):'')+n+(en?(n===1?' bot':' bots'):' 个成员')
+          firstBtn.hidden=lastBtn.hidden=totalPages<=2
+          prevBtn.hidden=nextBtn.hidden=n<=size
+          firstBtn.disabled=prevBtn.disabled=page<=0
+          lastBtn.disabled=nextBtn.disabled=(page+1)*size>=n
+          expandBtn.hidden=true
+        }else{
+          const filtered=searched.filter(t=>state[sk]==='all'||t.s===state[sk])
+          const size=p.pageSize
+          const maxPage=Math.max(0,Math.ceil(filtered.length/size)-1)
+          if(state[pk]>maxPage)state[pk]=maxPage
+          const page=state[pk]
+          const part=filtered.slice(page*size,page*size+size)
+          if(!part.length){
+            let msg
+            if(q)msg=en?'No matching tasks. Press Esc or clear search.':'无匹配任务。按 Esc 或清空搜索框。'
+            else if(selectedBot?.paused)msg=en?(selectedBot.name+' is paused · No tasks in this scope.'):(selectedBot.name+' 已暂停 · 当前范围无任务。')
+            else if(selectedBot)msg=en?(selectedBot.name+' has no tasks in this scope.'):(selectedBot.name+' 当前范围无任务。')
+            else if(state[sk]!=='all')msg=en?'No tasks with this status.':'该状态下暂无任务。'
+            else msg=en?'No tasks in this scope.':'当前范围暂无任务。'
+            element(list,'div',msg).className='t-empty'
+          }else{
+            for(const t of part)renderRow(t,team&&!by)
+          }
+          const n=filtered.length
+          const totalPages=Math.max(1,Math.ceil(n/size))
+          readout.textContent=(n>size?(1+page*size)+'–'+Math.min((page+1)*size,n)+(en?' of ':' / '):'')+n+(en?(n===1?' task':' tasks'):' 项任务')
+          firstBtn.hidden=lastBtn.hidden=totalPages<=2
+          prevBtn.hidden=nextBtn.hidden=n<=size
+          firstBtn.disabled=prevBtn.disabled=page<=0
+          lastBtn.disabled=nextBtn.disabled=(page+1)*size>=n
+          expandBtn.hidden=part.length===0
+          syncExpand()
+        }
+      })
+      return
+    }
     if(tag==='Checklist'){
       const box=element(parent,'div')
       box.className='stack checklist'

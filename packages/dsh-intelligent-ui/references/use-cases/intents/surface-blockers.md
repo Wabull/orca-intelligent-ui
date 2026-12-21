@@ -4,7 +4,7 @@
 
 **Needs** Current state, documented dependency and evidence of which step it prevents. Include the next owner or action only if confirmed.
 
-**Build** Use Basic `entry` cards for short blocker and next-action pairs. Keep confirmed blockers and unconfirmed risks distinct in labels.
+**Build** Use Basic `entry` cards for short blocker and next-action pairs, or Basic `task-tracker` / `team-tracker` when multiple open, waiting, and needs-you tasks belong in one filterable snapshot. Keep confirmed blockers and unconfirmed risks distinct in labels.
 
 **Missing data or simpler answer** If the cause or owner is unknown, say what is observed and what to check. A single blocker often fits in one sentence.
 

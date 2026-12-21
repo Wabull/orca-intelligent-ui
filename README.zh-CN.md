@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-三端均可使用 [18 个基础组件](intelligent-ui/basic)。Orca 和 DeepSeek Harness 还提供 [10 个独立演示](examples) 和本机进阶模板库。
+三端均可使用 [20 个基础组件](intelligent-ui/basic)。Orca 和 DeepSeek Harness 还提供 [10 个独立演示](examples) 和本机进阶模板库。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
@@ -38,11 +38,11 @@
 
 感谢 [Wabull](https://github.com/Wabull) 在 [PR #2](https://github.com/lyh20073/orca-intelligent-ui/pull/2) 中贡献用途指南。两端均可按需查阅，画法明确时直接绘制，指南缺失时仍可自由组合。
 
-4.5 新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。勾选状态只在当前图内生效，不能提交审批或修改外部任务。
+4.5 新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。新增的 `task-tracker` 与 `team-tracker` 基础模板（基于 `<TaskTracker>`）提供单机器人与全团队任务进度快照，支持状态筛选、分布条、展开查看下一步与依据，以及团队成员筛选、总览、搜索与分页。图内操作只在当前页面生效，每项任务仅计一次，不能提交审批或修改外部任务。
 
 ## 切换语言
 
-点击 Orca 侧边栏右上角的齿轮，选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **18 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
+点击 Orca 侧边栏右上角的齿轮，选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **20 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
 
 三个插件均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
 

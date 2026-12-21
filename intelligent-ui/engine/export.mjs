@@ -25,6 +25,9 @@ export function exportTools(main,en){
         el.setAttribute('value',src.value)
         if(src.type==='checkbox')el.toggleAttribute('checked',src.checked)
       }
+      if(src.localName==='select'){
+        Array.from(el.options).forEach((opt,j)=>opt.toggleAttribute('selected',j===src.selectedIndex))
+      }
       for(const key of keys){
         const value=style.getPropertyValue(key)
         if(!value || value.includes('url('))continue
@@ -35,7 +38,7 @@ export function exportTools(main,en){
         el.setAttribute('width',src.clientWidth)
         el.setAttribute('height',src.clientHeight)
       }
-      if(src.matches('button') && !src.closest('.categories'))el.style.whiteSpace='nowrap'
+      if(src.matches('button') && !src.closest('.categories,.t-list'))el.style.whiteSpace='nowrap'
       if(src.matches('.scroll')){
         el.style.overflow='visible'
         el.style.width=src.scrollWidth+'px'

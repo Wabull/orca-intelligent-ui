@@ -7015,12 +7015,13 @@ function plugin(options, Parser) {
 
 return module.exports})({exports:{}},id=>modules[id])
 const arity={"abs":1,"sqrt":1,"sin":1,"cos":1,"tan":1,"tanh":1,"atanh":1,"exp":1,"log":1,"log10":1,"round":1,"floor":1,"ceil":1,"min":2,"max":2,"pow":2,"atan2":2}
-const templates={"badge":"<UI title=\"标记\">\n  <Param name=\"caption\" value=\"已完成\"/>\n  <Param name=\"tone\" value={1}/>\n  <Badge color={tone}>{caption}</Badge>\n</UI>\n","checklist":"<UI title=\"独立清单\">\n  <Param name=\"caption\" value=\"出发前核对\"/>\n  <Param name=\"items\" value=\"车票|行李|证件\"/>\n  <Param name=\"checked\" value=\"none\"/>\n  <Checklist label={caption} items={items} checked={checked}/>\n</UI>\n","comparison":"<UI title=\"前后对照\">\n  <Param name=\"caption\" value=\"两个版本的差异\"/>\n  <Param name=\"columns\" value=\"项目|原版|新版\"/>\n  <Param name=\"rows\" value=\"交付时间（天）|7|5;退换期限（天）|14|14;包装|纸盒|纸袋\"/>\n  <Comparison label={caption} columns={columns} rows={rows} delta/>\n</UI>\n","entry":"<UI title=\"条目\">\n  <Param name=\"caption\" value=\"标题\"/>\n  <Param name=\"body\" value=\"主要内容\"/>\n  <Param name=\"hint\" value=\"附加说明\"/>\n  <Stack><Heading>{caption}</Heading><Text>{body}</Text><Note>{hint}</Note></Stack>\n</UI>\n","heading":"<UI title=\"标题\">\n  <Param name=\"caption\" value=\"项目概览\"/>\n  <Heading>{caption}</Heading>\n</UI>\n","hub":"<UI title=\"中心关系\">\n  <Param name=\"center\" value=\"中心\"/>\n  <Param name=\"left\" value=\"输入\"/>\n  <Param name=\"right\" value=\"输出\"/>\n  <Param name=\"caption\" value=\"虚线表示外围节点与中心的关联，无方向。\"/>\n  <Network layout=\"hub\" label={caption}><Node label={center}/><Node label={left}/><Node label={right}/></Network>\n</UI>\n","icon":"<UI title=\"图标\">\n  <Param name=\"symbol\" value=\"layers\"/>\n  <Param name=\"tone\" value={1}/>\n  <Icon name={symbol} color={tone}/>\n</UI>\n","interval-relation":"<UI title=\"区间关系\">\n  <Param name=\"width\" value={4}/>\n  <Param name=\"step\" value={2}/>\n  <Param name=\"unit\" value=\"块\"/>\n  <State name=\"shift\" initial={step}/>\n  <Let name=\"shared\" value={max(0,width-shift)}/>\n  <Let name=\"gap\" value={max(0,shift-width)}/>\n  <Legend><Key color={1} label=\"首次覆盖\"/><Key color={2} label=\"移动后覆盖\"/><Key mark=\"empty\" label=\"本行未覆盖\"/></Legend>\n  <Band label=\"第一次\" value={width} cells={12} max={12} unit={unit}/>\n  <Band label=\"第二次\" value={width} cells={12} max={12} unit={unit} bind=\"shift\" color={2}/>\n  <Slider label=\"移动步长\" bind=\"shift\" min={0} max={12-width} unit={unit}/>\n  <Text>每格代表 1 {unit}。{shift===width?\"两次刚好衔接\":shift<width?\"重复覆盖 \":\"中间漏掉 \"}{shift===width?\"\":shared+gap}{shift===width?\"\":unit}。</Text>\n</UI>\n","interval":"<UI title=\"区间\">\n  <Param name=\"caption\" value=\"覆盖范围\"/>\n  <Param name=\"offset\" value={2}/>\n  <Param name=\"length\" value={4}/>\n  <Param name=\"total\" value={12}/>\n  <Band label={caption} value={length} start={offset} max={total} cells={total}/>\n</UI>\n","layers":"<UI title=\"层级关系\">\n  <Param name=\"top\" value=\"上层\"/>\n  <Param name=\"left\" value=\"分支一\"/>\n  <Param name=\"right\" value=\"分支二\"/>\n  <Param name=\"caption\" value=\"连线从上到下表示隶属关系。\"/>\n  <Network layout=\"layers\" label={caption}>\n    <Layer><Node label={top}/></Layer>\n    <Layer><Node label={left}/><Node label={right}/></Layer>\n  </Network>\n</UI>\n","matrix":"<UI title=\"点阵\">\n  <Param name=\"caption\" value=\"有色为选中，灰色为未选中\"/>\n  <Param name=\"pattern\" value=\"1010|0110|0011|1001\"/>\n  <Param name=\"depth\" value={1}/>\n  <Matrix label={caption} pattern={pattern} layers={depth}/>\n</UI>\n","metric":"<UI title=\"数值\">\n  <Param name=\"caption\" value=\"数量\"/>\n  <Param name=\"amount\" value={120}/>\n  <Metric label={caption} value={amount}/>\n</UI>\n","plane":"<UI title=\"二维选取\">\n  <Param name=\"horizontal\" value={30}/>\n  <Param name=\"vertical\" value={70}/>\n  <State name=\"a\" initial={horizontal}/>\n  <State name=\"b\" initial={vertical}/>\n  <Plane bindX=\"a\" bindY=\"b\" label=\"横轴向右、纵轴向上增加。拖动圆点选取坐标，色块标出从原点到该点的范围。\"/>\n  <Slider label=\"横坐标\" bind=\"a\" min={0} max={100}/>\n  <Slider label=\"纵坐标\" bind=\"b\" min={0} max={100}/>\n</UI>\n","progress":"<UI title=\"比例条\">\n  <Param name=\"caption\" value=\"完成量\"/>\n  <Param name=\"amount\" value={65}/>\n  <Param name=\"total\" value={100}/>\n  <Param name=\"segments\" value={1}/>\n  <Param name=\"tone\" value={1}/>\n  <Band label={caption} value={amount} max={total} cells={segments} color={tone} fraction slim/>\n</UI>\n","ratio-product":"<UI title=\"比例乘积\">\n  <Param name=\"start\" value={60}/>\n  <State name=\"a\" initial={start}/>\n  <State name=\"b\" initial={40}/>\n  <Plane label=\"拖动圆点调整两个比例，色块占比为两者乘积。竖线间隔为总宽的 10%。\" bindX=\"a\" bindY=\"b\" color={2}/>\n  <Slider label=\"横向比例\" min={0} max={100} unit=\"%\" bind=\"a\"/>\n  <Slider label=\"纵向比例\" min={0} max={100} unit=\"%\" bind=\"b\"/>\n  <Metric label=\"乘积占比\" value={a*b/100} unit=\"%\"/>\n</UI>\n","stars":"<UI title=\"星级\">\n  <Param name=\"caption\" value=\"评分\"/>\n  <Param name=\"score\" value={4.5}/>\n  <Stars label={caption} value={score}/>\n</UI>\n","steps":"<UI title=\"有序步骤\">\n  <Param name=\"first\" value=\"准备\"/>\n  <Param name=\"second\" value=\"执行\"/>\n  <Param name=\"third\" value=\"复核\"/>\n  <Param name=\"done\" value={1}/>\n  <Steps done={done}><Text>{first}</Text><Text>{second}</Text><Text>{third}</Text></Steps>\n  <Note>勾号表示已完成。</Note>\n</UI>\n","tabs":"<UI title=\"分类切换\">\n  <Param name=\"caption\" value=\"按主题浏览\"/>\n  <Param name=\"options\" value=\"入门|进阶|实践\"/>\n  <Param name=\"panels\" value=\"了解基本概念;比较常用方法;完成练习并复盘\"/>\n  <Param name=\"start\" value={0}/>\n  <Tabs label={caption} options={options} panels={panels} initial={start}/>\n</UI>\n"}
+const templates={"badge":"<UI title=\"标记\">\n  <Param name=\"caption\" value=\"已完成\"/>\n  <Param name=\"tone\" value={1}/>\n  <Badge color={tone}>{caption}</Badge>\n</UI>\n","checklist":"<UI title=\"独立清单\">\n  <Param name=\"caption\" value=\"出发前核对\"/>\n  <Param name=\"items\" value=\"车票|行李|证件\"/>\n  <Param name=\"checked\" value=\"none\"/>\n  <Checklist label={caption} items={items} checked={checked}/>\n</UI>\n","comparison":"<UI title=\"前后对照\">\n  <Param name=\"caption\" value=\"两个版本的差异\"/>\n  <Param name=\"columns\" value=\"项目|原版|新版\"/>\n  <Param name=\"rows\" value=\"交付时间（天）|7|5;退换期限（天）|14|14;包装|纸盒|纸袋\"/>\n  <Comparison label={caption} columns={columns} rows={rows} delta/>\n</UI>\n","entry":"<UI title=\"条目\">\n  <Param name=\"caption\" value=\"标题\"/>\n  <Param name=\"body\" value=\"主要内容\"/>\n  <Param name=\"hint\" value=\"附加说明\"/>\n  <Stack><Heading>{caption}</Heading><Text>{body}</Text><Note>{hint}</Note></Stack>\n</UI>\n","heading":"<UI title=\"标题\">\n  <Param name=\"caption\" value=\"项目概览\"/>\n  <Heading>{caption}</Heading>\n</UI>\n","hub":"<UI title=\"中心关系\">\n  <Param name=\"center\" value=\"中心\"/>\n  <Param name=\"left\" value=\"输入\"/>\n  <Param name=\"right\" value=\"输出\"/>\n  <Param name=\"caption\" value=\"虚线表示外围节点与中心的关联，无方向。\"/>\n  <Network layout=\"hub\" label={caption}><Node label={center}/><Node label={left}/><Node label={right}/></Network>\n</UI>\n","icon":"<UI title=\"图标\">\n  <Param name=\"symbol\" value=\"layers\"/>\n  <Param name=\"tone\" value={1}/>\n  <Icon name={symbol} color={tone}/>\n</UI>\n","interval-relation":"<UI title=\"区间关系\">\n  <Param name=\"width\" value={4}/>\n  <Param name=\"step\" value={2}/>\n  <Param name=\"unit\" value=\"块\"/>\n  <State name=\"shift\" initial={step}/>\n  <Let name=\"shared\" value={max(0,width-shift)}/>\n  <Let name=\"gap\" value={max(0,shift-width)}/>\n  <Legend><Key color={1} label=\"首次覆盖\"/><Key color={2} label=\"移动后覆盖\"/><Key mark=\"empty\" label=\"本行未覆盖\"/></Legend>\n  <Band label=\"第一次\" value={width} cells={12} max={12} unit={unit}/>\n  <Band label=\"第二次\" value={width} cells={12} max={12} unit={unit} bind=\"shift\" color={2}/>\n  <Slider label=\"移动步长\" bind=\"shift\" min={0} max={12-width} unit={unit}/>\n  <Text>每格代表 1 {unit}。{shift===width?\"两次刚好衔接\":shift<width?\"重复覆盖 \":\"中间漏掉 \"}{shift===width?\"\":shared+gap}{shift===width?\"\":unit}。</Text>\n</UI>\n","interval":"<UI title=\"区间\">\n  <Param name=\"caption\" value=\"覆盖范围\"/>\n  <Param name=\"offset\" value={2}/>\n  <Param name=\"length\" value={4}/>\n  <Param name=\"total\" value={12}/>\n  <Band label={caption} value={length} start={offset} max={total} cells={total}/>\n</UI>\n","layers":"<UI title=\"层级关系\">\n  <Param name=\"top\" value=\"上层\"/>\n  <Param name=\"left\" value=\"分支一\"/>\n  <Param name=\"right\" value=\"分支二\"/>\n  <Param name=\"caption\" value=\"连线从上到下表示隶属关系。\"/>\n  <Network layout=\"layers\" label={caption}>\n    <Layer><Node label={top}/></Layer>\n    <Layer><Node label={left}/><Node label={right}/></Layer>\n  </Network>\n</UI>\n","matrix":"<UI title=\"点阵\">\n  <Param name=\"caption\" value=\"有色为选中，灰色为未选中\"/>\n  <Param name=\"pattern\" value=\"1010|0110|0011|1001\"/>\n  <Param name=\"depth\" value={1}/>\n  <Matrix label={caption} pattern={pattern} layers={depth}/>\n</UI>\n","metric":"<UI title=\"数值\">\n  <Param name=\"caption\" value=\"数量\"/>\n  <Param name=\"amount\" value={120}/>\n  <Metric label={caption} value={amount}/>\n</UI>\n","plane":"<UI title=\"二维选取\">\n  <Param name=\"horizontal\" value={30}/>\n  <Param name=\"vertical\" value={70}/>\n  <State name=\"a\" initial={horizontal}/>\n  <State name=\"b\" initial={vertical}/>\n  <Plane bindX=\"a\" bindY=\"b\" label=\"横轴向右、纵轴向上增加。拖动圆点选取坐标，色块标出从原点到该点的范围。\"/>\n  <Slider label=\"横坐标\" bind=\"a\" min={0} max={100}/>\n  <Slider label=\"纵坐标\" bind=\"b\" min={0} max={100}/>\n</UI>\n","progress":"<UI title=\"比例条\">\n  <Param name=\"caption\" value=\"完成量\"/>\n  <Param name=\"amount\" value={65}/>\n  <Param name=\"total\" value={100}/>\n  <Param name=\"segments\" value={1}/>\n  <Param name=\"tone\" value={1}/>\n  <Band label={caption} value={amount} max={total} cells={segments} color={tone} fraction slim/>\n</UI>\n","ratio-product":"<UI title=\"比例乘积\">\n  <Param name=\"start\" value={60}/>\n  <State name=\"a\" initial={start}/>\n  <State name=\"b\" initial={40}/>\n  <Plane label=\"拖动圆点调整两个比例，色块占比为两者乘积。竖线间隔为总宽的 10%。\" bindX=\"a\" bindY=\"b\" color={2}/>\n  <Slider label=\"横向比例\" min={0} max={100} unit=\"%\" bind=\"a\"/>\n  <Slider label=\"纵向比例\" min={0} max={100} unit=\"%\" bind=\"b\"/>\n  <Metric label=\"乘积占比\" value={a*b/100} unit=\"%\"/>\n</UI>\n","stars":"<UI title=\"星级\">\n  <Param name=\"caption\" value=\"评分\"/>\n  <Param name=\"score\" value={4.5}/>\n  <Stars label={caption} value={score}/>\n</UI>\n","steps":"<UI title=\"有序步骤\">\n  <Param name=\"first\" value=\"准备\"/>\n  <Param name=\"second\" value=\"执行\"/>\n  <Param name=\"third\" value=\"复核\"/>\n  <Param name=\"done\" value={1}/>\n  <Steps done={done}><Text>{first}</Text><Text>{second}</Text><Text>{third}</Text></Steps>\n  <Note>勾号表示已完成。</Note>\n</UI>\n","tabs":"<UI title=\"分类切换\">\n  <Param name=\"caption\" value=\"按主题浏览\"/>\n  <Param name=\"options\" value=\"入门|进阶|实践\"/>\n  <Param name=\"panels\" value=\"了解基本概念;比较常用方法;完成练习并复盘\"/>\n  <Param name=\"start\" value={0}/>\n  <Tabs label={caption} options={options} panels={panels} initial={start}/>\n</UI>\n","task-tracker":"<UI title={title}>\n  <Param name=\"title\" value=\"任务追踪\"/>\n  <Param name=\"scope\" value=\"工坊 · 进行中与今日完成\"/>\n  <Param name=\"updated\" value=\"示例 · 09:00\"/>\n  <Param name=\"items\" value=\"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|工坊|Issue example/events#23|确认周五上午时段|已提交两处备选场地|2;103|in_progress|核对节目单印前样张|初稿版面已就绪|工坊|PR #18|复核字号与页码|初版 PDF 已生成|0;104|waiting|确认物资配送时段|等待承运方回复|工坊||收到时段后通知前台|已发预约单 #D4|0;105|waiting|复核舞台尺寸图|舞台组需最终尺寸|工坊||补充灯光位净高|旧版尺寸图已归档|0;106|planned|整理嘉宾邀请名单|待日期确定后启动|工坊||导出往届联络清单|模板已备妥|0;107|done|归档场地定金收据|收据已入账|工坊||无需后续操作|收据编号 R-204 已核对|0\"/>\n  <TaskTracker scope={scope} updated={updated} items={items} mode=\"single\"/>\n</UI>\n","team-tracker":"<UI title={title}>\n  <Param name=\"title\" value=\"团队任务追踪\"/>\n  <Param name=\"scope\" value=\"全部成员 · 进行中与今日完成\"/>\n  <Param name=\"updated\" value=\"示例 · 09:00\"/>\n  <Param name=\"bots\" value=\"工坊;活动;运营;发布;支持;归档|paused\"/>\n  <Param name=\"items\" value=\"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|活动|Issue example/events#23|确认周五上午时段|已提交两处备选场地|3;103|in_progress|核对节目单印前样张|初稿版面已就绪|运营|PR #18|复核字号与页码|初版 PDF 已生成|0;104|waiting|确认物资配送时段|等待承运方回复|发布||收到时段后通知前台|已发预约单 #D4|0;105|waiting|复核舞台尺寸图|舞台组需最终尺寸|支持||补充灯光位净高|旧版尺寸图已归档|0;106|planned|整理嘉宾邀请名单|待日期确定后启动|工坊||导出往届联络清单|模板已备妥|0;107|done|归档场地定金收据|收据已入账|活动||无需后续操作|收据编号 R-204 已核对|0;108|done|发布公开日程表|日历已更新|运营|PR #19|保持变更同步|已核对 4 个时段|0;109|canceled|旧版座位排布方案|已由小厅方案替代|发布||已归档供参考|场地变更记录 #C2|0\"/>\n  <Param name=\"pageSize\" value={7}/>\n  <TaskTracker scope={scope} updated={updated} bots={bots} items={items} mode=\"team\" pageSize={pageSize}/>\n</UI>\n"}
 const basicSource=id=>Object.hasOwn(templates,id)?templates[id]:undefined
 const parser = acorn.Parser.extend(jsx())
 const textTags=['Text','Heading','Note','Badge']
 const icons=['desktop','terminal','server','cloud','phone','message','memory','check','clock','layers']
 const tags = {
+  TaskTracker:'scope updated items bots mode pageSize total search labels footnote',
   Checklist:'label items checked',Tabs:'label options panels initial',Comparison:'label columns rows delta',
   Graph:'label nodes edges active',Sequence:'label nodes edges active',Table:'label columns rows active filter',
   Toggle:'bind label',Bar:'label points color stack when',Area:'label points y color when',
@@ -7038,10 +7039,11 @@ const tags = {
   Arc:'from to rise color opacity stroke'
 }
 const shapes = ['Line','Dot','Rect','Label','Trace','Arc']
-const leaves = ['Checklist','Comparison','Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
+const leaves = ['TaskTracker','Checklist','Comparison','Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
 const special = {Area:['Plot'],Bar:['Plot'],Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
 const mathTags = ['Math','Term','Sup','Frac']
 const required = {
+  TaskTracker:'scope updated items',
   Checklist:'label items',Tabs:'label options',Comparison:'label columns rows',
   Graph:'nodes edges label',Sequence:'nodes edges label',Table:'label columns rows',Toggle:'bind label',Bar:'label points',Area:'label',
   Plane:'bindX bindY label',Image:'src label',Icon:'name',Stars:'label value',Network:'layout label',Node:'label',Matrix:'label pattern',
@@ -7126,6 +7128,48 @@ function compile(source,params={},embedded=false,localize,inputs={}) {
   const defaults=Object.create(null), values=Object.create(null)
   const budget = {left:4096,values}
   let count = 0, points = 0, uses=0
+  // Keep general Param strings capped at 512 chars; allow larger bounded strings
+  // only when a Param feeds TaskTracker.items or TaskTracker.bots exclusively.
+  const paramUses=new Map()
+  const markUse=(id,slot)=>{
+    let set=paramUses.get(id)
+    if(!set){set=new Set();paramUses.set(id,set)}
+    set.add(slot)
+  }
+  const walkExpr=ast=>{
+    if(!ast||typeof ast!=='object')return
+    if(ast.type==='Identifier')markUse(ast.name,'other')
+    else for(const [k,v] of Object.entries(ast)){
+      if(k==='loc'||k==='start'||k==='end')continue
+      if(Array.isArray(v))for(const item of v)walkExpr(item)
+      else if(v&&typeof v==='object')walkExpr(v)
+    }
+  }
+  const scanNode=(el,isRoot=false)=>{
+    if(!el||el.type!=='JSXElement')return
+    const tag=el.openingElement?.name?.name
+    if(!isRoot && tag==='Param')return
+    for(const attr of el.openingElement?.attributes??[]){
+      const key=attr.name?.name
+      const exprAst=attr.value?.expression
+      if(tag==='TaskTracker' && (key==='items'||key==='bots') && exprAst?.type==='Identifier'){
+        markUse(exprAst.name,'TaskTracker.'+key)
+      }else if(exprAst){
+        walkExpr(exprAst)
+      }
+    }
+    for(const child of el.children??[]){
+      if(child.type==='JSXElement')scanNode(child,false)
+      else if(child.type==='JSXExpressionContainer')walkExpr(child.expression)
+    }
+  }
+  scanNode(root,true)
+  const paramLimit=key=>{
+    const set=paramUses.get(key)
+    if(set?.size===1 && set.has('TaskTracker.items'))return 36864
+    if(set?.size===1 && set.has('TaskTracker.bots'))return 4096
+    return 512
+  }
   // Resolve template inputs as literal data, never by rewriting source text.
   for (const el of root.children) {
     if(el.openingElement?.name.name!=='Param') continue
@@ -7137,8 +7181,9 @@ function compile(source,params={},embedded=false,localize,inputs={}) {
         key in arity || !v || Object.keys(defaults).length>=24) throw Error('Invalid or duplicate Param')
     const sample=evaluate(expression(v.expression??v,new Set(),{left:32}),{})
     const value=Object.hasOwn(params,key)?params[key]:sample
+    const limit=paramLimit(key)
     if (typeof value!==typeof sample || ![sample,value].every(n=>typeof n==='string'?
-      n.trim() && n.length<=512 : Number.isFinite(n) && Math.abs(n)<=1e100)) throw Error('Invalid parameter '+key)
+      n.trim() && n.length<=limit : Number.isFinite(n) && Math.abs(n)<=1e100)) throw Error('Invalid parameter '+key)
     names.add(key)
     defaults[key]=sample
     if(Object.hasOwn(inputs,key)){
@@ -7208,16 +7253,16 @@ function compile(source,params={},embedded=false,localize,inputs={}) {
             return value
           })
         })
-      } else if (['items','checked','panels','nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
+      } else if (['scope','updated','bots','mode','labels','footnote','items','checked','panels','nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
         const text=ast?.type==='Literal'?ast.value:ast?.type==='Identifier' && values[ast.name]
         if (typeof text!=='string' || !text.trim()) fail('Expected text for '+key)
         p[key] = text
-      } else if (['delta','stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
+      } else if (['search','delta','stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
         if (ast) fail('Use bare '+key)
         p[key] = true
       } else {
         if (!ast) fail('Missing '+key)
-        if (tag==='Key' || ['layers','min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
+        if (tag==='Key' || ['pageSize','total','layers','min','max','step','initial','xMin','xMax','yMin','yMax','cells'].includes(key) ||
             (tag==='Diagram' && ['width','height'].includes(key))) {
           const num = evaluate(expression(ast,new Set(),budget),{})
           if (!Number.isFinite(num) || Math.abs(num)>1e100) fail('Invalid constant '+key+'. Use a literal or static Param, not State.')
@@ -7231,6 +7276,95 @@ function compile(source,params={},embedded=false,localize,inputs={}) {
     }
     for (const key of required[tag]?.split(' ') ?? []) if (!Object.hasOwn(p,key)) fail('Missing '+key)
     if(tag==='Area' && (p.points!==undefined)===(p.y!==undefined))fail('Provide either points or y for Area')
+    if(tag==='TaskTracker'){
+      const splitEsc=(text,sep,unescape)=>{
+        const out=[]; let cur='',esc=false
+        for(const ch of text){
+          if(esc){cur+=(unescape||ch===sep)?ch:'\\'+ch;esc=false}
+          else if(ch==='\\'){esc=true}
+          else if(ch===sep){out.push(cur);cur=''}
+          else cur+=ch
+        }
+        if(esc)cur+='\\'
+        out.push(cur)
+        return out
+      }
+      const statuses=['needs_you','in_progress','waiting','planned','done','canceled']
+      p.key='$'+count
+      p.mode??=p.bots!==undefined?'team':'single'
+      if(!['single','team'].includes(p.mode))fail('Expected mode single or team')
+      p.pageSize??=7
+      if(!Number.isInteger(p.pageSize)||p.pageSize<1||p.pageSize>50)fail('Expected pageSize integer 1–50')
+      if(p.items.length>36864)fail('Task items exceed 36864 characters. Narrow the scope or split snapshots.')
+      if(p.bots!==undefined && p.bots.length>4096)fail('Bot list exceeds 4096 characters.')
+      if(p.labels!==undefined){
+        p.labels=splitEsc(p.labels,'|',true).map(v=>v.trim())
+        if(p.labels.length!==6||p.labels.some(v=>!v))fail('Expected 6 non-empty status labels separated by |')
+      }
+      const seen=new Set()
+      if(p.items.trim()==='none'){
+        p.tasks=[]
+      }else{
+        const rows=splitEsc(p.items,';',false)
+        if(rows.length>200)fail('Expected up to 200 tasks (got '+rows.length+'). Narrow the scope or split snapshots.')
+        p.tasks=rows.map(raw=>{
+          if(!raw.trim())fail('Empty task row')
+          const cells=splitEsc(raw,'|',true).map(v=>v.trim())
+          if(cells.length<3||cells.length>9)fail('Expected 3–9 fields per task')
+          const [rawId,status,title,outcome='',owner='',ref='',next='',evidence='',workersRaw='']=cells
+          const id=rawId.replace(/^#/,'').trim()
+          if(!id||id.length>16||/[\x00-\x1f\x7f]/.test(id))fail('Invalid task id: '+rawId)
+          if(seen.has(id.toLowerCase()))fail('Duplicate task #'+id)
+          seen.add(id.toLowerCase())
+          if(!statuses.includes(status))fail('Invalid status '+status+'. Allowed: '+statuses.join(', '))
+          if(!title)fail('Missing task title for #'+id)
+          let workers=0
+          if(workersRaw!==''){
+            if(!/^\d+$/.test(workersRaw)||Number(workersRaw)>99)fail('Expected workers 0–99 for #'+id)
+            workers=Number(workersRaw)
+          }
+          return {id,s:status,t:title,o:outcome,b:owner,r:ref,n:next,e:evidence,w:workers}
+        })
+      }
+      if(p.total!==undefined){
+        if(!Number.isInteger(p.total)||p.total<p.tasks.length||p.total>100000)fail('Expected total integer >= listed tasks ('+p.tasks.length+') and <= 100000')
+      }
+      p.roster=[]
+      const botNames=new Set()
+      if(p.bots!==undefined && p.bots.trim()!=='none'){
+        const list=splitEsc(p.bots,';',false)
+        if(list.length>64)fail('Expected up to 64 bots (got '+list.length+').')
+        for(const raw of list){
+          if(!raw.trim())fail('Empty bot entry')
+          const parts=splitEsc(raw,'|',true).map(v=>v.trim())
+          if(parts.length>2||!parts[0])fail('Invalid bot entry')
+          const [name,flag='']=parts
+          if(flag && !['active','paused'].includes(flag))fail('Invalid bot state: '+flag)
+          if(botNames.has(name.toLowerCase()))fail('Duplicate bot: '+name)
+          botNames.add(name.toLowerCase())
+          p.roster.push({name,paused:flag==='paused'})
+        }
+      }
+      if(p.mode==='team'){
+        for(const task of p.tasks){
+          if(task.b && !botNames.has(task.b.toLowerCase())){
+            if(p.roster.length>=64)fail('Expected up to 64 bots including task owners.')
+            botNames.add(task.b.toLowerCase())
+            p.roster.push({name:task.b,paused:false})
+          }
+        }
+      }
+      delete p.items
+      delete p.bots
+      initial[p.key+'s']='all'
+      initial[p.key+'b']=''
+      initial[p.key+'q']=''
+      initial[p.key+'p']=0
+      initial[p.key+'v']='items'
+      initial[p.key+'o']=''
+      points+=p.tasks.length*4+p.roster.length
+      if(points>2500)fail('Too many tasks or cells')
+    }
     if(['Graph','Sequence','Table','Comparison','Tabs','Checklist'].includes(tag)){
       const split=(text,sep,min,max)=>{
         const items=text.split(sep).map(v=>v.trim())
@@ -7448,6 +7582,9 @@ function exportTools(main,en){
         el.setAttribute('value',src.value)
         if(src.type==='checkbox')el.toggleAttribute('checked',src.checked)
       }
+      if(src.localName==='select'){
+        Array.from(el.options).forEach((opt,j)=>opt.toggleAttribute('selected',j===src.selectedIndex))
+      }
       for(const key of keys){
         const value=style.getPropertyValue(key)
         if(!value || value.includes('url('))continue
@@ -7458,7 +7595,7 @@ function exportTools(main,en){
         el.setAttribute('width',src.clientWidth)
         el.setAttribute('height',src.clientHeight)
       }
-      if(src.matches('button') && !src.closest('.categories'))el.style.whiteSpace='nowrap'
+      if(src.matches('button') && !src.closest('.categories,.t-list'))el.style.whiteSpace='nowrap'
       if(src.matches('.scroll')){
         el.style.overflow='visible'
         el.style.width=src.scrollWidth+'px'
@@ -8244,6 +8381,416 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
       }
       return
     }
+    if(tag==='TaskTracker'){
+      const keys=['needs_you','in_progress','waiting','planned','done','canceled']
+      const defaultLabels=en?['Needs you','In progress','Waiting','Planned','Done','Canceled']:['需你处理','进行中','等待中','计划中','已完成','已取消']
+      const statusLabel=Object.fromEntries(keys.map((k,i)=>[k,p.labels?p.labels[i]:defaultLabels[i]]))
+      const defaultOutcome=en
+        ?{needs_you:'Decision requested',in_progress:'In progress',waiting:'Waiting for update',planned:'Planned',done:'Completed',canceled:'Canceled'}
+        :{needs_you:'等待你的决定',in_progress:'正在推进',waiting:'等待外部回复',planned:'已列入计划',done:'已完成',canceled:'已取消'}
+      const team=p.mode==='team'
+      const sk=p.key+'s', bk=p.key+'b', qk=p.key+'q', pk=p.key+'p', vk=p.key+'v', ok=p.key+'o'
+      const icon=(parentEl,name,cls='')=>{
+        const svg=element(parentEl,'svg',undefined,'svg')
+        svg.setAttribute('viewBox','0 0 24 24')
+        svg.setAttribute('aria-hidden','true')
+        if(cls)svg.setAttribute('class',cls)
+        const add=(t,a)=>{const n=element(svg,t,undefined,'svg');for(const [k,v] of Object.entries(a))n.setAttribute(k,v);return n}
+        if(name==='stack')add('path',{d:'M3 5h3m4 0h11M3 12h3m4 0h11M3 19h3m4 0h11'})
+        else if(name==='inbox')add('path',{d:'m3 13 4-9h10l4 9v6H3zm0 0h5l2 3h4l2-3h5'})
+        else if(name==='needs_you'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M12 7v6m0 3.2v.6'})}
+        else if(name==='in_progress'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M12 6a6 6 0 0 1 0 12Z',fill:'currentColor',stroke:'none'})}
+        else if(name==='waiting'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M9.5 9v6m5-6v6','stroke-width':2.3})}
+        else if(name==='planned')add('circle',{cx:12,cy:12,r:8.5,'stroke-dasharray':'3 3.5'})
+        else if(name==='done'){add('circle',{cx:12,cy:12,r:9,fill:'currentColor',stroke:'none'});add('path',{d:'m7.8 12 2.9 3 5.6-6',stroke:'var(--bg)','stroke-width':2.2})}
+        else if(name==='canceled'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'m9 9 6 6m0-6-6 6'})}
+        else if(name==='right')add('path',{d:'m9 6 6 6-6 6'})
+        else if(name==='ref'){add('circle',{cx:6,cy:5,r:2.2});add('circle',{cx:6,cy:19,r:2.2});add('circle',{cx:18,cy:19,r:2.2});add('path',{d:'M6 7.5v9m12 0V9a4 4 0 0 0-4-4h-3'})}
+        else if(name==='expand')add('path',{d:'m7 7 5-5 5 5M7 17l5 5 5-5'})
+        return svg
+      }
+      const tally=(rows,k)=>rows.filter(t=>k==='all'||t.s===k).length
+      const clear=el=>{if(el.replaceChildren)el.replaceChildren();else if(Array.isArray(el.children))el.children.length=0}
+      const openSet=()=>new Set((state[ok]||'').split('\n').filter(Boolean))
+      const setOpen=(id,isOpen)=>{
+        const cur=openSet()
+        if(isOpen)cur.add(id); else cur.delete(id)
+        state[ok]=[...cur].join('\n')
+      }
+      const root=element(parent,'section')
+      root.className='tracker'
+      root.setAttribute('aria-label',p.scope)
+
+      const head=element(root,'header')
+      head.className='t-head'
+      const heading=element(head,'div')
+      heading.className='t-scope'
+      icon(heading,'stack','t-ico')
+      element(heading,'span',p.scope).className='t-scope-text'
+      const right=element(head,'div')
+      right.className='t-head-meta'
+      const flag=element(right,'span')
+      flag.className='t-flag'
+      icon(flag,'inbox','t-flag-ico')
+      const flagText=element(flag,'span')
+      const stamp=element(right,'span',p.updated)
+      stamp.className='t-stamp'
+
+      const meta=element(root,'div')
+      meta.className='t-meta'
+      const metaLeft=element(meta,'span')
+      const metaRight=element(meta,'span')
+      const incomplete=p.total!==undefined && p.total>p.tasks.length
+      if(incomplete){
+        const warn=element(root,'div',en
+          ?('Incomplete scope: showing '+p.tasks.length+' of '+p.total+' tasks.')
+          :('范围不完整：仅展示 '+p.total+' 项任务中的 '+p.tasks.length+' 项。'))
+        warn.className='t-partial'
+        warn.setAttribute('role','note')
+      }
+
+      const tools=element(root,'div')
+      tools.className='t-tools'
+      const select=element(tools,'select')
+      select.className='t-select'
+      select.setAttribute('aria-label',en?'Filter by bot':'按成员筛选')
+      const search=element(tools,'input')
+      search.className='t-search'
+      search.type='search'
+      search.autocomplete='off'
+      const rosterBtn=button(tools,'',()=>{
+        state[vk]=state[vk]==='bots'?'items':'bots'
+        state[sk]='all';state[qk]='';state[pk]=0
+        search.value=''
+        refresh()
+      })
+      rosterBtn.className='t-roster-btn'
+
+      if(team){
+        const allOpt=element(select,'option',(en?'All ':'全部 ')+p.roster.length+(en?(p.roster.length===1?' bot':' bots'):' 个成员'))
+        allOpt.value=''
+        for(const b of p.roster){
+          const cnt=p.tasks.filter(t=>t.b===b.name).length
+          const opt=element(select,'option',b.name+(b.paused?(en?' · paused':' · 已暂停'):'')+' ('+cnt+')')
+          opt.value=b.name
+        }
+        select.onchange=()=>{
+          state[bk]=select.value
+          state[sk]='all';state[qk]='';state[pk]=0
+          search.value=''
+          refresh()
+        }
+      }
+      search.oninput=()=>{
+        state[qk]=search.value
+        state[pk]=0
+        refresh()
+      }
+      search.onkeydown=e=>{
+        if(e.key==='Escape' && state[qk]){
+          e.preventDefault()
+          state[qk]='';search.value='';state[pk]=0
+          refresh()
+        }
+      }
+
+      const filters=element(root,'div')
+      filters.className='t-filters'
+      filters.setAttribute('role','group')
+      filters.setAttribute('aria-label',en?'Filter by status':'按状态筛选')
+      const chips={}
+      for(const k of ['all',...keys]){
+        const chip=button(filters,'',()=>{
+          state[sk]=k
+          state[pk]=0
+          refresh()
+        })
+        chip.className='t-chip s-'+k
+        if(k!=='all')icon(chip,k,'t-chip-ico')
+        element(chip,'span',k==='all'?(en?'All':'全部'):statusLabel[k])
+        const num=element(chip,'span','0')
+        num.className='t-num'
+        chips[k]={chip,num}
+      }
+
+      const strip=element(root,'div')
+      strip.className='t-strip'
+      strip.setAttribute('aria-hidden','true')
+
+      const list=element(root,'div')
+      list.className='t-list'
+      list.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){
+          const det=e.target.closest('details')
+          if(det && det.open){
+            e.preventDefault()
+            det.open=false
+            setOpen(det.getAttribute('data-id'),false)
+            syncExpand()
+            det.querySelector('summary')?.focus()
+          }
+        }
+      })
+
+      const foot=element(root,'div')
+      foot.className='t-foot'
+      const readout=element(foot,'span')
+      readout.className='t-readout'
+      readout.setAttribute('aria-live','polite')
+      const firstBtn=button(foot,'«',()=>{
+        if(state[pk]>0){state[pk]=0;refresh()}
+      })
+      firstBtn.setAttribute('aria-label',en?'First page':'第一页')
+      firstBtn.title=en?'First page':'第一页'
+      const prevBtn=button(foot,en?'Previous':'上一页',()=>{
+        if(state[pk]>0){state[pk]--;refresh()}
+      })
+      const nextBtn=button(foot,en?'Next':'下一页',()=>{
+        state[pk]++;refresh()
+      })
+      const lastBtn=button(foot,'»',()=>{
+        state[pk]=999999;refresh()
+      })
+      lastBtn.setAttribute('aria-label',en?'Last page':'最后一页')
+      lastBtn.title=en?'Last page':'最后一页'
+      const expandBtn=button(foot,'',()=>{
+        const dets=[...list.querySelectorAll('details')]
+        const openAll=dets.some(d=>!d.open)
+        for(const d of dets){d.open=openAll;setOpen(d.getAttribute('data-id'),openAll)}
+        syncExpand()
+      })
+      expandBtn.className='t-expand'
+      const expandIco=icon(expandBtn,'expand','t-btn-ico')
+      const expandTxt=element(expandBtn,'span')
+
+      const note=element(root,'small',p.footnote??(en?'Each task is counted once; active worker totals are separate. Snapshot only.':'每项任务仅计一次，活跃进程总数单独统计。仅为静态快照。'))
+      note.className='t-note'
+
+      function syncExpand(){
+        const dets=[...list.querySelectorAll('details')]
+        const allOpen=dets.length>0 && dets.every(d=>d.open)
+        expandTxt.textContent=allOpen?(en?'Collapse all':'全部收起'):(en?'Expand all':'全部展开')
+        expandBtn.setAttribute('aria-expanded',String(allOpen))
+        expandIco.style.display=''
+      }
+      function fillBar(target,rows,activeStatus){
+        clear(target)
+        for(const k of keys){
+          const n=tally(rows,k)
+          if(!n)continue
+          const seg=element(target,'i')
+          seg.className='s-'+k+(activeStatus && activeStatus!=='all' && activeStatus!==k?' off':'')
+          seg.style.flex=String(n)
+          seg.title=statusLabel[k]+' · '+n
+        }
+      }
+      function renderRow(t,showBot){
+        const det=element(list,'details')
+        det.className='t-row s-'+t.s
+        det.setAttribute('data-id',t.id)
+        det.open=openSet().has(t.id)
+        det.addEventListener('toggle',()=>{setOpen(t.id,det.open);syncExpand()})
+
+        const sum=element(det,'summary')
+        sum.className='t-sum'
+        element(sum,'span','#'+t.id).className='t-id'
+
+        const copy=element(sum,'span')
+        copy.className='t-copy'
+        const top=element(copy,'span')
+        top.className='t-top'
+        element(top,'span',t.t).className='t-title'
+        if(t.r){
+          const ref=element(top,'span')
+          ref.className='t-ref'
+          icon(ref,'ref','t-ref-ico')
+          element(ref,'span',t.r)
+        }
+        const hint=element(copy,'span')
+        hint.className='t-hint'
+        const outcomeText=t.o||defaultOutcome[t.s]
+        if(showBot && t.b){
+          element(hint,'b',t.b)
+          element(hint,'span',' · '+outcomeText)
+        }else{
+          hint.textContent=outcomeText
+        }
+
+        const pill=element(sum,'span')
+        pill.className='t-pill s-'+t.s
+        icon(pill,t.s,'t-pill-ico')
+        element(pill,'span',statusLabel[t.s])
+        icon(sum,'right','t-twist')
+
+        const aside=element(det,'aside')
+        aside.className='t-detail'
+        const ownerName=t.b||(team?(en?'Unassigned':'未指派'):'')
+        if(ownerName || t.w>0 || t.r){
+          const info=element(aside,'div')
+          info.className='t-info'
+          if(ownerName){
+            element(info,'span',(en?'Owner: ':'负责人：')).className='t-lbl'
+            element(info,'b',ownerName)
+          }
+          if(t.w>0){
+            element(info,'span',(ownerName?' · ':'')+t.w+(en?(t.w===1?' active worker':' active workers'):' 个活跃进程')).className='t-workers'
+          }
+          if(t.r){
+            element(info,'span',(ownerName||t.w>0?' · ':'')+(en?'Ref: ':'关联：')+t.r).className='t-detail-ref'
+          }
+        }
+
+        if(t.n){
+          const pNext=element(aside,'p')
+          element(pNext,'span',(en?'Next step: ':'下一步：')).className='t-lbl'
+          element(pNext,'span',t.n)
+        }
+        if(t.e){
+          const pEv=element(aside,'p')
+          pEv.className='t-ev'
+          element(pEv,'span',(en?'Evidence: ':'依据：')).className='t-lbl'
+          element(pEv,'span',t.e)
+        }
+        if(!t.n && !t.e){
+          const emptyNote=element(aside,'p',en?'No next step or evidence recorded.':'暂未记录下一步或依据。')
+          emptyNote.className='t-ev'
+        }
+      }
+
+      updates.push(()=>{
+        const rosterView=team && state[vk]==='bots'
+        const by=team?state[bk]:''
+        const rawQ=state[qk]||''
+        const q=rawQ.trim().toLowerCase().replace(/^#/,'')
+        if(search.value!==rawQ)search.value=rawQ
+        if(team && select.value!==by)select.value=by
+
+        const scoped=by?p.tasks.filter(t=>t.b===by):p.tasks
+        const base=rosterView?p.tasks:scoped
+        const matches=t=>!q||[t.id,t.t,t.b,t.o,t.r,t.n,t.e,statusLabel[t.s]].join(' ').toLowerCase().includes(q)
+        const searched=base.filter(matches)
+
+        const needsCount=tally(scoped,'needs_you')
+        flag.className=needsCount>0?'t-flag has-needs':'t-flag'
+        flagText.textContent=en?(needsCount+(needsCount===1?' needs you':' need you')):(statusLabel.needs_you+' '+needsCount)
+
+        const openCount=base.filter(t=>t.s!=='done'&&t.s!=='canceled').length
+        const workerCount=base.reduce((sum,t)=>sum+t.w,0)
+        const botsWithItems=p.roster.filter(b=>p.tasks.some(t=>t.b===b.name)).length
+        const pausedBots=p.roster.filter(b=>b.paused).length
+        const selectedBot=by?p.roster.find(b=>b.name===by):null
+        metaLeft.textContent=team
+          ?(by?(selectedBot?.name+(selectedBot?.paused?(en?' · paused':' · 已暂停'):''))
+            :(en?(botsWithItems+' of '+p.roster.length+' bots with tasks'+(pausedBots?' · '+pausedBots+' paused':'')):(p.roster.length+' 个成员中 '+botsWithItems+' 个有任务'+(pausedBots?' · '+pausedBots+' 个已暂停':''))))
+          :(en?(scoped.length+(scoped.length===1?' task':' tasks')):(scoped.length+' 项任务'))
+        const taskTotalPrefix=team?(en?(base.length+(base.length===1?' task · ':' tasks · ')):(base.length+' 项任务 · ')):''
+        metaRight.textContent=taskTotalPrefix+(en?(openCount+' open'):(openCount+' 项未完成'))+
+          (workerCount>0?(en?(' · '+workerCount+(workerCount===1?' active worker':' active workers')):(' · '+workerCount+' 个活跃进程')):'')
+
+        const showTools=team||p.search||p.tasks.length>p.pageSize
+        tools.hidden=!showTools
+        select.hidden=!team||rosterView
+        rosterBtn.hidden=!team
+        rosterBtn.textContent=rosterView?(en?'Show tasks':'查看任务'):(en?'Bots ('+p.roster.length+')':'成员 ('+p.roster.length+')')
+        rosterBtn.setAttribute('aria-pressed',String(rosterView))
+        search.placeholder=rosterView?(en?'Find a bot':'搜索成员'):(en?'Search tasks, # or owner':'搜索任务、编号或负责人')
+        search.setAttribute('aria-label',search.placeholder)
+
+        filters.hidden=rosterView
+        if(!rosterView){
+          const curStatus=state[sk]
+          for(const k of ['all',...keys]){
+            const {chip,num}=chips[k]
+            const baseCount=tally(base,k)
+            const shownCount=tally(searched,k)
+            chip.hidden=k!=='all' && baseCount===0 && curStatus!==k
+            chip.setAttribute('aria-pressed',String(curStatus===k))
+            num.textContent=String(shownCount)
+          }
+          fillBar(strip,searched,curStatus)
+          strip.hidden=searched.length===0
+        }else{
+          strip.hidden=true
+        }
+
+        clear(list)
+        if(rosterView){
+          const entries=p.roster
+            .map(b=>({b,set:p.tasks.filter(t=>t.b===b.name)}))
+            .filter(x=>!q||x.b.name.toLowerCase().includes(q)||(x.b.paused && (en?'paused':'已暂停').includes(q)))
+            .sort((a,b)=>tally(b.set,'needs_you')-tally(a.set,'needs_you')||b.set.length-a.set.length||a.b.name.localeCompare(b.b.name))
+          const size=10
+          const maxPage=Math.max(0,Math.ceil(entries.length/size)-1)
+          if(state[pk]>maxPage)state[pk]=maxPage
+          const page=state[pk]
+          const part=entries.slice(page*size,page*size+size)
+          if(!part.length){
+            element(list,'div',q?(en?'No matching bots. Press Esc or clear search.':'无匹配成员。按 Esc 或清空搜索框。'):(en?'No bots in this team.':'当前团队暂无成员。')).className='t-empty'
+          }else{
+            for(const {b,set} of part){
+              const row=button(list,'',()=>{
+                state[bk]=b.name
+                state[vk]='items';state[sk]='all';state[qk]='';state[pk]=0
+                search.value=''
+                refresh()
+              })
+              row.className='t-bot'
+              const left=element(row,'span')
+              left.className='t-bot-info'
+              const titleLine=element(left,'span')
+              titleLine.className='t-bot-name'
+              element(titleLine,'b',b.name)
+              if(b.paused)element(titleLine,'span',en?'Paused':'已暂停').className='t-paused'
+              const breakdown=keys.filter(k=>tally(set,k)).map(k=>tally(set,k)+' '+statusLabel[k].toLowerCase()).join(' · ')
+              const fallback=b.paused?(en?'Paused · No tasks in this view':'已暂停 · 当前范围无任务'):(en?'No tasks in this view':'当前范围无任务')
+              element(left,'span',breakdown||fallback).className='t-hint'
+              const mini=element(row,'span')
+              mini.className='t-minibar'
+              mini.setAttribute('aria-hidden','true')
+              fillBar(mini,set,'all')
+              element(row,'span',String(set.length)).className='t-bot-count'
+              icon(row,'right','t-twist')
+            }
+          }
+          const n=entries.length
+          const totalPages=Math.max(1,Math.ceil(n/size))
+          readout.textContent=(n>size?(1+page*size)+'–'+Math.min((page+1)*size,n)+(en?' of ':' / '):'')+n+(en?(n===1?' bot':' bots'):' 个成员')
+          firstBtn.hidden=lastBtn.hidden=totalPages<=2
+          prevBtn.hidden=nextBtn.hidden=n<=size
+          firstBtn.disabled=prevBtn.disabled=page<=0
+          lastBtn.disabled=nextBtn.disabled=(page+1)*size>=n
+          expandBtn.hidden=true
+        }else{
+          const filtered=searched.filter(t=>state[sk]==='all'||t.s===state[sk])
+          const size=p.pageSize
+          const maxPage=Math.max(0,Math.ceil(filtered.length/size)-1)
+          if(state[pk]>maxPage)state[pk]=maxPage
+          const page=state[pk]
+          const part=filtered.slice(page*size,page*size+size)
+          if(!part.length){
+            let msg
+            if(q)msg=en?'No matching tasks. Press Esc or clear search.':'无匹配任务。按 Esc 或清空搜索框。'
+            else if(selectedBot?.paused)msg=en?(selectedBot.name+' is paused · No tasks in this scope.'):(selectedBot.name+' 已暂停 · 当前范围无任务。')
+            else if(selectedBot)msg=en?(selectedBot.name+' has no tasks in this scope.'):(selectedBot.name+' 当前范围无任务。')
+            else if(state[sk]!=='all')msg=en?'No tasks with this status.':'该状态下暂无任务。'
+            else msg=en?'No tasks in this scope.':'当前范围暂无任务。'
+            element(list,'div',msg).className='t-empty'
+          }else{
+            for(const t of part)renderRow(t,team&&!by)
+          }
+          const n=filtered.length
+          const totalPages=Math.max(1,Math.ceil(n/size))
+          readout.textContent=(n>size?(1+page*size)+'–'+Math.min((page+1)*size,n)+(en?' of ':' / '):'')+n+(en?(n===1?' task':' tasks'):' 项任务')
+          firstBtn.hidden=lastBtn.hidden=totalPages<=2
+          prevBtn.hidden=nextBtn.hidden=n<=size
+          firstBtn.disabled=prevBtn.disabled=page<=0
+          lastBtn.disabled=nextBtn.disabled=(page+1)*size>=n
+          expandBtn.hidden=part.length===0
+          syncExpand()
+        }
+      })
+      return
+    }
     if(tag==='Checklist'){
       const box=element(parent,'div')
       box.className='stack checklist'
@@ -8531,7 +9078,7 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     ctx.slots.inject(name,()=>ctx.slots.register({name,key:'intelligent-ui',id:'dsh-intelligent-ui/figure'},Figure))
     ctx.inject?.(['remote','remote.pluginManager'],scope=>registerUpdates(scope,React,version,downloads))
   }}
-})(require('react'),compile,templates,{"sun-shadow":"<UI title=\"太阳越低，影子为什么越长？\">\n  <State name=\"angle\" initial={30}/>\n  <Let name=\"a\" value={angle*pi/180}/>\n  <Let name=\"sx\" value={137-103*cos(a)}/>\n  <Let name=\"sy\" value={117-103*sin(a)}/>\n  <Let name=\"length\" value={2*cos(a)/sin(a)}/>\n  <Let name=\"tip\" value={137+31*length}/>\n  <Diagram label=\"上下拖动改变太阳高度，光线经过杆顶落到影子末端\" width={340} height={208} bindY=\"angle\">\n    <Rect x={0} y={179} width={340} height={28} color={1} opacity={0.09}/>\n    <Line x1={0} y1={179} x2={340} y2={179} opacity={0.35}/>\n    <Trace x={137-103*cos((20+55*x)*pi/180)} y={117-103*sin((20+55*x)*pi/180)} color={2} opacity={0.3} stroke={1.5}/>\n    <Line x1={sx} y1={sy} x2={tip} y2={179} color={2} stroke={2}/>\n    <Dot x={sx} y={sy} r={20} opacity={0.12} color={2}/>\n    <Line repeat={12} x1={sx+14*cos(i*pi/6)} y1={sy+14*sin(i*pi/6)} x2={sx+18*cos(i*pi/6)} y2={sy+18*sin(i*pi/6)} stroke={2} color={2}/>\n    <Dot x={sx} y={sy} r={10} color={2}/>\n    <Line x1={137} y1={179} x2={tip} y2={179} stroke={6} color={1}/>\n    <Line x1={137} y1={117} x2={137} y2={179} stroke={5}/>\n    <Dot x={137} y={117} r={4}/>\n    <Dot x={tip} y={179} r={4} color={1}/>\n    <Label x={102} y={149} text=\"杆高 2 m\" size={12}/>\n    <Label x={max(172,(137+tip)/2)} y={194} text=\"影子\" size={12}/>\n    <Label x={259} y={36} text=\"影长（米）\" size={12} opacity={0.8}/>\n    <Label x={259} y={62} text={round(100*length)/100} size={26} color={1}/>\n  </Diagram>\n  <Slider label=\"太阳高度角\" bind=\"angle\" min={20} max={75} unit=\"°\" play/>\n  <Text>阳光越斜，越过杆顶后就要走得越远才会碰到地面。</Text>\n  <Grid><Button label=\"影长等于杆高\" bind=\"angle\" value={45}/><Reset/></Grid>\n  <Fold label=\"影长怎么算？\"><Math>影长 = 2 × cos({angle}°) / sin({angle}°)</Math><Text>假设地面水平、杆子直立，太阳光线平行。</Text></Fold>\n</UI>\n","break-even":"<UI title=\"按次付费还是办月卡？\" source=\"示例价格 · 月卡不限次，每月最多比较 12 次。\">\n  <State name=\"price\" initial={30}/>\n  <State name=\"pass\" initial={180}/>\n  <State name=\"visits\" initial={7}/>\n  <Let name=\"saving\" value={price*visits-pass}/>\n  <Text>{saving===0?'两者持平。':saving>0?'月卡更划算。':'按次更划算。'}本月相差 {abs(saving)} 元。</Text>\n  <Plot xMin={0} xMax={12} yMin={0} yMax={600} xLabel=\"每月到店次数\" yLabel=\"总费用（元）\" bind=\"visits\">\n    <Curve label=\"按次\" y={price*x}/>\n    <Curve label=\"包月\" y={pass}/>\n  </Plot>\n  <Slider label=\"每月到店\" bind=\"visits\" min={0} max={12} unit=\" 次\"/>\n  <Grid>\n    <Slider label=\"单次\" bind=\"price\" min={10} max={50} unit=\" 元\"/>\n    <Slider label=\"月卡\" bind=\"pass\" min={100} max={300} step={5} unit=\" 元\"/>\n  </Grid>\n  <Box>\n    <Text>月卡从第 {floor(pass/price)+1} 次开始省钱。</Text>\n    <Math>持平次数 = <Frac><Term>{pass}</Term><Term>{price}</Term></Frac> ≈ {round(100*pass/price)/100}</Math>\n  </Box>\n  <Reset/>\n</UI>\n","wave":"<UI title=\"圆周运动为什么能画出正弦波？\" source=\"示意图 · 半径为 1。拖动角度，或点播放观察一整圈。\">\n  <State name=\"angle\" initial={45}/>\n  <State name=\"mode\" initial={0}/>\n  <Let name=\"r\" value={angle*pi/180}/>\n  <Let name=\"v\" value={mode===0?sin(r):cos(r)}/>\n  <Let name=\"px\" value={108+78*cos(r)}/>\n  <Let name=\"py\" value={106-78*sin(r)}/>\n  <Let name=\"tx\" value={238+330*angle/360}/>\n  <Let name=\"ty\" value={106-78*v}/>\n  <Choice label=\"投影方式\" bind=\"mode\" options=\"看高度 · sin|看横坐标 · cos\"/>\n  <Legend><Key mark=\"dot\" color={2} label=\"圆周上的点\"/><Key mark=\"line\" color={1} label=\"投影值与波形\"/></Legend>\n  <Diagram label=\"左侧粗线是坐标轴上的投影。右侧竖线标出当前角度，实色曲线表示已经走过的部分，浅色曲线补全一个周期。\" width={600} height={228}>\n    <Line x1={15} y1={106} x2={200} y2={106} opacity={0.3}/>\n    <Line x1={108} y1={15} x2={108} y2={197} opacity={0.3}/>\n    <Trace x={108+78*cos(2*pi*x)} y={106-78*sin(2*pi*x)} stroke={2} opacity={0.4}/>\n    <Trace x={108+26*cos(r*x)} y={106-26*sin(r*x)} stroke={3} color={2}/>\n    <Line x1={108} y1={106} x2={px} y2={py} stroke={3} color={2}/>\n    <Line x1={px} y1={py} x2={mode===0?108:px} y2={mode===0?py:106} opacity={0.55} stroke={2}/>\n    <Line x1={108} y1={106} x2={mode===0?108:px} y2={mode===0?py:106} color={1} stroke={5}/>\n    <Dot x={108} y={106} r={4}/>\n    <Line x1={238} y1={28} x2={568} y2={28} opacity={0.15}/>\n    <Line x1={238} y1={184} x2={568} y2={184} opacity={0.15}/>\n    <Line x1={238} y1={106} x2={568} y2={106} opacity={0.4}/>\n    <Line x1={238} y1={28} x2={238} y2={184} opacity={0.4}/>\n    <Line x1={tx} y1={28} x2={tx} y2={184} opacity={0.45}/>\n    <Trace x={238+330*x} y={106-78*(mode===0?sin(x*2*pi):cos(x*2*pi))} stroke={3} color={1} opacity={0.25}/>\n    <Trace x={238+(tx-238)*x} y={106-78*(mode===0?sin(x*r):cos(x*r))} stroke={4} color={1}/>\n    <Line x1={px} y1={py} x2={tx} y2={ty} color={1} stroke={2} opacity={mode===0?0.55:0}/>\n    <Dot x={px} y={py} color={2} r={7}/>\n    <Dot x={tx} y={ty} color={1} r={7}/>\n    <Label x={218} y={28} text=\"1\" size={18}/>\n    <Label x={218} y={184} text=\"−1\" size={18}/>\n    <Label x={108} y={212} text=\"单位圆\" size={19}/>\n    <Label x={238} y={212} text=\"0°\" size={18}/>\n    <Label x={403} y={212} text=\"180°\" size={18}/>\n    <Label x={568} y={212} text=\"360°\" size={18}/>\n  </Diagram>\n  <Slider label=\"旋转角度\" bind=\"angle\" min={0} max={360} step={1} unit=\"°\" play/>\n  <Box>\n    <Math>{mode===0?'sin':'cos'}({angle}°) ≈ {round(v*1000)/1000}</Math>\n    <Text>{mode===0?'右图把圆上动点的高度按角度依次画出来。':'把横坐标当成右图的高度，就得到余弦波。'}{abs(v)<0.00001?'此处波形经过零点。':v>0?'此时波形在零线上方。':'此时波形在零线下方。'}</Text>\n  </Box>\n  <Grid><Button label=\"转过 90°\" bind=\"angle\" value={(angle+90)%360}/><Reset/></Grid>\n</UI>\n","anchored-arcs":"<UI title=\"三个窗内块读取了哪些窗外阶段？\">\n  <State name=\"focus\" initial={0}/>\n  <Choice label=\"按来源查看\" bind=\"focus\" options=\"全部 6 条|t+8|t+9|t+10\"/>\n  <Legend>\n    <Key mark=\"line\" color={1} label=\"t+8 读取 1 个阶段\"/>\n    <Key mark=\"line\" color={2} label=\"t+9 读取 2 个阶段\"/>\n    <Key mark=\"line\" color={3} label=\"t+10 读取 3 个阶段\"/>\n  </Legend>\n  <Diagram label=\"从左往右读。每条弧线表示一次跨窗读取，线色对应左端的块。交叉处没有连接，选中来源后其余线变淡。\" width={360} height={152}>\n    <Arc repeat={3} from={8+i} to={11+i} rise={82} color={1+i} stroke={2.4} opacity={!focus || focus===i+1?1:0.08}/>\n    <Arc repeat={2} from={9+i} to={11+i} rise={34} color={2+i} stroke={2.4} opacity={!focus || focus===i+2?1:0.08}/>\n    <Arc from={10} to={11} rise={12} color={3} stroke={2.4} opacity={!focus || focus===3?1:0.08}/>\n    <Rect repeat={6} x={5+60*i} y={92} width={50} height={30} color={i<3?i+1:5} opacity={0.12}/>\n    <Dot repeat={6} anchor={8+i} x={30+60*i} y={92} r={3.5} color={i<3?i+1:5}/>\n    <Label repeat={6} x={30+60*i} y={107} size={14} text={\"t+\"+(i+8)}/>\n    <Label x={90} y={140} size={12} text=\"窗内分量块\"/>\n    <Label x={270} y={140} size={12} text=\"窗外接收阶段\"/>\n  </Diagram>\n  <Text>{focus===0?\"6 条边指向 3 个不同阶段。\":focus===1?\"t+8 读取 t+11。\":focus===2?\"t+9 读取 t+11、t+12。\":\"t+10 读取 t+11、t+12、t+13。\"}</Text>\n</UI>\n","summary-card":"<UI title=\"信息卡片\">\n  <Box>\n    <Row><Use id=\"heading\" caption=\"资料整理\"/><Use id=\"badge\" caption=\"已更新\"/><Note>本周</Note></Row>\n    <Grid>\n      <Use id=\"metric\" caption=\"收录条目\" amount={128}/>\n      <Metric label=\"校对完成\" value={94} unit=\"%\" color={1}/>\n    </Grid>\n    <Divider/>\n    <Row><Use id=\"icon\" symbol=\"desktop\"/><Use id=\"entry\" caption=\"本地浏览\" body=\"在当前设备查看资料和备注。\" hint=\"支持离线查看\"/></Row>\n    <Divider/>\n    <Row><Icon name=\"cloud\" color={5}/><Stack><Heading>共享目录</Heading><Note>团队工具 · 示例评分</Note><Stars label=\"便捷度\" value={4.5}/><Text>将审核过的内容提供给其他成员。</Text></Stack></Row>\n  </Box>\n</UI>\n","node-map":"<UI title=\"中心与分支\">\n  <Network layout=\"hub\" label=\"蓝底为中心。每条虚线表示一个模块与中心有关联，不区分方向。\">\n    <Node label=\"工作台\" detail=\"统一入口\"/>\n    <Node label=\"文档\" detail=\"共同编辑\"/><Node label=\"版本\" detail=\"变更记录\"/>\n    <Node label=\"计算\" detail=\"批量任务\"/><Node label=\"提醒\" detail=\"到期通知\"/>\n    <Node label=\"移动端\" detail=\"远程查看\"/><Node label=\"分享\" detail=\"按需授权\"/>\n  </Network>\n  <Divider/>\n  <Network layout=\"layers\" label=\"从上到下沿实线传递任务。三条绿色分支可并行，结果汇集后分给两个出口。\">\n    <Layer><Node label=\"任务入口\" detail=\"统一分配\"/></Layer>\n    <Layer><Node label=\"调度队列\"/></Layer>\n    <Layer><Node label=\"节点 A\" detail=\"清理\" note=\"2 个任务\" color={1}/><Node label=\"节点 B\" detail=\"分类\" note=\"3 个任务\" color={1}/><Node label=\"节点 C\" detail=\"校验\" note=\"1 个任务\" color={1}/></Layer>\n    <Layer><Node label=\"汇集结果\" detail=\"按批次整理\"/></Layer>\n    <Layer><Node label=\"查看明细\"/><Node label=\"生成报告\"/></Layer>\n  </Network>\n</UI>\n","scale-comparison":"<UI title=\"三种比较尺度\">\n  <Box>\n    <Heading>数量对比</Heading>\n    <Grid><Metric label=\"总计\" value={126}/><Metric label=\"最大一组\" value={72}/></Grid>\n    <Band label=\"第一组\" value={72} max={72} color={5} inline/>\n    <Band label=\"第二组\" value={42} max={72} color={5} inline/>\n    <Band label=\"第三组\" value={12} max={72} color={5} inline/>\n    <Note>以最大一组为满条，条长表示数量。</Note>\n  </Box>\n  <Stack>\n    <Heading>连续评分</Heading>\n    <Use id=\"progress\" caption=\"可读性\" amount={4.5} total={5}/>\n    <Note>实色长度代表评分，允许半分。</Note>\n  </Stack>\n  <Stack>\n    <Heading>分段等级</Heading>\n    <Band label=\"优先级\" value={4} max={5} cells={5} rating=\"高\" slim/>\n    <Note>从左向右每段代表一级，当前为第四级。</Note>\n  </Stack>\n</UI>\n","stage-list":"<UI title=\"阶段与说明\">\n  <State name=\"count\" initial={2}/>\n  <Slider bind=\"count\" label=\"完成阶段数\" min={0} max={4} ticks/>\n  <Steps done={count}>\n    <Use id=\"entry\" caption=\"收集\" body=\"明确范围，记录候选材料。\" hint=\"先确认来源\"/>\n    <Use id=\"entry\" caption=\"整理\" body=\"合并重复项，保留差异。\" hint=\"标出缺失项\"/>\n    <Use id=\"entry\" caption=\"验证\" body=\"检查数据和边界情况。\" hint=\"保留复核记录\"/>\n    <Use id=\"entry\" caption=\"交付\" body=\"生成清单与摘要。\" hint=\"注明适用范围\"/>\n  </Steps>\n  <Note>勾号代表完成，竖线表示先后顺序。</Note>\n</UI>\n","matrix-sum":"<UI title=\"分层与组合\">\n  <Box>\n    <Row>\n      <Use id=\"matrix\" caption=\"整体\" pattern=\"1111|1111|1111|1111\" depth={4}/>\n      <Heading>=</Heading>\n      <Matrix label=\"分量一\" pattern=\"0230|1204|1034|0230\"/>\n      <Heading>+</Heading>\n      <Matrix label=\"分量二\" pattern=\"1204|1034|0230|1204\"/>\n    </Row>\n    <Legend><Key color={1} label=\"第一列\"/><Key color={2} label=\"第二列\"/><Key color={3} label=\"第三列\"/><Key color={4} label=\"第四列\"/><Key mark=\"empty\" label=\"未选中\"/></Legend>\n    <Note>左侧叠层表示多层结构，右侧按列标色。等号与加号仅示意分解形式，省略其他分量。</Note>\n  </Box>\n</UI>\n","linked-controls":"<UI title=\"参数联动与覆盖\">\n  <State name=\"level\" initial={4}/><State name=\"size\" initial={576}/>\n  <Let name=\"copies\" value={level+1}/>\n  <Let name=\"total\" value={copies*size}/>\n  <Box>\n    <Heading>重复次数</Heading>\n    <Choice bind=\"level\" label=\"重复次数\" options=\"1|2|3|4|5\"/>\n    <Slider label=\"每次选取数量\" bind=\"size\" min={144} max={576} step={144} ticks/>\n    <Metric label=\"选取总次数（含重复）\" value={total}/>\n    <Band label=\"完全重叠\" value={size} max={6336} fraction percent/>\n    <Band label=\"部分重叠（示例）\" value={(size+total)/2} max={6336} fraction percent/>\n    <Band label=\"互不重叠\" value={total} max={6336} fraction percent/>\n    <Note>实色表示不同位置的覆盖比例，灰色表示未覆盖。中间一行取两端的平均值，仅供演示。互不重叠要求可以自由选择位置。</Note>\n  </Box>\n</UI>\n"},{"window-overlap":"interval-relation","area-ratio":"ratio-product"},"*{box-sizing:border-box}\n:host{\n  --bg:var(--background,#fff);--fg:var(--foreground,#202631);--sub:var(--muted-foreground,#596574);\n  --surface:var(--muted,#f4f6f8);--rule:var(--border,#dfe4ea);--tone:var(--chart-1,#087a77);\n  --empty:color-mix(in srgb,var(--fg) 14%,transparent);\n  --corner:var(--radius,14px);margin:0;background:var(--bg);color:var(--fg);\n  font:14px/1.55 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere\n}\n[hidden]{display:none!important}\nsection,.box,.show,.grid,.fold[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}\n:is(main,section,.show)>:is(.flow,figure,.plot,.grid,.box,.row,.steps)\n  +:is(.flow,figure,.plot,.grid,.box,.row,.steps){margin-block-start:1em}\nh2,p{margin:0}\nh2{font-size:17px;line-height:1.4}\n.grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}\n.grid:has(>.metric:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}\n.box,.metric{background:var(--surface);border-radius:var(--corner);padding:16px}\nsmall,footer,.legend,.plot text{color:var(--sub);font-size:12px}\nstrong{display:block;font-weight:600;letter-spacing:-.03em;font-size:clamp(19px,4vw,25px)}\n.formula{overflow-x:auto;text-align:center;padding-block:6px}\nmath{font-size:1.3em;math-style:normal}\nmtext{white-space:pre;font-family:Georgia,serif}\n.control,.options,.legend,.legend>span{display:flex;gap:8px;align-items:center}\n.options,.legend{flex-wrap:wrap}\n.legend{gap:6px 20px;margin-bottom:10px}\n.legend b{color:var(--fg)}\n.legend i{width:10px;height:10px;border-radius:50%}\n.plot .legend>span:nth-child(even) i{border-radius:2px}\n.keys{margin:0;color:var(--fg);gap:6px 16px;font-size:13px}\n.keys>span{max-width:100%;gap:6px}\n.keys i{flex:none;border-radius:2px;width:13px;height:11px}\n.keys .empty{background:var(--empty)}\n.keys .dot{width:10px;height:10px;border-radius:50%}\n.keys .line{width:22px;height:3px}\n.keys .rule{width:3px;height:15px}\nlabel{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 8px}\noutput{font-weight:650}\ninput{width:100%;margin:0;height:24px;accent-color:var(--tone);grid-column:1/-1;cursor:pointer}\nbutton{cursor:pointer;max-width:100%;padding:7px 15px;background:var(--bg);color:var(--fg);\n  border:1px solid var(--rule);border-radius:999px;font:inherit;font-size:13px;justify-self:start}\n.box .metric{background:color-mix(in srgb,var(--fg) 6%,var(--surface))}\n.grid>button{width:100%}\nbutton:disabled{opacity:.5;cursor:default}\nbutton:hover,summary:hover{background:var(--accent,#eef1f7);color:var(--accent-foreground,#19202a)}\nbutton[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}\n:focus-visible{outline:2px solid var(--ring,#4267d9);outline-offset:2px}\nfigure{margin:0;min-width:0}\nfigcaption{margin-top:6px;font-size:13px}\nfigure>svg,.plot>svg{display:block;width:100%;height:auto}\n.plot text{fill:currentColor;font-size:11px}\n.plot .guide{stroke:var(--rule)}\n.pick{touch-action:pan-y;cursor:crosshair;user-select:none}\n.band>div,.nodes{display:flex;gap:6px;justify-content:space-between;align-items:baseline}\n.band>div:first-child{flex-wrap:wrap;row-gap:2px}\n.band b{font-weight:600}\n.band .track{margin-top:6px;gap:clamp(1px,.28vw,3px)}\n.band i{flex:1;height:18px;border-radius:3px;\n  background:linear-gradient(to right,var(--empty) var(--start),var(--ink) var(--start) var(--fill),var(--empty) var(--fill))}\n.band i:only-child{height:10px;border-radius:6px}\n.flow{font-size:13px;text-align:center;line-height:1.4}\n.nodes{align-items:stretch;justify-content:center;gap:0}\n.nodes span,.junction,.flow li{\n  padding:9px 4px;border:1px solid color-mix(in srgb,var(--ink) 48%,var(--rule));\n  background:color-mix(in srgb,var(--ink) 8%,var(--bg));border-radius:9px}\n.nodes span{flex:1;min-width:0;margin-inline:3px;display:grid;place-content:center}\n.nodes span:only-child,.flow li{padding-inline:14px;max-width:100%;flex:none}\n.nodes .off{background:transparent;border-color:var(--rule);border-style:dashed;color:var(--sub)}\n.flow svg{display:block;width:100%;height:40px}\n.flow path{fill:none;stroke:var(--ink);stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}\n.junction{width:fit-content;max-width:100%;margin:auto;min-width:40px;font-size:17px;font-weight:600;padding:6px 12px;border-radius:24px}\n.flow ol{margin:0;padding:0;list-style:none;display:flex;justify-content:center;gap:24px}\n.flow li{position:relative;display:grid;align-items:center;flex:1;min-width:0;padding-inline:5px}\n.flow li+li:before{content:'→';position:absolute;right:100%;width:24px;color:var(--ink)}\n.flow{container-type:inline-size}\n.nodes span,.flow ol:not(:has(li:nth-child(6))) li{min-height:clamp(40px,8cqi,68px)}\n.flow ol:has(li:nth-child(6)){flex-direction:column;gap:21px}\n.flow ol:has(li:nth-child(6)) li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n@container (max-width:520px){\n  .flow ol{flex-direction:column;gap:21px}\n  .flow li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n}\ndetails{border-top:1px solid var(--rule)}\nsummary{padding:10px 0;cursor:pointer;font-weight:550}\ndetails[open]>*+*{margin-top:10px}\n@container (max-width:340px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr))}\n  .grid:has(>.metric:nth-child(3):last-child){grid-template-columns:1fr}\n}\n\n.stack{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:5px}\n.row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}\n.row>*{min-width:0;max-width:100%}\n.row>.stack{flex:1 1 132px}\n.row>.matrix{flex:1 1 56px}\n.row>small:last-child{margin-left:auto}\nhr{border:0;border-top:1px solid var(--rule);margin:0;width:100%}\nh3{margin:0;font-weight:650;font-size:16px;line-height:1.35}\n.badge{font-size:12px;font-weight:600;border-radius:20px;padding:2px 9px;width:fit-content;\n color:color-mix(in srgb,var(--ink) 70%,var(--fg));background:color-mix(in srgb,var(--ink) 14%,transparent)}\n.symbol{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;align-self:flex-start}\n.thumbnail{width:min(28%,118px);height:auto;max-height:100px;object-fit:contain;border-radius:10px}\n.stars,.ticks{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}\n.stars span:nth-child(2){font-size:16px;color:transparent;background:linear-gradient(to right,var(--ink) var(--fill),var(--empty) var(--fill));background-clip:text}\n.ticks{grid-column:1/-1;justify-content:space-between;color:var(--sub);font-size:11px}\n.band.inline{display:grid;align-items:center;grid-template-columns:minmax(0,30%) 1fr minmax(26px,auto);gap:8px;font-size:13px}\n.band.inline>div:first-child{display:contents}\n.band.inline b{grid-column:3;grid-row:1;text-align:right}\n.band.inline .track{grid-column:2;grid-row:1;margin:0}\n.band.slim i{height:7px;border-radius:4px}\n.steps{list-style:none;margin:0;padding:0}\n.steps li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}\n.steps li+li{margin-top:18px}\n.steps li:not(:last-child):before{content:\"\";position:absolute;top:34px;bottom:-14px;left:16px;border-left:2px solid var(--rule)}\n.steps li>span:first-child{display:grid;place-items:center;border-radius:18px;height:30px;background:var(--empty);font-size:12px}\n.steps li>span.done{background:#087a77;color:white}\nfigure:has(>.network){container-type:inline-size;width:100%}\n.network{position:relative;isolation:isolate;display:grid;gap:clamp(30px,6cqi,48px);font-size:13px;text-align:center;line-height:1.35}\n.network:not(:has(>div:nth-of-type(4))) .vertex{min-height:clamp(44px,10cqi,80px)}\n.network svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:var(--sub);stroke-width:1.5;fill:none}\n.network.layers>div{display:flex;gap:clamp(7px,2cqi,16px);justify-content:center}\n.vertex{min-width:0;display:grid;gap:3px;align-content:center;padding:10px 4px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 65%,var(--rule));background:color-mix(in srgb,var(--ink) 9%,var(--surface))}\n.layers .vertex{flex:1;max-width:62%}\n.network.hub{grid-template-columns:repeat(3,minmax(0,1fr));gap:5%;align-items:center}\n.hub>div:not(.vertex){display:grid;gap:24px}\n.hub path{stroke-dasharray:5 4}\n.hub>.vertex,.layers>div:first-of-type>.vertex:only-child{background:#275dd0;color:white;border:0}\n.hub>.vertex small,.layers>div:first-of-type>.vertex:only-child small{color:inherit}\n.matrix{text-align:center}\n.matrix>div{position:relative;aspect-ratio:1;max-width:170px;margin:auto}\n.matrix>div>div{position:absolute;display:grid;gap:2px}\n.matrix i{border-radius:2px}\n.matrix>div:has(>div+div)>div{gap:1px;border:1px solid var(--sub)}\n.matrix>div:has(>div+div) i{border-radius:0}\n\n.plane{position:relative;touch-action:none;margin:6px;aspect-ratio:2.3;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 10%);border:1px solid var(--rule)}\n.plane>div{position:absolute;bottom:0;left:0;background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}\n.plane>div:after{content:\"\";position:absolute;right:-6px;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--ink)}\n\n.scroll{overflow-x:auto;min-width:0}\n.comparison{min-width:0}\n.comparison input{height:34px;padding:6px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--rule);border-radius:8px;cursor:text}\n.comparison table{width:100%;border-collapse:collapse;font-size:13px}\n.comparison caption{text-align:start;padding:8px 0;font-weight:600}\n.comparison :is(td,th){padding:7px 10px;border-bottom:1px solid var(--rule);text-align:start;min-width:5em}\n.comparison thead,.comparison .selected{background:var(--surface)}\n.comparison .selected{box-shadow:inset 3px 0 var(--tone);font-weight:600}\nbutton[role=switch][aria-checked=true]{background:#15645f;color:white;border-color:#15645f}\n\n:where(main,section):has(>.iui-export){position:relative}\n:where(main,section):has(>.iui-export)>h2{padding-inline-end:94px}\n.iui-export{position:absolute;right:6px;top:6px;display:flex;gap:4px;opacity:.4;z-index:2}\n.iui-export:is(:hover,:focus-within){opacity:1}\n.iui-export button{padding:3px 7px;font-size:11px;border-radius:8px;background:var(--surface);color:var(--fg)}\n\n.checklist label{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:var(--surface);cursor:pointer}\n.checklist input{flex:none;width:18px;height:18px}\n.checklist input:checked+span{text-decoration:line-through;color:var(--sub)}\n.checklist [role=status],.pairs .row>small{margin-inline-start:auto;color:var(--sub)}\n.categories button{overflow-wrap:anywhere}\n.categories{grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:6px}\n.pair{padding:10px 12px;background:var(--surface);border-radius:9px;border-inline-start:3px solid transparent}\n.pair.changed{border-color:var(--tone)}\n.pair .grid{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));margin-top:4px}\n\n  :host{display:block;width:100%;container-type:inline-size;--background:transparent;--foreground:var(--dsw-alias-label-primary,inherit);\n    --muted-foreground:var(--dsw-alias-label-secondary,currentColor);\n    --muted:color-mix(in srgb,currentColor 7%,transparent);--border:color-mix(in srgb,currentColor 24%,transparent)}\n  button[aria-pressed=true]{background:#15645f;color:white;border-color:#15645f}\n  section{width:min(100%,65% + 220px,960px);margin-inline:auto;padding:clamp(8px,1.5cqi,16px);\n    gap:clamp(10px,1.2cqi,14px);font-size:clamp(14px,1.4cqi,16px)}\n  section>h2{font-size:1.2em}\n  section:has(>.iui-export[hidden])>h2{padding-inline-end:0}\n  section:has(.flow,.network){max-width:840px}\n  .flow,.network,figcaption{font-size:.9375em}\n  figure:has(>svg,>.plane){width:min(100%,640px);margin-inline:auto}\n",mount,evaluate,drawPlot,drawRelation,function registerUpdates(ctx,React,version,downloads){
+})(require('react'),compile,templates,{"sun-shadow":"<UI title=\"太阳越低，影子为什么越长？\">\n  <State name=\"angle\" initial={30}/>\n  <Let name=\"a\" value={angle*pi/180}/>\n  <Let name=\"sx\" value={137-103*cos(a)}/>\n  <Let name=\"sy\" value={117-103*sin(a)}/>\n  <Let name=\"length\" value={2*cos(a)/sin(a)}/>\n  <Let name=\"tip\" value={137+31*length}/>\n  <Diagram label=\"上下拖动改变太阳高度，光线经过杆顶落到影子末端\" width={340} height={208} bindY=\"angle\">\n    <Rect x={0} y={179} width={340} height={28} color={1} opacity={0.09}/>\n    <Line x1={0} y1={179} x2={340} y2={179} opacity={0.35}/>\n    <Trace x={137-103*cos((20+55*x)*pi/180)} y={117-103*sin((20+55*x)*pi/180)} color={2} opacity={0.3} stroke={1.5}/>\n    <Line x1={sx} y1={sy} x2={tip} y2={179} color={2} stroke={2}/>\n    <Dot x={sx} y={sy} r={20} opacity={0.12} color={2}/>\n    <Line repeat={12} x1={sx+14*cos(i*pi/6)} y1={sy+14*sin(i*pi/6)} x2={sx+18*cos(i*pi/6)} y2={sy+18*sin(i*pi/6)} stroke={2} color={2}/>\n    <Dot x={sx} y={sy} r={10} color={2}/>\n    <Line x1={137} y1={179} x2={tip} y2={179} stroke={6} color={1}/>\n    <Line x1={137} y1={117} x2={137} y2={179} stroke={5}/>\n    <Dot x={137} y={117} r={4}/>\n    <Dot x={tip} y={179} r={4} color={1}/>\n    <Label x={102} y={149} text=\"杆高 2 m\" size={12}/>\n    <Label x={max(172,(137+tip)/2)} y={194} text=\"影子\" size={12}/>\n    <Label x={259} y={36} text=\"影长（米）\" size={12} opacity={0.8}/>\n    <Label x={259} y={62} text={round(100*length)/100} size={26} color={1}/>\n  </Diagram>\n  <Slider label=\"太阳高度角\" bind=\"angle\" min={20} max={75} unit=\"°\" play/>\n  <Text>阳光越斜，越过杆顶后就要走得越远才会碰到地面。</Text>\n  <Grid><Button label=\"影长等于杆高\" bind=\"angle\" value={45}/><Reset/></Grid>\n  <Fold label=\"影长怎么算？\"><Math>影长 = 2 × cos({angle}°) / sin({angle}°)</Math><Text>假设地面水平、杆子直立，太阳光线平行。</Text></Fold>\n</UI>\n","break-even":"<UI title=\"按次付费还是办月卡？\" source=\"示例价格 · 月卡不限次，每月最多比较 12 次。\">\n  <State name=\"price\" initial={30}/>\n  <State name=\"pass\" initial={180}/>\n  <State name=\"visits\" initial={7}/>\n  <Let name=\"saving\" value={price*visits-pass}/>\n  <Text>{saving===0?'两者持平。':saving>0?'月卡更划算。':'按次更划算。'}本月相差 {abs(saving)} 元。</Text>\n  <Plot xMin={0} xMax={12} yMin={0} yMax={600} xLabel=\"每月到店次数\" yLabel=\"总费用（元）\" bind=\"visits\">\n    <Curve label=\"按次\" y={price*x}/>\n    <Curve label=\"包月\" y={pass}/>\n  </Plot>\n  <Slider label=\"每月到店\" bind=\"visits\" min={0} max={12} unit=\" 次\"/>\n  <Grid>\n    <Slider label=\"单次\" bind=\"price\" min={10} max={50} unit=\" 元\"/>\n    <Slider label=\"月卡\" bind=\"pass\" min={100} max={300} step={5} unit=\" 元\"/>\n  </Grid>\n  <Box>\n    <Text>月卡从第 {floor(pass/price)+1} 次开始省钱。</Text>\n    <Math>持平次数 = <Frac><Term>{pass}</Term><Term>{price}</Term></Frac> ≈ {round(100*pass/price)/100}</Math>\n  </Box>\n  <Reset/>\n</UI>\n","wave":"<UI title=\"圆周运动为什么能画出正弦波？\" source=\"示意图 · 半径为 1。拖动角度，或点播放观察一整圈。\">\n  <State name=\"angle\" initial={45}/>\n  <State name=\"mode\" initial={0}/>\n  <Let name=\"r\" value={angle*pi/180}/>\n  <Let name=\"v\" value={mode===0?sin(r):cos(r)}/>\n  <Let name=\"px\" value={108+78*cos(r)}/>\n  <Let name=\"py\" value={106-78*sin(r)}/>\n  <Let name=\"tx\" value={238+330*angle/360}/>\n  <Let name=\"ty\" value={106-78*v}/>\n  <Choice label=\"投影方式\" bind=\"mode\" options=\"看高度 · sin|看横坐标 · cos\"/>\n  <Legend><Key mark=\"dot\" color={2} label=\"圆周上的点\"/><Key mark=\"line\" color={1} label=\"投影值与波形\"/></Legend>\n  <Diagram label=\"左侧粗线是坐标轴上的投影。右侧竖线标出当前角度，实色曲线表示已经走过的部分，浅色曲线补全一个周期。\" width={600} height={228}>\n    <Line x1={15} y1={106} x2={200} y2={106} opacity={0.3}/>\n    <Line x1={108} y1={15} x2={108} y2={197} opacity={0.3}/>\n    <Trace x={108+78*cos(2*pi*x)} y={106-78*sin(2*pi*x)} stroke={2} opacity={0.4}/>\n    <Trace x={108+26*cos(r*x)} y={106-26*sin(r*x)} stroke={3} color={2}/>\n    <Line x1={108} y1={106} x2={px} y2={py} stroke={3} color={2}/>\n    <Line x1={px} y1={py} x2={mode===0?108:px} y2={mode===0?py:106} opacity={0.55} stroke={2}/>\n    <Line x1={108} y1={106} x2={mode===0?108:px} y2={mode===0?py:106} color={1} stroke={5}/>\n    <Dot x={108} y={106} r={4}/>\n    <Line x1={238} y1={28} x2={568} y2={28} opacity={0.15}/>\n    <Line x1={238} y1={184} x2={568} y2={184} opacity={0.15}/>\n    <Line x1={238} y1={106} x2={568} y2={106} opacity={0.4}/>\n    <Line x1={238} y1={28} x2={238} y2={184} opacity={0.4}/>\n    <Line x1={tx} y1={28} x2={tx} y2={184} opacity={0.45}/>\n    <Trace x={238+330*x} y={106-78*(mode===0?sin(x*2*pi):cos(x*2*pi))} stroke={3} color={1} opacity={0.25}/>\n    <Trace x={238+(tx-238)*x} y={106-78*(mode===0?sin(x*r):cos(x*r))} stroke={4} color={1}/>\n    <Line x1={px} y1={py} x2={tx} y2={ty} color={1} stroke={2} opacity={mode===0?0.55:0}/>\n    <Dot x={px} y={py} color={2} r={7}/>\n    <Dot x={tx} y={ty} color={1} r={7}/>\n    <Label x={218} y={28} text=\"1\" size={18}/>\n    <Label x={218} y={184} text=\"−1\" size={18}/>\n    <Label x={108} y={212} text=\"单位圆\" size={19}/>\n    <Label x={238} y={212} text=\"0°\" size={18}/>\n    <Label x={403} y={212} text=\"180°\" size={18}/>\n    <Label x={568} y={212} text=\"360°\" size={18}/>\n  </Diagram>\n  <Slider label=\"旋转角度\" bind=\"angle\" min={0} max={360} step={1} unit=\"°\" play/>\n  <Box>\n    <Math>{mode===0?'sin':'cos'}({angle}°) ≈ {round(v*1000)/1000}</Math>\n    <Text>{mode===0?'右图把圆上动点的高度按角度依次画出来。':'把横坐标当成右图的高度，就得到余弦波。'}{abs(v)<0.00001?'此处波形经过零点。':v>0?'此时波形在零线上方。':'此时波形在零线下方。'}</Text>\n  </Box>\n  <Grid><Button label=\"转过 90°\" bind=\"angle\" value={(angle+90)%360}/><Reset/></Grid>\n</UI>\n","anchored-arcs":"<UI title=\"三个窗内块读取了哪些窗外阶段？\">\n  <State name=\"focus\" initial={0}/>\n  <Choice label=\"按来源查看\" bind=\"focus\" options=\"全部 6 条|t+8|t+9|t+10\"/>\n  <Legend>\n    <Key mark=\"line\" color={1} label=\"t+8 读取 1 个阶段\"/>\n    <Key mark=\"line\" color={2} label=\"t+9 读取 2 个阶段\"/>\n    <Key mark=\"line\" color={3} label=\"t+10 读取 3 个阶段\"/>\n  </Legend>\n  <Diagram label=\"从左往右读。每条弧线表示一次跨窗读取，线色对应左端的块。交叉处没有连接，选中来源后其余线变淡。\" width={360} height={152}>\n    <Arc repeat={3} from={8+i} to={11+i} rise={82} color={1+i} stroke={2.4} opacity={!focus || focus===i+1?1:0.08}/>\n    <Arc repeat={2} from={9+i} to={11+i} rise={34} color={2+i} stroke={2.4} opacity={!focus || focus===i+2?1:0.08}/>\n    <Arc from={10} to={11} rise={12} color={3} stroke={2.4} opacity={!focus || focus===3?1:0.08}/>\n    <Rect repeat={6} x={5+60*i} y={92} width={50} height={30} color={i<3?i+1:5} opacity={0.12}/>\n    <Dot repeat={6} anchor={8+i} x={30+60*i} y={92} r={3.5} color={i<3?i+1:5}/>\n    <Label repeat={6} x={30+60*i} y={107} size={14} text={\"t+\"+(i+8)}/>\n    <Label x={90} y={140} size={12} text=\"窗内分量块\"/>\n    <Label x={270} y={140} size={12} text=\"窗外接收阶段\"/>\n  </Diagram>\n  <Text>{focus===0?\"6 条边指向 3 个不同阶段。\":focus===1?\"t+8 读取 t+11。\":focus===2?\"t+9 读取 t+11、t+12。\":\"t+10 读取 t+11、t+12、t+13。\"}</Text>\n</UI>\n","summary-card":"<UI title=\"信息卡片\">\n  <Box>\n    <Row><Use id=\"heading\" caption=\"资料整理\"/><Use id=\"badge\" caption=\"已更新\"/><Note>本周</Note></Row>\n    <Grid>\n      <Use id=\"metric\" caption=\"收录条目\" amount={128}/>\n      <Metric label=\"校对完成\" value={94} unit=\"%\" color={1}/>\n    </Grid>\n    <Divider/>\n    <Row><Use id=\"icon\" symbol=\"desktop\"/><Use id=\"entry\" caption=\"本地浏览\" body=\"在当前设备查看资料和备注。\" hint=\"支持离线查看\"/></Row>\n    <Divider/>\n    <Row><Icon name=\"cloud\" color={5}/><Stack><Heading>共享目录</Heading><Note>团队工具 · 示例评分</Note><Stars label=\"便捷度\" value={4.5}/><Text>将审核过的内容提供给其他成员。</Text></Stack></Row>\n  </Box>\n</UI>\n","node-map":"<UI title=\"中心与分支\">\n  <Network layout=\"hub\" label=\"蓝底为中心。每条虚线表示一个模块与中心有关联，不区分方向。\">\n    <Node label=\"工作台\" detail=\"统一入口\"/>\n    <Node label=\"文档\" detail=\"共同编辑\"/><Node label=\"版本\" detail=\"变更记录\"/>\n    <Node label=\"计算\" detail=\"批量任务\"/><Node label=\"提醒\" detail=\"到期通知\"/>\n    <Node label=\"移动端\" detail=\"远程查看\"/><Node label=\"分享\" detail=\"按需授权\"/>\n  </Network>\n  <Divider/>\n  <Network layout=\"layers\" label=\"从上到下沿实线传递任务。三条绿色分支可并行，结果汇集后分给两个出口。\">\n    <Layer><Node label=\"任务入口\" detail=\"统一分配\"/></Layer>\n    <Layer><Node label=\"调度队列\"/></Layer>\n    <Layer><Node label=\"节点 A\" detail=\"清理\" note=\"2 个任务\" color={1}/><Node label=\"节点 B\" detail=\"分类\" note=\"3 个任务\" color={1}/><Node label=\"节点 C\" detail=\"校验\" note=\"1 个任务\" color={1}/></Layer>\n    <Layer><Node label=\"汇集结果\" detail=\"按批次整理\"/></Layer>\n    <Layer><Node label=\"查看明细\"/><Node label=\"生成报告\"/></Layer>\n  </Network>\n</UI>\n","scale-comparison":"<UI title=\"三种比较尺度\">\n  <Box>\n    <Heading>数量对比</Heading>\n    <Grid><Metric label=\"总计\" value={126}/><Metric label=\"最大一组\" value={72}/></Grid>\n    <Band label=\"第一组\" value={72} max={72} color={5} inline/>\n    <Band label=\"第二组\" value={42} max={72} color={5} inline/>\n    <Band label=\"第三组\" value={12} max={72} color={5} inline/>\n    <Note>以最大一组为满条，条长表示数量。</Note>\n  </Box>\n  <Stack>\n    <Heading>连续评分</Heading>\n    <Use id=\"progress\" caption=\"可读性\" amount={4.5} total={5}/>\n    <Note>实色长度代表评分，允许半分。</Note>\n  </Stack>\n  <Stack>\n    <Heading>分段等级</Heading>\n    <Band label=\"优先级\" value={4} max={5} cells={5} rating=\"高\" slim/>\n    <Note>从左向右每段代表一级，当前为第四级。</Note>\n  </Stack>\n</UI>\n","stage-list":"<UI title=\"阶段与说明\">\n  <State name=\"count\" initial={2}/>\n  <Slider bind=\"count\" label=\"完成阶段数\" min={0} max={4} ticks/>\n  <Steps done={count}>\n    <Use id=\"entry\" caption=\"收集\" body=\"明确范围，记录候选材料。\" hint=\"先确认来源\"/>\n    <Use id=\"entry\" caption=\"整理\" body=\"合并重复项，保留差异。\" hint=\"标出缺失项\"/>\n    <Use id=\"entry\" caption=\"验证\" body=\"检查数据和边界情况。\" hint=\"保留复核记录\"/>\n    <Use id=\"entry\" caption=\"交付\" body=\"生成清单与摘要。\" hint=\"注明适用范围\"/>\n  </Steps>\n  <Note>勾号代表完成，竖线表示先后顺序。</Note>\n</UI>\n","matrix-sum":"<UI title=\"分层与组合\">\n  <Box>\n    <Row>\n      <Use id=\"matrix\" caption=\"整体\" pattern=\"1111|1111|1111|1111\" depth={4}/>\n      <Heading>=</Heading>\n      <Matrix label=\"分量一\" pattern=\"0230|1204|1034|0230\"/>\n      <Heading>+</Heading>\n      <Matrix label=\"分量二\" pattern=\"1204|1034|0230|1204\"/>\n    </Row>\n    <Legend><Key color={1} label=\"第一列\"/><Key color={2} label=\"第二列\"/><Key color={3} label=\"第三列\"/><Key color={4} label=\"第四列\"/><Key mark=\"empty\" label=\"未选中\"/></Legend>\n    <Note>左侧叠层表示多层结构，右侧按列标色。等号与加号仅示意分解形式，省略其他分量。</Note>\n  </Box>\n</UI>\n","linked-controls":"<UI title=\"参数联动与覆盖\">\n  <State name=\"level\" initial={4}/><State name=\"size\" initial={576}/>\n  <Let name=\"copies\" value={level+1}/>\n  <Let name=\"total\" value={copies*size}/>\n  <Box>\n    <Heading>重复次数</Heading>\n    <Choice bind=\"level\" label=\"重复次数\" options=\"1|2|3|4|5\"/>\n    <Slider label=\"每次选取数量\" bind=\"size\" min={144} max={576} step={144} ticks/>\n    <Metric label=\"选取总次数（含重复）\" value={total}/>\n    <Band label=\"完全重叠\" value={size} max={6336} fraction percent/>\n    <Band label=\"部分重叠（示例）\" value={(size+total)/2} max={6336} fraction percent/>\n    <Band label=\"互不重叠\" value={total} max={6336} fraction percent/>\n    <Note>实色表示不同位置的覆盖比例，灰色表示未覆盖。中间一行取两端的平均值，仅供演示。互不重叠要求可以自由选择位置。</Note>\n  </Box>\n</UI>\n"},{"window-overlap":"interval-relation","area-ratio":"ratio-product"},"*{box-sizing:border-box}\n:host{\n  --bg:var(--background,light-dark(#fff,#191b20));--fg:var(--foreground,light-dark(#202631,#f1f2f4));--sub:var(--muted-foreground,light-dark(#596574,#b3b7c1));\n  --surface:var(--muted,light-dark(#f4f6f8,#2a2c30));--rule:var(--border,light-dark(#dfe4ea,#393b41));--tone:var(--chart-1,#087a77);\n  --empty:color-mix(in srgb,var(--fg) 14%,transparent);\n  --corner:var(--radius,14px);margin:0;background:var(--bg);color:var(--fg);\n  font:14px/1.55 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere\n}\n[hidden]{display:none!important}\nsection,.box,.show,.grid,.fold[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}\n:is(main,section,.show)>:is(.flow,figure,.plot,.grid,.box,.row,.steps)\n  +:is(.flow,figure,.plot,.grid,.box,.row,.steps){margin-block-start:1em}\nh2,p{margin:0}\nh2{font-size:17px;line-height:1.4}\n.grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}\n.grid:has(>.metric:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}\n.box,.metric{background:var(--surface);border-radius:var(--corner);padding:16px}\nsmall,footer,.legend,.plot text{color:var(--sub);font-size:12px}\nstrong{display:block;font-weight:600;letter-spacing:-.03em;font-size:clamp(19px,4vw,25px)}\n.formula{overflow-x:auto;text-align:center;padding-block:6px}\nmath{font-size:1.3em;math-style:normal}\nmtext{white-space:pre;font-family:Georgia,serif}\n.control,.options,.legend,.legend>span{display:flex;gap:8px;align-items:center}\n.options,.legend{flex-wrap:wrap}\n.legend{gap:6px 20px;margin-bottom:10px}\n.legend b{color:var(--fg)}\n.legend i{width:10px;height:10px;border-radius:50%}\n.plot .legend>span:nth-child(even) i{border-radius:2px}\n.keys{margin:0;color:var(--fg);gap:6px 16px;font-size:13px}\n.keys>span{max-width:100%;gap:6px}\n.keys i{flex:none;border-radius:2px;width:13px;height:11px}\n.keys .empty{background:var(--empty)}\n.keys .dot{width:10px;height:10px;border-radius:50%}\n.keys .line{width:22px;height:3px}\n.keys .rule{width:3px;height:15px}\nlabel{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 8px}\noutput{font-weight:650}\ninput{width:100%;margin:0;height:24px;accent-color:var(--tone);grid-column:1/-1;cursor:pointer}\nbutton{cursor:pointer;max-width:100%;padding:7px 15px;background:var(--bg);color:var(--fg);\n  border:1px solid var(--rule);border-radius:999px;font:inherit;font-size:13px;justify-self:start}\n.box .metric{background:color-mix(in srgb,var(--fg) 6%,var(--surface))}\n.grid>button{width:100%}\nbutton:disabled{opacity:.5;cursor:default}\nbutton:hover,summary:hover{background:var(--accent,#eef1f7);color:var(--accent-foreground,#19202a)}\nbutton[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}\n:focus-visible{outline:2px solid var(--ring,#4267d9);outline-offset:2px}\nfigure{margin:0;min-width:0}\nfigcaption{margin-top:6px;font-size:13px}\nfigure>svg,.plot>svg{display:block;width:100%;height:auto}\n.plot text{fill:currentColor;font-size:11px}\n.plot .guide{stroke:var(--rule)}\n.pick{touch-action:pan-y;cursor:crosshair;user-select:none}\n.band>div,.nodes{display:flex;gap:6px;justify-content:space-between;align-items:baseline}\n.band>div:first-child{flex-wrap:wrap;row-gap:2px}\n.band b{font-weight:600}\n.band .track{margin-top:6px;gap:clamp(1px,.28vw,3px)}\n.band i{flex:1;height:18px;border-radius:3px;\n  background:linear-gradient(to right,var(--empty) var(--start),var(--ink) var(--start) var(--fill),var(--empty) var(--fill))}\n.band i:only-child{height:10px;border-radius:6px}\n.flow{font-size:13px;text-align:center;line-height:1.4}\n.nodes{align-items:stretch;justify-content:center;gap:0}\n.nodes span,.junction,.flow li{\n  padding:9px 4px;border:1px solid color-mix(in srgb,var(--ink) 48%,var(--rule));\n  background:color-mix(in srgb,var(--ink) 8%,var(--bg));border-radius:9px}\n.nodes span{flex:1;min-width:0;margin-inline:3px;display:grid;place-content:center}\n.nodes span:only-child,.flow li{padding-inline:14px;max-width:100%;flex:none}\n.nodes .off{background:transparent;border-color:var(--rule);border-style:dashed;color:var(--sub)}\n.flow svg{display:block;width:100%;height:40px}\n.flow path{fill:none;stroke:var(--ink);stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}\n.junction{width:fit-content;max-width:100%;margin:auto;min-width:40px;font-size:17px;font-weight:600;padding:6px 12px;border-radius:24px}\n.flow ol{margin:0;padding:0;list-style:none;display:flex;justify-content:center;gap:24px}\n.flow li{position:relative;display:grid;align-items:center;flex:1;min-width:0;padding-inline:5px}\n.flow li+li:before{content:'→';position:absolute;right:100%;width:24px;color:var(--ink)}\n.flow{container-type:inline-size}\n.nodes span,.flow ol:not(:has(li:nth-child(6))) li{min-height:clamp(40px,8cqi,68px)}\n.flow ol:has(li:nth-child(6)){flex-direction:column;gap:21px}\n.flow ol:has(li:nth-child(6)) li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n@container (max-width:520px){\n  .flow ol{flex-direction:column;gap:21px}\n  .flow li+li:before{content:'↓';bottom:100%;left:calc(50% - 12px);line-height:21px}\n}\ndetails{border-top:1px solid var(--rule)}\nsummary{padding:10px 0;cursor:pointer;font-weight:550}\ndetails[open]>*+*{margin-top:10px}\n@container (max-width:340px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr))}\n  .grid:has(>.metric:nth-child(3):last-child){grid-template-columns:1fr}\n}\n\n.stack{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:5px}\n.row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}\n.row>*{min-width:0;max-width:100%}\n.row>.stack{flex:1 1 132px}\n.row>.matrix{flex:1 1 56px}\n.row>small:last-child{margin-left:auto}\nhr{border:0;border-top:1px solid var(--rule);margin:0;width:100%}\nh3{margin:0;font-weight:650;font-size:16px;line-height:1.35}\n.badge{font-size:12px;font-weight:600;border-radius:20px;padding:2px 9px;width:fit-content;\n color:color-mix(in srgb,var(--ink) 70%,var(--fg));background:color-mix(in srgb,var(--ink) 14%,transparent)}\n.symbol{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;align-self:flex-start}\n.thumbnail{width:min(28%,118px);height:auto;max-height:100px;object-fit:contain;border-radius:10px}\n.stars,.ticks{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px}\n.stars span:nth-child(2){font-size:16px;color:transparent;background:linear-gradient(to right,var(--ink) var(--fill),var(--empty) var(--fill));background-clip:text}\n.ticks{grid-column:1/-1;justify-content:space-between;color:var(--sub);font-size:11px}\n.band.inline{display:grid;align-items:center;grid-template-columns:minmax(0,30%) 1fr minmax(26px,auto);gap:8px;font-size:13px}\n.band.inline>div:first-child{display:contents}\n.band.inline b{grid-column:3;grid-row:1;text-align:right}\n.band.inline .track{grid-column:2;grid-row:1;margin:0}\n.band.slim i{height:7px;border-radius:4px}\n.steps{list-style:none;margin:0;padding:0}\n.steps li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}\n.steps li+li{margin-top:18px}\n.steps li:not(:last-child):before{content:\"\";position:absolute;top:34px;bottom:-14px;left:16px;border-left:2px solid var(--rule)}\n.steps li>span:first-child{display:grid;place-items:center;border-radius:18px;height:30px;background:var(--empty);font-size:12px}\n.steps li>span.done{background:#087a77;color:white}\nfigure:has(>.network){container-type:inline-size;width:100%}\n.network{position:relative;isolation:isolate;display:grid;gap:clamp(30px,6cqi,48px);font-size:13px;text-align:center;line-height:1.35}\n.network:not(:has(>div:nth-of-type(4))) .vertex{min-height:clamp(44px,10cqi,80px)}\n.network svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:var(--sub);stroke-width:1.5;fill:none}\n.network.layers>div{display:flex;gap:clamp(7px,2cqi,16px);justify-content:center}\n.vertex{min-width:0;display:grid;gap:3px;align-content:center;padding:10px 4px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ink) 65%,var(--rule));background:color-mix(in srgb,var(--ink) 9%,var(--surface))}\n.layers .vertex{flex:1;max-width:62%}\n.network.hub{grid-template-columns:repeat(3,minmax(0,1fr));gap:5%;align-items:center}\n.hub>div:not(.vertex){display:grid;gap:24px}\n.hub path{stroke-dasharray:5 4}\n.hub>.vertex,.layers>div:first-of-type>.vertex:only-child{background:#275dd0;color:white;border:0}\n.hub>.vertex small,.layers>div:first-of-type>.vertex:only-child small{color:inherit}\n.matrix{text-align:center}\n.matrix>div{position:relative;aspect-ratio:1;max-width:170px;margin:auto}\n.matrix>div>div{position:absolute;display:grid;gap:2px}\n.matrix i{border-radius:2px}\n.matrix>div:has(>div+div)>div{gap:1px;border:1px solid var(--sub)}\n.matrix>div:has(>div+div) i{border-radius:0}\n\n.plane{position:relative;touch-action:none;margin:6px;aspect-ratio:2.3;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 10%);border:1px solid var(--rule)}\n.plane>div{position:absolute;bottom:0;left:0;background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}\n.plane>div:after{content:\"\";position:absolute;right:-6px;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--ink)}\n\n.scroll{overflow-x:auto;min-width:0}\n.comparison{min-width:0}\n.comparison input{height:34px;padding:6px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--rule);border-radius:8px;cursor:text}\n.comparison table{width:100%;border-collapse:collapse;font-size:13px}\n.comparison caption{text-align:start;padding:8px 0;font-weight:600}\n.comparison :is(td,th){padding:7px 10px;border-bottom:1px solid var(--rule);text-align:start;min-width:5em}\n.comparison thead,.comparison .selected{background:var(--surface)}\n.comparison .selected{box-shadow:inset 3px 0 var(--tone);font-weight:600}\nbutton[role=switch][aria-checked=true]{background:#15645f;color:white;border-color:#15645f}\n\n:where(main,section):has(>.iui-export){position:relative}\n:where(main,section):has(>.iui-export)>h2{padding-inline-end:94px}\n.iui-export{position:absolute;right:6px;top:6px;display:flex;gap:4px;opacity:.4;z-index:2}\n.iui-export:is(:hover,:focus-within){opacity:1}\n.iui-export button{padding:3px 7px;font-size:11px;border-radius:8px;background:var(--surface);color:var(--fg)}\n\n.checklist label{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:var(--surface);cursor:pointer}\n.checklist input{flex:none;width:18px;height:18px}\n.checklist input:checked+span{text-decoration:line-through;color:var(--sub)}\n.checklist [role=status],.pairs .row>small{margin-inline-start:auto;color:var(--sub)}\n.categories button{overflow-wrap:anywhere}\n.categories{grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:6px}\n.pair{padding:10px 12px;background:var(--surface);border-radius:9px;border-inline-start:3px solid transparent}\n.pair.changed{border-color:var(--tone)}\n.pair .grid{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));margin-top:4px}\n\nmain:has(>.tracker),section:has(>.tracker){gap:6px}\n.tracker{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:13px;line-height:1.4;\n  --t-needs:light-dark(#ae4208,#ffb66e);--t-prog:light-dark(#235fcc,#8cb9ff);--t-wait:light-dark(#995406,#ffbf63);\n  --t-plan:light-dark(#64549a,#c3b1f9);--t-done:light-dark(#14704c,#65d8a5);--t-cancel:var(--sub);\n  --t-mono:var(--font-mono,ui-monospace),Consolas,monospace}\n.tracker svg{width:14px;height:14px;flex:none;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n.tracker .s-needs_you{--ink:var(--t-needs)}.tracker .s-in_progress{--ink:var(--t-prog)}.tracker .s-waiting{--ink:var(--t-wait)}\n.tracker .s-planned{--ink:var(--t-plan)}.tracker .s-done{--ink:var(--t-done)}.tracker .s-canceled{--ink:var(--t-cancel)}.tracker .s-all{--ink:var(--fg)}\n.t-head{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}\n.t-scope,.t-head-meta,.t-flag,.t-meta,.t-tools,.t-filters,.t-top,.t-pill,.t-info,.t-foot,.t-bot-name{display:flex;align-items:center}\n.t-scope{gap:6px;font-size:12.5px;font-weight:550;color:var(--sub);min-width:0}\n.t-scope .t-ico{width:15px;height:15px}\n.t-head-meta{gap:8px;flex-wrap:wrap;margin-left:auto}\n.t-flag{gap:5px;font-size:11.5px;font-weight:600;color:var(--sub);padding:2px 8px;border-radius:6px;border:1px solid var(--rule);background:var(--surface);white-space:nowrap}\n.t-flag.has-needs{color:var(--t-needs);border-color:color-mix(in srgb,var(--t-needs) 40%,var(--rule));background:color-mix(in srgb,var(--t-needs) 10%,transparent)}\n.t-stamp{font-size:11.5px;color:var(--sub);white-space:nowrap}\n.t-meta{justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--sub)}\n.t-partial{font-size:11.5px;font-weight:550;color:var(--t-wait);padding:4px 8px;border-radius:6px;border:1px dashed color-mix(in srgb,var(--t-wait) 45%,var(--rule));background:color-mix(in srgb,var(--t-wait) 8%,transparent)}\n.t-tools{gap:6px;flex-wrap:wrap}\n.tracker .t-select,.tracker .t-search,.tracker .t-roster-btn{background:var(--bg);color:var(--fg);border:1px solid var(--rule);border-radius:7px;height:31px;padding:4px 8px;font:inherit;font-size:12px;min-width:0}\n.tracker .t-select{flex:1 1 120px;max-width:220px;cursor:pointer}\n.tracker .t-search{flex:2 1 140px;width:0;cursor:text}\n.tracker .t-roster-btn{flex:none;display:inline-flex;align-items:center;font-weight:550;white-space:nowrap}\n.tracker .t-roster-btn[aria-pressed=true]{background:var(--surface);color:var(--fg);border-color:var(--fg)}\n.t-filters{gap:4px;flex-wrap:wrap}\n.tracker button.t-chip{display:inline-flex;align-items:center;gap:5px;min-height:29px;padding:3px 8px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--sub);font-size:12px;font-weight:550;white-space:nowrap}\n.tracker button.t-chip:hover{background:var(--surface);color:var(--fg)}\n.tracker button.t-chip .t-chip-ico{color:var(--ink)}\n.tracker button.t-chip .t-num{font-size:11px;font-weight:620;line-height:16px;min-width:17px;padding:0 4px;border-radius:5px;text-align:center;background:color-mix(in srgb,currentColor 11%,transparent)}\n.tracker button.t-chip[aria-pressed=true]{background:var(--surface);color:var(--fg);border-color:var(--fg);font-weight:650}\n.tracker button.t-chip[aria-pressed=true]:not(.s-all){border-color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,var(--bg));color:var(--fg)}\n.t-strip{display:flex;gap:3px;height:5px}\n.t-strip i,.t-minibar i{background:var(--ink);border-radius:2px;transition:opacity .14s}\n.t-strip i.s-planned,.t-minibar i.s-planned{background:repeating-linear-gradient(90deg,var(--ink) 0 4px,transparent 4px 6px)}\n.t-strip i.s-waiting,.t-minibar i.s-waiting{background:repeating-linear-gradient(135deg,var(--ink) 0 3px,color-mix(in srgb,var(--ink) 45%,var(--bg)) 3px 6px)}\n.t-strip i.s-canceled,.t-minibar i.s-canceled{background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 5px)}\n.t-strip i.off{opacity:.18}\n.t-list{display:grid;grid-template-columns:minmax(0,1fr)}\n.tracker details.t-row{border-top:0;border-bottom:1px solid var(--rule);margin:0}\n.tracker details.t-row:first-child{border-top:1px solid var(--rule)}\n.tracker details.t-row[open]>*+*{margin-top:0}\n.tracker summary.t-sum{list-style:none;display:grid;grid-template-columns:46px minmax(0,1fr) auto 14px;align-items:center;gap:8px;padding:9px 4px;border-radius:6px;font-weight:400}\n.tracker summary.t-sum::-webkit-details-marker{display:none}\n.t-id{font:500 12px var(--t-mono);color:var(--sub);text-align:center;white-space:nowrap}\n.t-copy{display:grid;min-width:0;gap:2px}\n.t-top{gap:6px 8px;flex-wrap:wrap;min-width:0}\n.t-title{font-size:13.5px;font-weight:620;line-height:1.35;color:var(--fg);overflow-wrap:anywhere}\n.t-ref{font:500 11px/1.3 var(--t-mono);color:var(--sub);display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;border:1px solid var(--rule);background:var(--surface);max-width:100%;overflow-wrap:anywhere}\n.t-ref .t-ref-ico{width:11px;height:11px}\n.t-hint{font-size:12px;line-height:1.4;color:var(--sub);overflow-wrap:anywhere}\n.t-hint b{color:var(--fg);font-weight:600}\n.t-pill{justify-self:end;gap:5px;font-size:11.5px;font-weight:600;line-height:1.3;color:var(--ink);border-radius:6px;padding:3px 7px;white-space:nowrap;border:1px solid color-mix(in srgb,var(--ink) 35%,var(--rule));background:color-mix(in srgb,var(--ink) 9%,transparent)}\n.t-pill.s-needs_you{border-width:1.5px}\n.t-pill.s-waiting{border-style:dotted}\n.t-pill.s-planned,.t-pill.s-canceled{border-style:dashed}\n.t-pill .t-pill-ico{width:13px;height:13px}\n.t-twist{width:14px;height:14px;color:var(--sub);transition:transform .14s}\n.tracker details.t-row[open] .t-twist{transform:rotate(90deg)}\n.t-detail{margin:0 16px 10px 54px;border-left:2px solid var(--ink);padding:2px 0 2px 11px;font-size:12px;line-height:1.5;display:grid;gap:4px}\n.t-detail p{margin:0;overflow-wrap:anywhere}\n.t-detail .t-ev{color:var(--sub)}\n.t-lbl{color:var(--sub);font-weight:600}\n.t-info{flex-wrap:wrap;gap:3px 6px;font-size:11.5px;color:var(--sub)}\n.t-info b{color:var(--fg);font-weight:600}\n.tracker button.t-bot{width:100%;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:transparent;color:var(--fg);text-align:left;padding:9px 4px;display:grid;grid-template-columns:minmax(0,1fr) minmax(44px,22%) 26px 14px;align-items:center;gap:10px}\n.tracker button.t-bot:first-child{border-top:1px solid var(--rule)}\n.tracker button.t-bot:hover{background:var(--surface)}\n.t-bot-info{display:grid;min-width:0;gap:2px}\n.t-bot-name{gap:6px;flex-wrap:wrap}\n.t-paused{font-size:10.5px;font-weight:600;color:var(--sub);border:1px dashed var(--rule);border-radius:4px;padding:0 5px;line-height:1.5}\n.t-minibar{display:flex;gap:2px;height:5px}\n.t-bot-count{font-weight:650;text-align:right;font-variant-numeric:tabular-nums}\n.t-empty{padding:14px 4px;color:var(--sub);font-size:12.5px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}\n.t-foot{gap:6px;flex-wrap:wrap;padding-top:2px;font-size:11.5px;color:var(--sub)}\n.t-readout{margin-right:auto}\n.tracker .t-foot button{display:inline-flex;align-items:center;gap:4px;min-height:27px;padding:3px 9px;border-radius:7px;font-size:11.5px;background:var(--bg);color:var(--fg);border:1px solid var(--rule)}\n.tracker .t-foot button:hover:not(:disabled){background:var(--surface)}\n.t-note{font-size:11px;color:var(--sub)}\n@container (max-width:520px){\n  .tracker summary.t-sum{grid-template-columns:40px minmax(0,1fr) auto 13px;gap:6px;row-gap:3px;padding:8px 2px}\n  .t-copy{display:contents}\n  .t-id{grid-area:1/1;font-size:11.5px}\n  .t-top{grid-area:1/2}\n  .t-pill{grid-area:1/3;padding:2px 6px;font-size:11px}\n  .t-twist{grid-area:1/4}\n  .t-hint{grid-area:2/2/3/5}\n  .t-detail{margin:0 6px 9px 44px}\n  .tracker button.t-chip{padding:3px 6px;font-size:11.5px;gap:4px}\n}\n@container (max-width:360px){\n  .tracker summary.t-sum{grid-template-columns:36px minmax(0,1fr) 13px;gap:5px;row-gap:3px}\n  .t-id{grid-area:1/1;font-size:11px}\n  .t-top{grid-area:1/2}\n  .t-twist{grid-area:1/3}\n  .t-pill{grid-area:2/2/3/4;justify-self:start;font-size:11px;padding:2px 6px}\n  .t-hint{grid-area:3/2/4/4}\n  .t-detail{margin:0 4px 8px 39px}\n  .t-head-meta{margin-left:0}\n  .tracker button.t-bot{grid-template-columns:minmax(0,1fr) 26px 14px;gap:6px}\n  .t-minibar{display:none}\n}\n@media (prefers-reduced-motion:reduce){.tracker *{transition:none!important}}\n\n  :host{display:block;width:100%;container-type:inline-size;--background:transparent;--foreground:var(--dsw-alias-label-primary,inherit);\n    --muted-foreground:var(--dsw-alias-label-secondary,currentColor);\n    --muted:color-mix(in srgb,currentColor 7%,transparent);--border:color-mix(in srgb,currentColor 24%,transparent)}\n  button[aria-pressed=true]{background:#15645f;color:white;border-color:#15645f}\n  section{width:min(100%,65% + 220px,960px);margin-inline:auto;padding:clamp(8px,1.5cqi,16px);\n    gap:clamp(10px,1.2cqi,14px);font-size:clamp(14px,1.4cqi,16px)}\n  section>h2{font-size:1.2em}\n  section:has(>.iui-export[hidden])>h2{padding-inline-end:0}\n  section:has(.flow,.network){max-width:840px}\n  .flow,.network,figcaption{font-size:.9375em}\n  figure:has(>svg,>.plane){width:min(100%,640px);margin-inline:auto}\n",mount,evaluate,drawPlot,drawRelation,function registerUpdates(ctx,React,version,downloads){
   const name='dsh-intelligent-ui'
   const url='https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json'
   const prefix=name+':updates:'

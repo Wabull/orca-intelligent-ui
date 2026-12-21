@@ -3,7 +3,7 @@
   "name": "intelligent-ui",
   "displayName": "Intelligent UI",
   "version": "0.1.1",
-  "description": "Interactive diagrams, checklists, comparisons and charts inline in Antigravity conversations. Runs locally with 18 bundled templates.",
+  "description": "Interactive diagrams, task trackers, checklists, comparisons and charts inline in Antigravity conversations. Runs locally with 20 bundled templates.",
   "author": {
     "name": "lyh20073"
   },

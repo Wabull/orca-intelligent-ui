@@ -48,3 +48,20 @@ Use one UI root with a title. JSX here is data. Never include JS statements, pro
   <Comparison label="Two builds" columns="Metric|Previous|Current" rows="Time (s)|7|5;Checks|12|12" delta/>
 </UI>
 ```
+
+## Task and team trackers
+
+- `TaskTracker` displays a static, read-only task snapshot for a single bot (`mode="single"`, template `task-tracker`) or a whole team (`mode="team"`, template `team-tracker`). It never polls live sources, runs actions, or embeds clickable external URLs; place native links in the surrounding reply.
+- Required attributes: `scope`, `updated`, and `items` (up to 200 semicolon-separated rows / 36,864 chars, or `"none"` for a zero state). Each row uses pipe-separated fields: `id|status|title|outcome|owner|ref|next|evidence|workers` (3–9 fields; trailing optional fields may be omitted; escape literal `|` or `;` as `\|` or `\;`).
+- Allowed statuses: `needs_you`, `in_progress`, `waiting`, `planned`, `done`, `canceled`. Each task `#id` must be unique and is counted once even when `workers` (0–99) is greater than 1; active workers are summed separately. Exceeding input limits rejects clearly rather than silently dropping items; optional `total` (integer ≥ listed tasks) explicitly labels an incomplete scope when only a subset is supplied.
+- Team mode accepts `bots` (up to 64 semicolon-separated entries / 4,096 chars like `Studio;Archive|paused`, or `"none"`) and optional `pageSize` (1–50, default 7), adding bot selection, a Bots roster with empty/paused states, per-row owners, search, and paging (with first/last controls beyond 2 pages). General `Param` strings remain capped at 512 chars; larger bounds apply only to `Param`s bound exclusively to `TaskTracker` `items` or `bots`. Optional `labels` overrides the 6 pipe-separated status labels; `footnote` overrides the snapshot note; bare `search` enables search in single mode.
+
+```jsx
+<UI title="Studio · Tasks">
+  <TaskTracker
+    scope="Studio · Open + closed today"
+    updated="Example · 9:00 AM"
+    items="101|needs_you|Approve poster|Two drafts ready|Studio||Pick option A or B|Drafts uploaded|0;102|in_progress|Book room|Venue checking dates|Studio|Issue example/events#23|Confirm Friday slot|Two venues queried|2"
+  />
+</UI>
+```

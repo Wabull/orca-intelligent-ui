@@ -24,9 +24,9 @@ When useful, open the [index](references/use-cases/README.md) from this skill's 
 
 按需从技能资源目录读取[用途索引](references/use-cases/README.md)，条目相对索引定位。可自由组合、改写或跳过示例，没有匹配时自主设计。
 
-Use Checklist for independent local checks, Tabs for browsing and Comparison for two aligned alternatives. Keep the central comparison visible. Local clicks never submit a decision.
+Use Checklist for independent local checks, Tabs for browsing, Comparison for two aligned alternatives, and task-tracker / team-tracker for compact single-bot or whole-team task snapshots. Keep the central comparison visible. Local clicks never submit a decision, and native links belong in the surrounding reply.
 
-独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison。需要同时对照的结论保持同屏。图内操作不会提交任务或授权。
+独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison，单机器人或全团队任务进度快照用 task-tracker / team-tracker。需要同时对照的结论保持同屏。图内操作不会提交任务或授权，外部链接放在正文。
 
 ## 自定义图
 

@@ -58,7 +58,7 @@ function registerClient(bundle) {
     querySelector(selector){return this.children.find(el=>'.'+el.className===selector)},setAttribute(){},style:{},append(child){this.children.push(child)},addEventListener(){}})
   const react={useRef:()=>({current:{shadowRoot:root}}),useLayoutEffect:fn=>fn(),createElement:t=>t}
   const window={__ModuleLoader__:{load:e=>entry=e},addEventListener(){}}
-  const document={createElement:element,addEventListener(){},title:'DSH'}
+  const document={createElement:element,createElementNS:(_,tag)=>element(tag),addEventListener(){},title:'DSH'}
   runInNewContext(readFileSync(bundle,'utf8'),{window,document,TextEncoder})
   assert.equal(entry.id,'dsh-intelligent-ui')
   const plugin=entry.factory(name=>{assert.equal(name,'react');return react})
@@ -84,7 +84,7 @@ test('registered DSH fence renders with no Node globals',()=>{
   assert.equal(shown().textContent,undefined)
   Figure({code:'<UI title="T"><Row><Use id="heading" caption="Demo"/><Use id="metric" amount={3}/></Row></UI>'})
   assert.equal(shown().textContent,undefined)
-  for(const use of ['checklist','tabs','comparison']){
+  for(const use of ['checklist','tabs','comparison','task-tracker','team-tracker']){
     Figure({code:JSON.stringify({use})})
     assert.equal(shown().textContent,undefined)
   }
@@ -179,8 +179,8 @@ test('offline basic pack, legacy aliases and shared personal templates stay sepa
   const run=(script,args,input)=>JSON.parse(execFileSync(process.execPath,[script,...args],{env,input,encoding:'utf8',stdio:'pipe'}))
   const basic=run(orca,['--list'])
   assert.deepEqual(run(dsh,['--list']),basic)
-  assert.equal(basic.length,18)
-  for(const id of ['checklist','tabs','comparison'])assert(basic.some(item=>item.example.use===id))
+  assert.equal(basic.length,20)
+  for(const id of ['checklist','tabs','comparison','task-tracker','team-tracker'])assert(basic.some(item=>item.example.use===id))
   assert(basic.every(x=>x.tier==='basic'&&Object.keys(x.example.params).length))
   assert(basic.some(x=>x.example.use==='interval-relation'))
   assert(basic.some(x=>x.example.use==='ratio-product'))
