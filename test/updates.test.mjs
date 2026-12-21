@@ -67,7 +67,8 @@ test('DSH shows updates only in bundle details, confirms exact targets and limit
   t.after(()=>cleanup.forEach(f=>f()))
   const react={createElement:(tag,props,...children)=>({tag,props,children}),
     useState:f=>[state??f(),s=>state=s],useEffect:f=>{if(!state)cleanup.push(f())}}
-  const mount=()=>registerUpdates(ctx,react,'4.3.0')
+  const bar={hidden:false},downloads={visible:true,bars:new Set([bar])}
+  const mount=()=>registerUpdates(ctx,react,'4.3.0',downloads)
   mount()
   assert.equal(checks,0)
   const detail=(pkg=name,kind='bundle')=>Section({subject:{kind,pkg:{name:pkg,installed:true}}})
@@ -113,7 +114,15 @@ test('DSH shows updates only in bundle details, confirms exact targets and limit
   assert.equal(state.state,'source')
   assert(state.migration.includes(spec))
   target.update=true
-  controls().find(el=>el.tag==='input').props.onChange({target:{checked:true}})
+  const toggle=()=>controls().find(el=>el.props?.role==='switch').props
+  assert(toggle().checked)
+  for(const checked of [false,true]){
+    toggle().onChange({target:{checked}})
+    assert.equal(bar.hidden,!checked)
+    assert.equal(toggle().checked,checked)
+    assert.equal(values.get(name+':downloads'),checked?'on':'off')
+  }
+  controls().find(el=>el.tag==='input'&&!el.props.role).props.onChange({target:{checked:true}})
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(state.state,'restart')
   mount()

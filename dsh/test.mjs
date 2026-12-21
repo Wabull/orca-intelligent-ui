@@ -54,7 +54,8 @@ function registerClient(bundle) {
   let entry,shown
   const root={replaceChildren(...nodes){shown=nodes.at(-1)}}
   const fences=new Map()
-  const element=()=>({children:[],setAttribute(){},style:{},append(child){this.children.push(child)},addEventListener(){}})
+  const element=()=>({children:[],querySelectorAll(){return []},
+    querySelector(selector){return this.children.find(el=>'.'+el.className===selector)},setAttribute(){},style:{},append(child){this.children.push(child)},addEventListener(){}})
   const react={useRef:()=>({current:{shadowRoot:root}}),useLayoutEffect:fn=>fn(),createElement:t=>t}
   const window={__ModuleLoader__:{load:e=>entry=e},addEventListener(){}}
   const document={createElement:element,addEventListener(){},title:'DSH'}
@@ -75,6 +76,7 @@ test('registered DSH fence renders with no Node globals',()=>{
   assert.equal(Figure({streaming:true,code:'<UI'}),'span')
   Figure({code:'<UI title="T"><Text>ok</Text></UI>'})
   assert.equal(shown().textContent,undefined)
+  assert.equal(shown().querySelector('.iui-export').hidden,false)
   assert.equal(document.title,'DSH')
   Figure({code:'<UI title="Linked"><State name="n" initial={1}/><Toggle bind="n" label="Show"/><Use id="metric" amount={n*2}/></UI>'})
   assert.equal(shown().textContent,undefined)

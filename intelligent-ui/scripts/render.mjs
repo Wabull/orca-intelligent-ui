@@ -177,10 +177,10 @@ async function generate() {
   if(!standalone && process.env.ORCA_USER_DATA_PATH && dirname(dir)===join(process.env.ORCA_USER_DATA_PATH,'chat-scratch')){
     const {endpoint,withDownloads}=await import('./chat-download.mjs')
     const target=await endpoint(dir).catch(err=>console.error('Chat downloads unavailable:',err.message))
-    if(target)for(const page of pages){
-      const linked=withDownloads(page.html,page.file,target)
-      if(Buffer.byteLength(linked)<512000)page.html=linked
-      else console.error('Visual too large for chat downloads')
+    for(const page of pages){
+      const linked=target && withDownloads(page.html,page.file,target)
+      if(linked && Buffer.byteLength(linked)<512000)page.html=linked
+      else page.html=page.html.replace('</style>','.iui-export{display:none!important}main>h2{padding-inline-end:0}</style>')
     }
   }
   for (const {file,html} of pages) writeFileSync(join(dir,file),html,{flag:'wx'})

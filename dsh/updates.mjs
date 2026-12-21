@@ -1,9 +1,9 @@
 // This function is embedded in the browser bundle. Only DSH can apply an update.
-export function registerUpdates(ctx,React,version){
+export function registerUpdates(ctx,React,version,downloads){
   const name='dsh-intelligent-ui'
   const url='https://raw.githubusercontent.com/lyh20073/orca-intelligent-ui/main/dsh-index.json'
   const prefix=name+':updates:'
-  const snapshot={state:'idle',auto:false,busy:false}
+  const snapshot={state:'idle',downloads:downloads.visible,auto:false,busy:false}
   const listeners=new Set()
   const publish=changes=>{
     Object.assign(snapshot,changes)
@@ -90,6 +90,14 @@ export function registerUpdates(ctx,React,version){
       try{localStorage.setItem(prefix+'auto',auto?'on':'off');publish({auto});automatic()}
       catch{publish({state:'storage',auto:false})}
     }
+    const toggleDownloads=e=>{
+      const visible=e.target.checked
+      try{localStorage.setItem(name+':downloads',visible?'on':'off')}
+      catch{return publish({state:'storage'})}
+      downloads.visible=visible
+      for(const bar of downloads.bars)bar.hidden=!visible
+      publish({downloads:visible})
+    }
     const row={display:'flex',alignItems:'center',flexWrap:'wrap',gap:10}
     const muted={fontSize:'0.9em',opacity:0.72}
     const border='1px solid color-mix(in srgb, currentColor 16%, transparent)'
@@ -114,6 +122,8 @@ export function registerUpdates(ctx,React,version){
         ...versions.map(v=>h('div',{key:v.version,style:{...row,justifyContent:'space-between',borderBottom:border,padding:'10px 0'}},
           h('span',null,v.version),h('span',{style:muted},v.version===version?t('Current','当前版本'):
             v.compatibility.compatible?t('Compatible','兼容'):t('Incompatible','不兼容'),v.engines?.dsh?' · DSH '+v.engines.dsh:'')))),
+      h('label',{style:row},h('input',{type:'checkbox',role:'switch',checked:status.downloads,onChange:toggleDownloads}),
+        t('Show PNG / SVG download buttons','显示 PNG / SVG 下载按钮')),
       h('label',{style:row},h('input',{type:'checkbox',checked:status.auto,onChange:toggle,disabled:status.busy}),
         t('Auto-update stable releases','自动更新正式版'),
         h('span',{style:muted},t('On this client, at most once per day','仅此客户端，每天最多检查一次'))))

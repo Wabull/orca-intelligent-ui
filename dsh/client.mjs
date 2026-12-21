@@ -16,6 +16,8 @@ export function client(React,compile,templates,demos,aliases,css,mount,evaluate,
     if(Object.hasOwn(demos,id)) return compile(demos[id],spec.params)
     throw Error('Unknown template')
   }
+  const downloads={visible:true,bars:new Set()}
+  try{downloads.visible=localStorage.getItem('dsh-intelligent-ui:downloads')!=='off'}catch{}
   function Figure({code,streaming}) {
     const en=!!document.documentElement?.lang && !document.documentElement.lang.startsWith('zh')
     const ref=React.useRef(null)
@@ -28,7 +30,10 @@ export function client(React,compile,templates,demos,aliases,css,mount,evaluate,
       root.replaceChildren(style,content)
       try {
         const dispose=mount(parse(code),evaluate,drawPlot,drawRelation,content,false,undefined,en)
-        return ()=>{dispose();root.replaceChildren()}
+        const bar=content.querySelector('.iui-export')
+        bar.hidden=!downloads.visible
+        downloads.bars.add(bar)
+        return ()=>{downloads.bars.delete(bar);dispose();root.replaceChildren()}
       } catch(e) {
         content.setAttribute('role','status')
         content.textContent=(en?'Unable to display figure · ':'图解未能显示 · ')+String(e.message).slice(0,512)
@@ -40,6 +45,6 @@ export function client(React,compile,templates,demos,aliases,css,mount,evaluate,
   const name='conversation.chat.markdown.fence'
   return {inject:['slots'],apply(ctx){
     ctx.slots.inject(name,()=>ctx.slots.register({name,key:'intelligent-ui',id:'dsh-intelligent-ui/figure'},Figure))
-    ctx.inject?.(['remote','remote.pluginManager'],scope=>registerUpdates(scope,React,version))
+    ctx.inject?.(['remote','remote.pluginManager'],scope=>registerUpdates(scope,React,version,downloads))
   }}
 }

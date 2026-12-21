@@ -1,74 +1,85 @@
 import {createServer} from 'node:http'
 import {createHmac,randomBytes} from 'node:crypto'
-import {fork} from 'node:child_process'
-import {readFileSync,writeFileSync,lstatSync,renameSync} from 'node:fs'
-import {join} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {readFileSync,writeFileSync,lstatSync,renameSync,mkdirSync} from 'node:fs'
+import {join,basename} from 'node:path'
+import {homedir} from 'node:os'
+import {once} from 'node:events'
 
 const address='127.0.0.1'
 const sign=(key,input)=>createHmac('sha256',key).update(input).digest('hex')
 const marker='__IUI_SIGNATURE__'
+const folder=join(homedir(),'.agents','intelligent-ui')
+const config=join(folder,'orca-downloads.json')
+function settings(){
+  try{return JSON.parse(readFileSync(config,'utf8'))}
+  catch(e){if(e.code==='ENOENT')return {};throw e}
+}
 
-// Each chat owns a read-only loopback listener. Never serve an edited file or accept a path.
-export function serve(dir,key,port=0){
+// The plugin owns the listener. A short-lived chat command only signs the current figure.
+export function serve(root,key,port=0){
   const server=createServer((req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Referrer-Policy','no-referrer')
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     const reject=()=>res.writeHead(404).end()
-    if(req.method!=='GET'||req.headers.host!==address+':'+server.address().port)return reject()
-    if(req.url==='/ping'){timer.refresh();return res.end(sign(key,'ping'))}
-    const match=/^\/(ui-[0-9a-f-]{36}\.html)\/([a-f0-9]{64})\/(PNG|SVG)$/.exec(req.url)
+    if(req.method!=='GET'||req.headers.host!==address+':'+server.address()?.port)return reject()
+    if(req.url==='/ping')return res.end(sign(key,'ping'))
+    const match=/^\/([a-f0-9]{32})\/(ui-[0-9a-f-]{36}\.html)\/([a-f0-9]{64})\/(PNG|SVG)$/.exec(req.url)
     if(!match)return reject()
-    const [,file,sig]=match
-    try {
-      const path=join(dir,file),stat=lstatSync(path)
-      if(!stat.isFile()||stat.size>=512000)return reject()
+    const [,chat,file,sig]=match
+    try{
+      const dir=join(root,chat),path=join(dir,file),stat=lstatSync(path)
+      if(!lstatSync(dir).isDirectory()||!stat.isFile()||stat.size>=512000)return reject()
       const html=readFileSync(path,'utf8')
-      if(sign(key,file+html.replace(sig,marker))!==sig)return reject()
-      timer.refresh()
+      if(sign(key,chat+file+html.replace(sig,marker))!==sig)return reject()
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html)
     }catch{return reject()}
   })
-  const timer=setTimeout(()=>server.close(),4*3600000)
-  server.on('close',()=>clearTimeout(timer))
   return server.listen(port,address)
 }
 
-const self=fileURLToPath(import.meta.url)
-if(process.argv[1]===self && process.send){
-  process.once('message',({dir,key,port})=>{
-    const server=serve(dir,key,port)
-    server.on('listening',()=>process.send(server.address().port))
-  })
+export async function endpoint(dir){
+  const {port,key,enabled}=settings()
+  if(enabled===false)return null
+  const chat=basename(dir)
+  if(!/^[0-9a-f]{32}$/.test(chat)||!Number.isInteger(port)||port<1024||port>65535||!/^[a-f0-9]{64}$/.test(key))
+    throw Error('Open Intelligent UI in Orca to enable downloads')
+  const res=await fetch('http://'+address+':'+port+'/ping',{redirect:'error',signal:AbortSignal.timeout(1000)})
+  if(await res.text()!==sign(key,'ping'))throw Error('Download listener unavailable')
+  return {port,key,chat}
 }
 
-export async function endpoint(dir){
-  const path=join(dir,'.iui-download.json')
-  let key=randomBytes(32).toString('hex'),port=0
-  try{
-    const saved=JSON.parse(readFileSync(path,'utf8'))
-    if(Number.isInteger(saved.port)&&saved.port>=1024&&saved.port<65536&&/^[a-f0-9]{64}$/.test(saved.key)){
-      key=saved.key
-      port=saved.port
-      const res=await fetch('http://'+address+':'+port+'/ping',{redirect:'error',signal:AbortSignal.timeout(700)})
-      if(await res.text()===sign(key,'ping'))return {port,key}
-      port=0
+let listener
+export async function configureDownloads(enabled){
+  const saved=settings()
+  enabled??=saved.enabled!==false
+  const key=saved.key??randomBytes(32).toString('hex')
+  let port=saved.port??0
+  if(enabled && !listener?.listening){
+    const start=async port=>{
+      const server=serve(root,key,port)
+      await once(server,'listening')
+      return server
     }
-  }catch{}
-  const start=port=>new Promise((resolve,reject)=>{
-    const child=fork(self,[],{detached:true,windowsHide:true,stdio:'ignore',execArgv:[],env:{SystemRoot:process.env.SystemRoot}})
-    child.once('error',reject)
-    child.send({dir,key,port})
-    child.once('exit',()=>reject(Error('Download helper stopped')))
-    child.once('message',value=>{child.disconnect();child.unref();resolve(value)})
-  })
-  port=await start(port).catch(()=>start(0))
-  const temp=path+'.'+process.pid
-  writeFileSync(temp,JSON.stringify({port,key}),{mode:0o600,flag:'wx'})
-  renameSync(temp,path)
-  return {port,key}
+    const userData=process.env.ORCA_USER_DATA_PATH??join(process.env.APPDATA??process.env.XDG_CONFIG_HOME??
+      join(homedir(),process.platform==='darwin'?'Library/Application Support':'.config'),'orca')
+    const root=join(userData,'chat-scratch')
+    try{listener=await start(port)}
+    catch(e){if(e.code!=='EADDRINUSE')throw e;listener=await start(0)}
+    listener.unref()
+    port=listener.address().port
+  }
+  if(saved.enabled!==enabled||saved.port!==port||saved.key!==key){
+    mkdirSync(folder,{recursive:true})
+    const temp=config+'.'+randomBytes(8).toString('hex')
+    try{
+      writeFileSync(temp,JSON.stringify({enabled,port,key}),{mode:0o600,flag:'wx'})
+      renameSync(temp,config)
+    }catch(e){listener?.close();throw e}
+  }
+  if(!enabled && listener?.listening)listener.close()
+  return enabled
 }
 
 // Orca forwards only real HTTP link clicks. Replay changed controls in the browser, never in the host.
@@ -133,9 +144,9 @@ function chatDownload(base){
   requestAnimationFrame(()=>requestAnimationFrame(()=>buttons.find(b=>b.textContent===format)?.click()))
 }
 
-export function withDownloads(html,file,{port,key}){
-  const base='http://'+address+':'+port+'/'+file+'/'+marker+'/'
+export function withDownloads(html,file,{port,key,chat}){
+  const base='http://'+address+':'+port+'/'+chat+'/'+file+'/'+marker+'/'
   const end=html.lastIndexOf('</script>')
   const page=html.slice(0,end)+'\n;('+chatDownload+')('+JSON.stringify(base)+')\n'+html.slice(end)
-  return page.replace(base,()=>base.replace(marker,sign(key,file+page)))
+  return page.replace(base,()=>base.replace(marker,sign(key,chat+file+page)))
 }

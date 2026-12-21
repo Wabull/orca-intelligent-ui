@@ -35,21 +35,22 @@ This development build adds Checklist, Tabs and Comparison. See the [combined ex
 
 ## Language
 
-Use **Auto / 中文 / English** at the top of the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **18 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.
+Use **Auto / 中文 / English** under the gear in the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **18 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.
 
 Both skills include English instructions and an [English JSX guide](intelligent-ui/references/jsx.en.md). The longer Chinese reference, reply examples, DSH developer notes and raw bundled template labels remain in Chinese. For English chat labels, request custom JSX in English.
 
 ## New in 4.4
 
 - Plot snaps to nearby samples and reuses unchanged paths when the cursor moves. Try [Graph, Sequence, Bar, Area, Table, Toggle and linked Use inputs](test/fixtures/interactive.jsx). Dynamic numeric display inputs are read-only. Initial values and ranges remain static.
-- In Orca, expand the setup check above **Version & updates**. It checks Node and the installed skill, points you to the Inline visuals setting and lets you copy a test prompt. The Inline visuals setting must be checked manually.
-- Use **PNG** or **SVG** at the top right of a newly rendered figure to export its current view. PNG is recommended for slides. SVG uses foreignObject for HTML labels and controls. Open it in a compatible browser. In Orca chat, the link opens a signed local page in your browser and requests the download. If blocked, click the format again there. The per-chat service listens only on 127.0.0.1 and stops after four idle hours. Render a new figure if the link expires. Keep these URLs private.
+- In Orca, expand the setup check at the top of the sidebar. It checks Node and the installed skill, points you to the Inline visuals setting and lets you copy a test prompt. The Inline visuals setting must be checked manually.
+- Use **PNG** or **SVG** at the top right of a newly rendered figure to export its current view. PNG is recommended for slides. SVG uses foreignObject for HTML labels and controls. Open it in a compatible browser. In Orca chat, the link opens a signed local page in your browser and requests the download. If blocked, click the format again there. The plugin serves downloads only on 127.0.0.1. Keep the link private. If unavailable, open the sidebar and render again.
+- **Show PNG / SVG download buttons** is on by default. In Orca settings it controls the sidebar preview and new chat figures. Turning it off stops the download service. In DSH, use the switch in the installed plugin details.
 
 ## Updates
 
 Automatic updates are **off by default**. The option applies only to Intelligent UI. When enabled, each client checks on load and while open, at most once every 24 hours. Manual checks are always available.
 
-- **Orca** · Open **Version & updates** in the sidebar. **Check for updates** reads the latest stable GitHub release. **Update now** uses the Orca CLI for this plugin only. Use a version tag or the community catalog. Local folders need a one-time Git install. Orca keeps control of approvals, catalog timing and commit pins. After updating, reopen the panel. In automatic mode, known older shared skills are backed up and upgraded on open. In manual mode use **Set up chat**.
+- **Orca** · Open **Settings → Version & updates** in the sidebar. **Check for updates** reads the latest stable GitHub release. **Update now** uses the Orca CLI for this plugin only. Use a version tag or the community catalog. Local folders need a one-time Git install. Orca keeps control of approvals, catalog timing and commit pins. After updating, reopen the panel. In automatic mode, known older shared skills are backed up and upgraded on open. In manual mode use **Set up chat**.
 - **DeepSeek Harness** · Open **Plugins → Installed → dsh-intelligent-ui**. In **Version** below the source information, check for updates and expand the release history to see compatibility. Enable Custom Plugin Index and add the index below if needed. Confirm a manual update in place. DSH handles installation for compatible stable releases pinned to commits in this repository. Automatic updates are local to the client. Local links and TGZ files need a one-time switch to the indexed Git source. Older DSH builds without detail sections or the update API can still use the TGZ.
 
 ## DeepSeek Harness

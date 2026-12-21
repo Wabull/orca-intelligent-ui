@@ -7,6 +7,7 @@ import {join} from 'node:path'
 import {splitReply} from '../intelligent-ui/engine/reply.mjs'
 import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
+import {configureDownloads} from '../intelligent-ui/scripts/chat-download.mjs'
 import {deploy} from '../deploy.mjs'
 import {newer,updateOrca} from './updates.mjs'
 
@@ -27,6 +28,15 @@ export default function activate(orca) {
     try { return {ok:true,value:await fn(data)} }
     catch (e) {return {ok:false,error:e.message}}
   })
+  let downloads,downloadError
+  const ready=orca.host && configureDownloads().then(value=>{downloads=value},e=>{downloadError=e.message})
+  handle('downloads',async enabled=>{
+    if(typeof enabled!=='boolean')throw Error('Invalid preference')
+    await ready
+    downloads=await configureDownloads(enabled)
+    downloadError=undefined
+    return downloads
+  })
   let checking=false
   handle('updates',async ({action,expected}={})=>{
     if(!['check','install','auto'].includes(action))throw Error('action')
@@ -45,6 +55,11 @@ export default function activate(orca) {
     } finally {checking=false}
   })
   handle('catalog',async ({lang}={})=>{
+    await ready
+    if(downloads===undefined){
+      try{downloads=await configureDownloads();downloadError=undefined}
+      catch(e){downloadError=e.message;downloads=false}
+    }
     const skill=version()
     let retained=false
     if(skill && newer(manifest.version,skill) && await orca.settings?.get('autoUpdate')===true){
@@ -54,7 +69,7 @@ export default function activate(orca) {
     if(lang==='en')for(const item of items)if(item.tier==='basic')item.title=english[item.title]??item.title
     const node=await promisify(execFile)('node',['--version'],{timeout:3000,windowsHide:true})
       .then(({stdout})=>stdout.trim(),()=>null)
-    return {node,version:version(),retained,samples,enumLabels,items}
+    return {node,downloads,downloadError:downloadError??null,version:version(),retained,samples,enumLabels,items}
   })
   handle('preview',({id,sample,basic,params,lang})=>{
     if(sample && !samples.includes(id)) throw Error('Unknown example')
