@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "intelligent-ui",
   "name": "Intelligent UI",
-  "version": "4.4.0",
-  "description": "Interactive diagrams in Orca chat. Compose 15 reusable components, try 10 demos and share local templates with DeepSeek Harness. Install the shared skill from Set up chat.",
+  "version": "4.5.0",
+  "description": "Interactive diagrams in Orca chat. Compose 18 reusable components, try 10 demos and share local templates with DeepSeek Harness. Install the shared skill from Set up chat.",
   "license": "MIT",
   "homepage": "https://orca.dev/plugins/lyh20073/orca-intelligent-ui",
   "repository": "https://github.com/lyh20073/orca-intelligent-ui",
@@ -16,7 +16,7 @@
     {
       "path": "assets/shot-library-dark.png",
       "alt": "Intelligent UI English sidebar with Auto / Chinese / English switch, comparison scales preview, linked controls, and layered matrix decomposition",
-      "caption": "Bilingual sidebar, 15 basic components, and linked state",
+      "caption": "Bilingual sidebar, 18 basic components, and linked state",
       "theme": "dark"
     },
     {

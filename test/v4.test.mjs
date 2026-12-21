@@ -24,7 +24,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.4.0')
+    assert.equal(catalog.version,'4.5.0')
     assert.equal(catalog.downloadError,null)
     assert.equal(catalog.downloads,true)
     assert.equal((await methods.downloads('false')).ok,false)

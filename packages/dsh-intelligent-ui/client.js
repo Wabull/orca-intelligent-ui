@@ -8670,5 +8670,5 @@ return (function client(React,compile,templates,demos,aliases,css,mount,evaluate
     const timer=setInterval(automatic,86400000)
     return ()=>{disposed=true;clearInterval(timer);listeners.clear()}
   })
-},"4.4.0")
+},"4.5.0")
 }});

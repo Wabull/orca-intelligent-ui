@@ -10,14 +10,26 @@
       "title": "Intelligent UI",
       "author": "lyh20073",
       "description": {
-        "en": "Interactive diagrams in chat with 15 reusable components and 10 demos.",
-        "zh": "在聊天中操作图解，内置 15 个可组合组件和 10 个演示。"
+        "en": "Interactive diagrams in chat with 18 reusable components and 10 demos.",
+        "zh": "在聊天中操作图解，内置 18 个可组合组件和 10 个演示。"
       },
       "homepage": "https://github.com/lyh20073/orca-intelligent-ui#deepseek-harness",
       "repository": {
         "url": "https://github.com/lyh20073/orca-intelligent-ui"
       },
       "versions": [
+        {
+          "version": "4.5.0",
+          "publishTimestamp": 1797836012,
+          "engines": {
+            "dsh": ">=0.2.2-rc.2 <0.4.0-0"
+          },
+          "source": {
+            "type": "git",
+            "url": "https://github.com/lyh20073/orca-intelligent-ui",
+            "commit": "9c49906fb34dcaeb324de34e9f2e0f9cdf08e538"
+          }
+        },
         {
           "version": "4.4.0",
           "publishTimestamp": 1797801548,
