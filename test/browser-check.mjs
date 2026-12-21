@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
+import {appFixture} from './app-browser.mjs'
 
 function orca(...args) {
   const raw=execFileSync(process.env.ORCA_CLI_COMMAND || 'orca',[...args,'--json'],{encoding:'utf8',windowsHide:true,timeout:25000})
@@ -335,6 +336,14 @@ const renderer=process.argv[2]??'intelligent-ui/scripts/render.mjs'
 const page=orca('tab','create','--url','about:blank').browserPageId
 assert(page)
 try {
+  const card=join(dir,'mcp-app.html')
+  appFixture(card)
+  for(const width of [360,800]){
+    orca('viewport','--page',page,'--width',String(width),'--height','840','--scale','1')
+    orca('goto','--page',page,'--url',pathToFileURL(card).href+'?width='+width)
+    assert.equal(orca('eval','--page',page,'--expression','window.check').result,'passed')
+    console.log('Orca MCP app',width,'passed')
+  }
   const dsh=join(dir,'dsh.html')
   copyFileSync('packages/dsh-intelligent-ui/client.js',join(dir,'client.js'))
   writeFileSync(dsh,`<!doctype html><meta charset="utf-8"><article></article>

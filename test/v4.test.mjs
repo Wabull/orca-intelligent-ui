@@ -24,7 +24,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     activate({panels:{handle:(name,fn)=>methods[name]=fn}})
     assert.equal((await methods.install()).value,'Installed V4')
     const catalog=(await methods.catalog()).value
-    assert.equal(catalog.version,'4.5.2')
+    assert.equal(catalog.version,JSON.parse(readFileSync('orca-plugin.json','utf8')).version)
     assert.equal(catalog.downloadError,null)
     assert.equal(catalog.downloads,true)
     assert.equal((await methods.downloads('false')).ok,false)
@@ -147,7 +147,7 @@ test('basic references are bounded, scoped and available in an offline install',
     '<Icon name="unknown"/>','<Matrix label="bad" pattern="01|1"/>','<Matrix label="bad" pattern="01" layers={100}/>',
     '<Network layout="hub" label="n"><Node label="a"/></Network>','<Layer><Node label="a"/></Layer>',
     '<Stars label="bad" value={6}/>','<Band start={8} label="bad" value={3} max={10}/>',
-    '<State name="n" initial={0}/><Slider bind="n" label="n" min={0} max={10} ticks/>'
+    '<State name="n" initial={0}/><Slider bind="n" label="n" min={0} max={10} step={3} ticks/>'
   ]
   for(const fragment of bad)assert.throws(()=>compile(ui(fragment)),fragment)
   for(const width of [-1,0,1.5,12])assert.throws(()=>compile(readFileSync('intelligent-ui/basic/interval-relation.jsx','utf8'),{width}))

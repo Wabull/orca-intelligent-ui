@@ -262,7 +262,6 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
       }
       p.step ??= 1
       const steps = (p.max-p.min)/p.step
-      if(p.ticks && steps>7) fail('At most eight tick labels')
       const start = (initial[p.bind]-p.min)/p.step
       if (!(steps>=1 && steps<=1e6 && start>=0 && start<=steps+1e-7) ||
         [steps,start].some(v=>Math.abs(v-Math.round(v))>1e-7)) fail('Invalid range, step or initial value')

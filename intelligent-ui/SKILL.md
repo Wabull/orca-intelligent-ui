@@ -1,17 +1,22 @@
 ---
 name: intelligent-ui
-description: Orca 原生聊天专用图解。Only for Orca chats with ORCA_CHAT_SCRATCH_DIR.
+description: Orca 聊天专用交互图解。Prefer native visual_render cards in Orca chats, with a chat-local fallback.
 ---
 
 # Inline figures in Orca / 用图讲清问题
 
-仅在当前 Orca 聊天目录可用时启用内联图解。其他宿主使用各自的图解入口。每幅图只选一种调用方式，已获得指令就直接使用，不再通过其他工具重复生成。明确要求独立页面时仍可使用 --standalone。
+仅用于 Orca 聊天。先整理完整内容再渲染，每幅图只用一种方式，追问也一样。其他宿主使用各自的入口。明确要求独立页面时仍可使用 --standalone。
+
+**以最终答复为准。** 第一段直接回答问题。简报按主题给出关键事实、时间、数字与来源，分析写清依据、结论和局限。即使工具记录被折叠，读者也能读懂整份答复。不要用“见上方卡片”代替内容，不要汇报渲染过程、组件名或重试次数。不要把旧回答里的“待回传”等状态直接当成当前结果，无法复核时标明时间。
+
+- 单张辅助图优先用 visual_render。根据实际结果判断交付方式，不能凭工具名推断。返回卡片数据时由宿主挂在工具调用下，正文不重复生成。返回 ::orca-visual 时必须把指令原样放入最终正文对应段落，不能称为原生卡片。
+- 需要图文穿插的报告、分节多图或明确要求图在最终消息中时，工具调用下的卡片不能定位到正文。渲染前就选下方批量命令，完整草稿一次生成。按阅读顺序逐段核对每张图只出现一次、标题匹配、没有遗漏，保留图旁的分析和来源。不要另发预览。若没有可用的本会话目录，改用可用的工具并保持正文独立完整。
 
 For English conversations, use English labels, explanations, legends and units. On follow-ups too, illustrate relationships, flows, comparisons and parameter effects where a diagram saves reading. Respect text-only requests. Start with the answer, place each figure next to its explanation, and keep assumptions and limitations in prose. Never turn a figure into a request for approval.
 
 1. Use a small original figure or search built-ins with `node "$HOME/.agents/skills/intelligent-ui/scripts/render.mjs" --list`. Use a slider, toggle or linked views only when they reveal something. See the [English JSX guide](references/jsx.en.md) for validated examples, graphs, sequences, bars, tables and read-only inputs.
-2. Render before replying. For a single figure, pass one restricted UI or template JSON to visual_render if available. For multiple figures, write one UTF-8 draft inside the current ORCA_CHAT_SCRATCH_DIR with one fenced `ui` block per figure, then run `node "$HOME/.agents/skills/intelligent-ui/scripts/render.mjs" --reply --compact <draft-path>` once. Keep files confined to this chat.
-3. Insert each returned `::orca-visual` directive verbatim on its own line in order. Never show drafts or invent filenames. Correct a failed figure once, then fall back to prose. Save only generic, authorized parameterized templates without personal data.
+2. Write a self-contained answer with key findings, evidence and caveats. Never assume a tool call is visible. Prefer visual_render for a supporting figure. For interleaved reports or figures required inside the final message, use the batch command below once instead. Never generate both versions.
+3. Only if the tool returns a ::orca-visual directive, insert that exact directive on its own line. If unavailable, batch the remaining figures with render.mjs --reply --compact in this chat’s scratch directory. Never guess a directory or filename. Correct a failed figure once, then use prose. Save only authorized generic templates without personal data.
 
 图表支持 Graph、Sequence、Bar、Area、Table、Toggle 和 Use 只读数值联动，见 [JSX 语法](references/jsx.md)。
 
@@ -19,12 +24,12 @@ Design for the reader first. If the visual is clear, draw it directly. Consult t
 
 先理解问题，画法明确就直接绘制。选图或核对必要信息时可按需查阅[用途索引](references/use-cases/README.md)。允许跨场景组合、改写或原创。没有匹配或无法读取指南时，沿用通用绘图流程。
 
-**追问同样适用。** 仅有图时发前核对一次，每图对应本轮实际生成的 `::orca-visual` 指令，顺序一致。缺图先渲染，失败修正后最多重试一次，仍失败用文字。除非用户要源码，严禁发送 ui 围栏、JSX 或调用 JSON。不要为核对重读历史、重复查库或再问模型。
+失败只修正未成功的图，最多重试一次，仍失败用文字补足信息。除非用户要源码，严禁发送 ui 围栏、JSX 或调用 JSON。
 
 适用时直接做。先回答核心问题，再按读者的理解顺序解释。**写长回答前，逐个判断独立难点应该画什么，别让一张图替整篇回答交差。** 只要求“解释分析一下”、引用另一条会话、整理多项研究方案时也要这样做。
 
 1. 在脑中先排出各段要解答的具体问题。能看到“谁连谁、多少份、怎样移动、哪里合并、变化前后”的地方，优先用一幅就地的图承担解释。几个不同难点就分别画，相关前后对照尽量同屏。多个相关问题可以共享一幅图，但不能要求读者回开头切页。不要为了凑数给结论、风险、来源强加图。
-2. **本轮所有组件图合并调用一次 `--reply --compact`**。每个位置一个 ui 围栏，格式不明时参考[三图范例](references/reply.md)。先在一句话中交代对象，再给图，接着写图不能代替的因果、判断或边界。能读懂默认画面就不用指导点击。正文保留关键结论。
+2. 先交代对象，再给图，接着写图不能代替的因果、判断或边界。图文穿插见[批量范例](references/reply.md)。
 3. 交付前查整篇草稿。出现框线字符、空格排版的树、上下箭头串、`text` 伪图时改用下面的组件。遇到多张表，区分读者需要精确查数还是看关系。保留前者，后者换图。避免刚给完一张表又用柱状图复述相同数字。**只有一幅图且后面仍有多个结构或机制未画时，补齐这些位置再回复。** 一轮最多 8 幅，超出时合并同类对照，优先留给最难脑补的地方。
 4. 仅在用户要求字符图、纯文本或真实代码、当前缺少可用的聊天目录或受权限限制时保留必要的文本替代。简单问题直接用文字。用户明确要求的格式优先。
 
@@ -66,9 +71,9 @@ Use Checklist for independent local checks, Tabs for browsing and Comparison for
 
 ## 生成与展示
 
-通过插件启用 intelligent-ui MCP 时，单图可用 visual_render，查库用 visual_list。仅在此原生聊天的 MCP 继承了当前聊天目录时使用。若缺少目录或无法确认，改用本会话本地脚本，绝不指定、搜索或猜测其他聊天的路径。多图用下方批量命令。
+visual_render 的 source 传一幅受限 JSX 或模板 JSON（use 和可选 params），不加围栏。按需用 visual_list 查库。
 
-在可写的 `ORCA_CHAT_SCRATCH_DIR` 会话中，优先调用共享脚本。只需写一个 UTF-8 临时草稿，或直接用 UTF-8 标准输入，不动用户项目。用实际的技能绝对路径。
+正文内联或工具不可用时，将本轮剩余图解合并调用一次下方命令。只在可写的 ORCA_CHAT_SCRATCH_DIR 中写 UTF-8 临时草稿，或直接使用 UTF-8 标准输入。不搜索、猜测或复用其它会话的路径。
 
 ```powershell
 node "$HOME/.agents/skills/intelligent-ui/scripts/render.mjs" --reply --compact $draft
@@ -78,7 +83,9 @@ node "$HOME/.agents/skills/intelligent-ui/scripts/render.mjs" --reply --compact 
 
 单幅图可省略 `--reply --compact` 并输入一个 JSX 或 JSON 文件。没有内联能力时直接给出可独立理解的文字答案。若用户仍希望单独打开且允许写本地文件，使用 `--standalone <单图文件>`。
 
-## JSON 组合
+## 批量命令的旧版 JSON 格式
+
+以下格式完整支持于 render.mjs。原生卡片仅兼容其中的纯文本、metrics、fold 和普通 tabs，其他情况请用受限 JSX。
 
 根对象为 `{"title":"问题","body":[…],"source":"数据来源或假设（可省略）"}`。body 是非空数组，元素可以是纯文本或下列对象，允许嵌套。文本不解析 HTML。索引从 0 开始。
 

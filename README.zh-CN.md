@@ -1,8 +1,14 @@
 # Intelligent UI · Orca · DeepSeek Harness · Antigravity
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.5.2](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.2) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.6.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.6.0) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
+
+**Orca 4.6.0** 支持 MCP Apps。启用插件提供的 MCP 服务后，同一套插件会根据会话能力选择显示方式。
+
+- **Codex 和 Claude** 支持在工具调用下显示单张交互卡片。即使折叠工具，最终答复也会按技能指引保留关键结论和依据。
+- **正文穿插多张图** 时使用内联 HTML，让各图紧跟对应段落。Orca 会保留标题栏。
+- **Orca 内的 Antigravity** 在 Orca 1.4.316 上使用上述 HTML 方式。独立的 [Antigravity 桌面插件](#antigravity) 有自己的卡片入口。
 
 [▶ 在 B 站观看演示](https://www.bilibili.com/video/BV1RMU9zjEjR/) · [查看长对话原文](#deepseek-harness-长对话示例)
 
@@ -14,9 +20,9 @@
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
-| Orca | **4.5.2** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/Intelligent-UI-4.5.2.zip) | Orca 1.4.314+ |
+| Orca | **4.6.0** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/Intelligent-UI-4.6.0.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
-| Antigravity | **0.1.1** | [插件 ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/intelligent-ui-antigravity-0.1.1.zip) · [安装说明](#antigravity) | Antigravity App 2.34+ |
+| Antigravity | **0.1.1** | [插件 ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/intelligent-ui-antigravity-0.1.1.zip) · [安装说明](#antigravity) | Antigravity App 2.34+ |
 
 > 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
 
@@ -44,7 +50,7 @@
 
 - 拖动 Plot 时吸附最近的采样点。游标变化时复用未改变的曲线路径。参见[有向图、时序图、柱状与堆叠图、面积图、筛选表格、开关和 Use 联动示例](test/fixtures/interactive.jsx)。动态数值输入只读，初值和范围仍需静态指定。
 - Orca 侧边栏顶部可展开接入自检，查看 Node、共享技能版本，复制试玩提示词。内联显示开关需按提示手动核对。
-- 在 Orca 和 DeepSeek Harness 中，点 **PNG** 或 **SVG** 保存当前画面。新生成的 Orca 对话图解把下载按钮放在下方。推荐将 PNG 用于幻灯片。SVG 使用 foreignObject 保留控件和标签，需要兼容的浏览器。在 Orca 对话中，点击后会打开带签名的本机页面并请求下载。若浏览器拦截，请在页面上再点一次。插件仅监听 127.0.0.1。请勿分享下载地址。重启 Orca 后，请先打开一次 Intelligent UI 侧栏以启动下载服务。旧链接失效时请重新生成图解。
+- **PNG / SVG** 可保存当前画面。原生卡片仅在宿主支持文件保存且下载开关开启时显示按钮。Orca 的 HTML 图解通过浏览器访问带签名的本机下载链接，请勿分享链接。如果按钮缺失或链接失效，打开 Intelligent UI 侧栏启动下载服务，再重新生成图解。
 - 「显示 PNG / SVG 下载按钮」默认开启。Orca 设置中的开关控制侧栏预览和新生成的聊天图解，关闭后也会停止下载服务。DSH 在已安装插件详情页单独切换。
 
 ## 版本与更新
@@ -58,7 +64,7 @@
 
 在 [Antigravity 桌面端](https://antigravity.google/docs/mcp-apps/) 中，清单、分类切换和前后对照可以直接在回复中操作。CLI 和 IDE 显示文字摘要。插件通过本机 MCP 服务渲染，无需公网地址或 Orca。
 
-**安装**　[下载 Antigravity 0.1.1](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/intelligent-ui-antigravity-0.1.1.zip)，解压到 `intelligent-ui-antigravity-0.1.1` 文件夹。确认该目录下有 `plugin.json`，在其上级目录运行以下命令。需要 Antigravity CLI。
+**安装**　[下载 Antigravity 0.1.1](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/intelligent-ui-antigravity-0.1.1.zip)，解压到 `intelligent-ui-antigravity-0.1.1` 文件夹。确认该目录下有 `plugin.json`，在其上级目录运行以下命令。需要 Antigravity CLI。
 
 ```sh
 agy plugin validate ./intelligent-ui-antigravity-0.1.1 --strict
@@ -89,16 +95,16 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 
 ## Orca
 
-Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.5.2`，再升级共享技能。
+Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.6.0`，再升级共享技能。
 
-[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/Intelligent-UI-4.5.2.zip)
+[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/Intelligent-UI-4.6.0.zip)
 
-> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.5.2。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
+> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.6.0。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.5.2`）。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.6.0`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请展开顶部「使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
-4. 可选。在设置的 MCP servers → From plugins 中为对应 Agent 和工作区启用 intelligent-ui。先安装 V4 Skill，确保 Node 在 PATH。服务器只从本机共享目录启动，提供 visual_list 和 visual_render。没有继承 ORCA_CHAT_SCRATCH_DIR 时改用当前会话的脚本。不要手填其他会话的路径。多图使用 --reply。
+4. 在「设置 → 技能与 MCP → 来自插件」为目标智能体启用 Intelligent UI，确保 PATH 中有 Node，再新建聊天。保留内联可视化用于正文插图和兼容显示。无需重复添加服务器。
 
 <a id="recovery"></a>
 
@@ -134,8 +140,8 @@ node install.mjs --upgrade
 - 面板中可预览示例、导入已检查的通用 JSX、查看调用参数和移出本机模板。导入要求有 Param 和无敏感信息的示例值。仅使用小写字母开头的英文短名，可加数字和连字符。移出需再次确认，原文件保留为 .bak。
 - 试用「进阶 → 导入进阶组件 → 填入示例 → 存入进阶区」。在 ui 围栏中使用 `{"use":"project-progress","params":{"done":80}}`。选中本机组件，展开「导出组件」复制或另存 JSX。导出保留模板默认值，不包含滑块调整。分享前检查内容。完整示例见[分段图文](intelligent-ui/references/reply.md)。
 - 插件使用本机账户权限运行 Node 工作进程。共享 Skill 位于 `~/.agents/skills/intelligent-ui`，备份位于 `~/.agents/.orca-skill-backups`，本机模板位于 `~/.agents/intelligent-ui/components`，同一系统用户下跨会话可见。请勿导入对话原文、个人信息、脚本或私有数据。语法检查不能确保所有内容均已脱敏。
-- 页面自包含，交互状态不回传。聊天图留在当前聊天目录，仍可能随聊天分享。停用或卸载插件不会移除用户选择安装的 Skill、链接、备份和模板。需要彻底移除时检查这些路径并仅清理自己安装的副本。
-- 该社区项目独立于 Orca、DeepSeek 和 OpenAI。当前使用 Orca 的内联 HTML 能力，不修改消息流。测试脚本位于 `test/`，可通过根目录 `package.json` 的 `npm run build`、`npm test`、`npm run test:browser`、`npm run validate` 统一运行；更多开发和许可证说明见[英文说明](README.md)。
+- 页面自包含，交互状态不回传。HTML 图解留在当前聊天目录，仍可能随聊天分享。停用或卸载插件不会移除用户选择安装的 Skill、链接、备份和模板。需要彻底移除时检查这些路径并仅清理自己安装的副本。
+- 该社区项目独立于 Orca、DeepSeek 和 OpenAI。使用 Orca 的 MCP Apps 和内联 HTML 能力，不修改消息流。测试脚本位于 `test/`，可通过根目录 `package.json` 的 `npm run build`、`npm test`、`npm run test:browser`、`npm run validate` 统一运行；更多开发和许可证说明见[英文说明](README.md)。
 
 ## 引用与署名
 

@@ -398,7 +398,11 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
         const ticks=element(label,'span')
         ticks.className='ticks'
         ticks.setAttribute('aria-hidden','true')
-        for(let i=0;i<=Math.round((p.max-p.min)/p.step);i++) element(ticks,'span',format(p.min+i*p.step))
+        // Use evenly spaced, selectable ticks without changing the slider's precision.
+        const steps=Math.round((p.max-p.min)/p.step)
+        let intervals=Math.min(steps,7)
+        while(steps%intervals)intervals--
+        for(let i=0;i<=intervals;i++) element(ticks,'span',format(p.min+i*(steps/intervals)*p.step))
       }
       input.setAttribute('aria-label',p.label)
       input.oninput=()=>{

@@ -15,6 +15,10 @@ function settings(){
   catch(e){if(e.code==='ENOENT')return {};throw e}
 }
 
+export function downloadsEnabled(){
+  try{return settings().enabled!==false}catch{return false}
+}
+
 // The plugin owns the listener. A short-lived chat command only signs the current figure.
 export function serve(root,key,port=0){
   const server=createServer((req,res)=>{

@@ -18,10 +18,14 @@ export const files=[...Object.keys(legacy),
   ...readdirSync(join(source,'basic')).filter(f=>/^[a-z][a-z0-9-]{0,47}\.jsx$/.test(f)).sort().map(f=>'basic/'+f),
   'package.json','package-lock.json','references/jsx.md','references/jsx.en.md','references/reply.md',
   ...['compiler.mjs','export.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
-  'scripts/mcp.mjs','scripts/chat-download.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
+  'scripts/mcp.mjs','scripts/mcp-app.mjs','scripts/chat-download.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
+  '4.6.0':'88c8480c04e8da7242ff61ca980d6bcc7a86256fd7c2fd7e5642e7e813b57f97',
+  '4.6.0-rc.2':'0968b333b5680d39cb02caf39fd9f7231936a5a03e4b2ccecd814db9fb3b247a',
+  '4.6.0-rc.1':'3a20cac8620b2a73ba2d72604f4ad2e1ee18f70ea31b529d4903157bbbd82d8b',
+  '4.5.2':'7992c525a717c4bfcfe54509306eddf786d87886f9e94b035852758c3e7c02ee',
   '4.5.2-rc.2':'937e50a71e9f9b4a4e57b1074100775cd6ae9019740f2a6ede67b5a38a668bf7',
   '4.5.2-rc.1':'b0322de360fb6987cc9bc0af7c0f1ff5304999f265a020f76cddb83068639349',
   '4.5.1':'cef2a3967064fc55bc652c458d476cf8431e45f81664619f9cc64ad1a638c9ac',

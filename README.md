@@ -1,8 +1,14 @@
 # Intelligent UI · Orca · DeepSeek Harness · Antigravity
 
-[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.5.2](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.2) · [JSX reference](intelligent-ui/references/jsx.en.md)
+[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.6.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.6.0) · [JSX reference](intelligent-ui/references/jsx.en.md)
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
+
+**Orca 4.6.0** adds MCP Apps. Enable the bundled MCP server once and the plugin chooses a display mode for each chat.
+
+- **Codex and Claude** can show a single interactive card under the tool call. The skill asks the agent to keep key facts and evidence in the final answer even when tools are collapsed.
+- **Figures between paragraphs** use inline HTML so each diagram stays next to its explanation. Orca displays a title bar above each figure.
+- **Antigravity inside Orca** uses that HTML path on Orca 1.4.316. The standalone [Antigravity App plugin](#antigravity) has its own card support.
 
 [▶ Watch the demo on Bilibili](https://www.bilibili.com/video/BV1RMU9zjEjR/) · [See the full conversation](#deepseek-harness-chat-example)
 
@@ -14,9 +20,9 @@ All three hosts support [18 built-in components](intelligent-ui/basic). Orca and
 
 | Host | Current version | Download / Index | Host range |
 | --- | --- | --- | --- |
-| Orca | **4.5.2** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/Intelligent-UI-4.5.2.zip) | Orca 1.4.314+ |
+| Orca | **4.6.0** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/Intelligent-UI-4.6.0.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [Index](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
-| Antigravity | **0.1.1** | [Plugin ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/intelligent-ui-antigravity-0.1.1.zip) · [Setup](#antigravity) | Antigravity App 2.34+ |
+| Antigravity | **0.1.1** | [Plugin ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/intelligent-ui-antigravity-0.1.1.zip) · [Setup](#antigravity) | Antigravity App 2.34+ |
 
 > Try “Use Intelligent UI to show two intervals of length 4. Let me slide the second one to see the overlap and gap.”
 
@@ -44,7 +50,7 @@ All three plugins include English instructions and an [English JSX guide](intell
 
 - Plot snaps to nearby samples and reuses unchanged paths when the cursor moves. Try [Graph, Sequence, Bar, Area, Table, Toggle and linked Use inputs](test/fixtures/interactive.jsx). Dynamic numeric display inputs are read-only. Initial values and ranges remain static.
 - In Orca, expand the setup check at the top of the sidebar. It checks Node and the installed skill, points you to the Inline visuals setting and lets you copy a test prompt. The Inline visuals setting must be checked manually.
-- In Orca and DeepSeek Harness, use **PNG** or **SVG** to export the current view. In new Orca chats these buttons sit below the figure. PNG is recommended for slides. SVG uses foreignObject for HTML labels and controls. Open it in a compatible browser. In Orca chat, the link opens a signed local page in your browser and requests the download. If blocked, click the format again there. The plugin serves downloads only on 127.0.0.1. Keep the link private. After restarting Orca, open the Intelligent UI sidebar once to start downloads. Render a fresh figure if the old link is unavailable.
+- **PNG / SVG** exports the current view. Native cards show buttons when downloads are enabled and the host supports saving files. Orca HTML figures use a signed local link in your browser. Keep this link private. If buttons are missing or a link expires, open the Intelligent UI sidebar to start the download service and regenerate the figure.
 - **Show PNG / SVG download buttons** is on by default. In Orca settings it controls the sidebar preview and new chat figures. Turning it off stops the download service. In DSH, use the switch in the installed plugin details.
 
 ## Updates
@@ -58,7 +64,7 @@ Automatic updates are **off by default**. The option applies only to Intelligent
 
 Check off items, switch categories and filter differences directly in [Antigravity App](https://antigravity.google/docs/mcp-apps/) replies. The CLI and IDE receive a text summary. The bundled MCP server runs locally without a public endpoint or Orca.
 
-**Install** [Antigravity 0.1.1](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/intelligent-ui-antigravity-0.1.1.zip). Extract the ZIP into `intelligent-ui-antigravity-0.1.1` with `plugin.json` at its root. From the parent directory, run these commands with the Antigravity CLI.
+**Install** [Antigravity 0.1.1](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/intelligent-ui-antigravity-0.1.1.zip). Extract the ZIP into `intelligent-ui-antigravity-0.1.1` with `plugin.json` at its root. From the parent directory, run these commands with the Antigravity CLI.
 
 ```sh
 agy plugin validate ./intelligent-ui-antigravity-0.1.1 --strict
@@ -89,21 +95,21 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 
 ## Orca
 
-Windows users on 4.4.0 or 4.5.0 who see “Orca CLI unavailable” can install `lyh20073/orca-intelligent-ui@v4.5.2` from Git in Orca settings, then upgrade the shared skill.
+Windows users on 4.4.0 or 4.5.0 who see “Orca CLI unavailable” can install `lyh20073/orca-intelligent-ui@v4.6.0` from Git in Orca settings, then upgrade the shared skill.
 
-[Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/Intelligent-UI-4.5.2.zip)
+[Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/Intelligent-UI-4.6.0.zip)
 
-> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.5.2. New chat figures have responsive padding on all sides. Existing HTML stays unchanged. Sidebar previews work without the skill.
+> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.6.0. New chat figures have responsive padding on all sides. Existing HTML stays unchanged. Sidebar previews work without the skill.
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.5.2`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.6.0`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.5.2
+   orca plugin install lyh20073/orca-intelligent-ui@v4.6.0
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
 3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 18 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
-4. **Optional MCP.** After installing the v4 skill, enable intelligent-ui in Settings → MCP servers → From plugins for the desired agent and workspace. The local stdio server requires Node on PATH. It exposes `visual_list` and `visual_render`. Rendering needs a per-chat process with the current chat's inherited `ORCA_CHAT_SCRATCH_DIR`. For clients that filter environment variables or share a server across chats, use the skill's renderer in the current shell instead. Never supply another chat's directory.
+4. In **Settings → Skills & MCP → From plugins**, enable Intelligent UI for your agent. Make sure Node is on PATH and start a new chat. Keep Inline visuals enabled for in-text figures and fallback. No second server is needed.
 
 <a id="recovery"></a>
 

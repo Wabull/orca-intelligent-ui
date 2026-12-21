@@ -72,7 +72,7 @@ node $r --save my-component $genericJsxFile
 ```
 
 - Band 的 max 是参照值。inline 把数值放在条形右侧，slim 使用细条，cells 分格，fraction 显示分母，percent 显示百分比，rating 可提供固定等级文字。start 是从左起的偏移量，value 是长度。用 bind 代替 start 可拖动固定长度的区间，配套 Slider 的范围应在 0 到 max−value。两个等长区间相距 d 时，交集长度为 max(0,length-d)，间隙为 max(0,d-length)。不同起点与长度时，用 max(0,min(endA,endB)-max(startA,startB))。
-- Plane 的 bindX、bindY 绑定两个不同的滑块，横向和纵向映射各自滑块的最小值到最大值。label 解释两轴和色块。乘积、比例或其他关系用 Metric 与 Let 表达。Slider 的 ticks 显示最多 8 个刻度。
+- Plane 的 bindX、bindY 绑定两个不同的滑块，横向和纵向映射各自滑块的最小值到最大值。label 解释两轴和色块。乘积、比例或其他关系用 Metric 与 Let 表达。Slider 的 ticks 自动选取最多 8 个等距刻度，所有档位仍可选。
 - Stars 的 label 和 value 给出名称与 0–5 的评分。Steps 的每个直接子元素是一项，done 是已完成项数。用 Stack 组合标题与说明。
 - Network 必须给 label 解释连线。layout="hub" 时直接放 2–9 个 Node，第一个为中心，虚线表示关联。layout="layers" 时放 2–9 个 Layer，每层 1–4 个 Node。相邻层至少有一层为单节点，按自上而下的顺序进行分发或汇集。Node 必填 label，可加 detail、note、color。
 - Matrix 的 pattern 每行用 | 分隔，1–12 行、1–12 列等长。0 为空，1–5 为调色板编号。layers 为 1–6，重叠展示相同图案的层数。不要把重复图层当成不同的实测数据。用 label 和 Legend 说明取值含义。Row 内可用 Heading 加运算符串接多个点阵。
