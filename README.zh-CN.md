@@ -1,6 +1,6 @@
-# Intelligent UI · Orca & DeepSeek Harness
+# Intelligent UI · Orca · DeepSeek Harness · Antigravity
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.5.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.1) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.5.2](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.5.2) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
@@ -10,12 +10,13 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-两端共用 [18 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
+三端均可使用 [18 个基础组件](intelligent-ui/basic)。Orca 和 DeepSeek Harness 还提供 [10 个独立演示](examples) 和本机进阶模板库。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
-| Orca | **4.5.1** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.1/Intelligent-UI-4.5.1.zip) | Orca 1.4.314+ |
+| Orca | **4.5.2** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/Intelligent-UI-4.5.2.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
+| Antigravity | **0.1.1** | [插件 ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/intelligent-ui-antigravity-0.1.1.zip) · [安装说明](#antigravity) | Antigravity App 2.34+ |
 
 > 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
 
@@ -37,13 +38,13 @@
 
 点击 Orca 侧边栏右上角的齿轮，选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **18 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
 
-两端技能均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
+三个插件均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
 
 ## 预览与图片导出
 
 - 拖动 Plot 时吸附最近的采样点。游标变化时复用未改变的曲线路径。参见[有向图、时序图、柱状与堆叠图、面积图、筛选表格、开关和 Use 联动示例](test/fixtures/interactive.jsx)。动态数值输入只读，初值和范围仍需静态指定。
 - Orca 侧边栏顶部可展开接入自检，查看 Node、共享技能版本，复制试玩提示词。内联显示开关需按提示手动核对。
-- 在新生成图解右上角点 **PNG** 或 **SVG** 保存当前画面。推荐将 PNG 用于幻灯片。SVG 使用 foreignObject 保留控件和标签，需要兼容的浏览器。在 Orca 对话中，点击后会打开带签名的本机页面并请求下载。若浏览器拦截，请在页面上再点一次。插件仅监听 127.0.0.1。请勿分享下载地址。重启 Orca 后，请先打开一次 Intelligent UI 侧栏以启动下载服务。旧链接失效时请重新生成图解。
+- 在 Orca 和 DeepSeek Harness 中，点 **PNG** 或 **SVG** 保存当前画面。新生成的 Orca 对话图解把下载按钮放在下方。推荐将 PNG 用于幻灯片。SVG 使用 foreignObject 保留控件和标签，需要兼容的浏览器。在 Orca 对话中，点击后会打开带签名的本机页面并请求下载。若浏览器拦截，请在页面上再点一次。插件仅监听 127.0.0.1。请勿分享下载地址。重启 Orca 后，请先打开一次 Intelligent UI 侧栏以启动下载服务。旧链接失效时请重新生成图解。
 - 「显示 PNG / SVG 下载按钮」默认开启。Orca 设置中的开关控制侧栏预览和新生成的聊天图解，关闭后也会停止下载服务。DSH 在已安装插件详情页单独切换。
 
 ## 版本与更新
@@ -55,17 +56,18 @@
 
 ## Antigravity
 
-[Antigravity 桌面端](https://antigravity.google/docs/mcp-apps/) 2.34 及以上版本支持在对话中显示交互卡片，CLI 和 IDE 接收文字摘要。本地试用版通过插件自带的 MCP 服务渲染，不需要公网地址。在安装了 Node.js 22+ 与 Antigravity CLI 的环境中，从源码根目录执行以下命令。
+在 [Antigravity 桌面端](https://antigravity.google/docs/mcp-apps/) 中，清单、分类切换和前后对照可以直接在回复中操作。CLI 和 IDE 显示文字摘要。插件通过本机 MCP 服务渲染，无需公网地址或 Orca。
+
+**安装**　[下载 Antigravity 0.1.1](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/intelligent-ui-antigravity-0.1.1.zip)，解压到 `intelligent-ui-antigravity-0.1.1` 文件夹。确认该目录下有 `plugin.json`，在其上级目录运行以下命令。需要 Antigravity CLI。
 
 ```sh
-npm run build:antigravity
-agy plugin validate ./dist/antigravity-intelligent-ui --strict
-agy plugin install ./dist/antigravity-intelligent-ui
+agy plugin validate ./intelligent-ui-antigravity-0.1.1 --strict
+agy plugin install ./intelligent-ui-antigravity-0.1.1
 ```
 
-Orca 会话中，Antigravity 插件会隐藏图解工具并拒绝直接调用。Orca 自己的 MCP 服务只在当前聊天目录有效时提供工具。两端查库默认返回简表，传入 `query` 后显示匹配的参数示例。升级后，已打开的会话可能需要重启插件或新建对话。
+打开新对话，试问「用 Intelligent UI 做一张出行清单，车票已备好，证件和充电器还没装包。」勾选证件后，完成进度应从 1/3 变为 2/3。
 
-试试“用 Intelligent UI 做一个可勾选的出行清单”。[安装与卸载说明](antigravity/README.md)
+在 Orca 内调用 Antigravity 时，图解由 Orca 处理。Antigravity 插件检测到 Orca 会话后会隐藏工具并拒绝直接调用。升级后如仍使用旧版，请在插件管理中重启 `figures` 服务。[源码构建与卸载](antigravity/README.md)
 
 ## DeepSeek Harness
 
@@ -87,13 +89,13 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 
 ## Orca
 
-Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.5.1`，再升级共享技能。
+Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.5.2`，再升级共享技能。
 
-[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.1/Intelligent-UI-4.5.1.zip)
+[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.2/Intelligent-UI-4.5.2.zip)
 
-> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.5.1。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
+> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.5.2。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.5.1`）。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.5.2`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请展开顶部「使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在设置的 MCP servers → From plugins 中为对应 Agent 和工作区启用 intelligent-ui。先安装 V4 Skill，确保 Node 在 PATH。服务器只从本机共享目录启动，提供 visual_list 和 visual_render。没有继承 ORCA_CHAT_SCRATCH_DIR 时改用当前会话的脚本。不要手填其他会话的路径。多图使用 --reply。

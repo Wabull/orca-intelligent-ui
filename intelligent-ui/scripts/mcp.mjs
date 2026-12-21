@@ -46,7 +46,7 @@ function handle(req) {
   let result
   if(method==='initialize') result={
     protocolVersion:versions.includes(params?.protocolVersion)?params.protocolVersion:versions[0],
-    capabilities:active()?{tools:{}}:{},serverInfo:{name:'intelligent-ui',version:'4.5.2-rc.2'},
+    capabilities:active()?{tools:{}}:{},serverInfo:{name:'intelligent-ui',version:'4.5.2'},
     instructions:active()?'Use one renderer per figure, including follow-ups. Never share files between chats.':undefined
   }
   else if(method==='ping') result={}
