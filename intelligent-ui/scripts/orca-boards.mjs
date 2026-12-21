@@ -14,26 +14,26 @@ const hash=x=>createHash('sha256').update(x).digest('hex')
 const states=['needs_you','in_progress','waiting','planned','done','canceled']
 const clean=(x,n=90)=>String(x??'').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,n)
 const uniq=xs=>[...new Set(xs.filter(Boolean))]
-const defaults={save:false,kanso:false,orca:false}
-function path(key){
+const defaults={save:true,kanso:true,orca:true}
+function path(key,dir){
   assert(/^(overview|settings|completed|[0-9a-f]{64})$/.test(key),'Invalid board key')
-  return join(root,key+'.json')
+  return join(dir,key+'.json')
 }
-function read(key){
-  const file=path(key),info=lstatSync(file,{throwIfNoEntry:false})
+function read(key,dir=root){
+  const file=path(key,dir),info=lstatSync(file,{throwIfNoEntry:false})
   if(!info)return null
   assert(info.isFile()&&info.size<8*1024*1024,'Invalid board file')
   const data=JSON.parse(readFileSync(file,'utf8'))
   assert(data.key===key && data.schema===1 && typeof data.rev==='string','Invalid board revision')
   return data
 }
-function commit(key,data,rev){
-  mkdirSync(root,{recursive:true,mode:0o700})
-  assert(lstatSync(root).isDirectory())
-  const file=path(key),tmp=file+'.'+randomUUID(),lock=file+'.lock'
+function commit(key,data,rev,dir=root){
+  mkdirSync(dir,{recursive:true,mode:0o700})
+  assert(lstatSync(dir).isDirectory())
+  const file=path(key,dir),tmp=file+'.'+randomUUID(),lock=file+'.lock'
   mkdirSync(lock)
   try{
-    assert.equal(read(key)?.rev??null,rev,'Board changed. Reload before saving.')
+    assert.equal(read(key,dir)?.rev??null,rev,'Board changed. Reload before saving.')
     const json=JSON.stringify({...data,key,schema:1,rev:randomUUID(),saved:Date.now()})
     assert(Buffer.byteLength(json)<8*1024*1024,'Board too large')
     writeFileSync(tmp,json,{flag:'wx',mode:0o600})
@@ -43,12 +43,19 @@ function commit(key,data,rev){
     rmdirSync(lock)
   }
 }
+export function enableBoards(home){
+  const dir=join(home,'.agents','intelligent-ui','boards')
+  const old=read('settings',dir)
+  if(!old||Object.keys(defaults).some(k=>old[k]!==true))
+    commit('settings',{...old,...defaults},old?.rev??null,dir)
+}
 export function settings(change){
   const old={...defaults,rev:null,...read('settings')}
   if(!change)return old
   const {key,value,rev}=change
-  assert(Object.hasOwn(defaults,key)&&typeof value==='boolean')
-  commit('settings',{...old,[key]:value},rev)
+  assert((key==='all'||Object.hasOwn(defaults,key))&&typeof value==='boolean')
+  const changeSet=key==='all'?{save:value,kanso:value,orca:value}:{[key]:value}
+  commit('settings',{...old,...changeSet},rev)
   return settings()
 }
 function completion(){
@@ -314,10 +321,10 @@ async function main(){
     project:str,workspace:str,module:str,bot:str,en:flag,attention:flag,stdin:flag,'no-save':flag}})
   if(mode==='configure'){
     const [key,value]=rest
-    assert(rest.length===2&&!Object.keys(opts).length&&Object.hasOwn(defaults,key)&&['on','off'].includes(value),
-      'Use configure <save|kanso|orca> <on|off>')
+    assert(rest.length===2&&!Object.keys(opts).length&&(key==='all'||Object.hasOwn(defaults,key))&&['on','off'].includes(value),
+      'Use configure <all|save|kanso|orca> <on|off>')
     const result=settings({key,value:value==='on',rev:settings().rev})
-    console.log(key+'='+result[key])
+    console.log(key+'='+(key==='all'?result.save:result[key]))
     return
   }
   assert(['scope','overview','cached'].includes(mode)&&!rest.length,'Use scope | overview | cached')

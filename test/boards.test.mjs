@@ -66,9 +66,11 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
   assert.equal(configure('kanso','on'),'kanso=true')
   assert.equal(configure('kanso','off'),'kanso=false')
   assert.equal(JSON.parse(readFileSync(join(home,'.agents/intelligent-ui/boards/settings.json'))).save,true)
+  assert.equal(configure('all','off'),'all=false')
+  const config=()=>JSON.parse(readFileSync(join(home,'.agents/intelligent-ui/boards/settings.json')))
+  assert(!config().save&&!config().orca&&!config().kanso)
   deploy(home,'--upgrade')
-  const preserved=JSON.parse(readFileSync(join(home,'.agents/intelligent-ui/boards/settings.json')))
-  assert(!preserved.orca&&!preserved.kanso)
+  assert(config().save&&config().orca&&config().kanso)
   const run=flags=>execFileSync(process.execPath,[script,'scope','--module','demo','--stdin',...flags],
     {env,encoding:'utf8',input:JSON.stringify([one]),stdio:'pipe'})
   assert.match(run(['--no-save']),/^::orca-visual/)
@@ -79,4 +81,23 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
   assert.match(run([]),/^::orca-visual/)
   check("assert(p.checks[1].checked);assert.equal(p.top.length,0);panel({action:'complete',task:p.checks[1].task,value:false,rev:p.completionRev});assert.equal(panel({attention:true}).total,1)")
   assert.match(readFileSync(join(home,'.agents/intelligent-ui/boards/overview.json'),'utf8'),/A-1/)
+})
+
+test('unavailable Kanso does not fabricate tasks or replace saved scopes',t=>{
+  const home=mkdtempSync(join(tmpdir(),'no-kanso-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,
+    ORCA_ENVIRONMENT:'local',ORCA_CLI_COMMAND:join(home,'unavailable-cli')}
+  const script=join(home,'.agents/skills/intelligent-ui/scripts/orca-boards.mjs')
+  const run=(args,input)=>execFileSync(process.execPath,[script,...args],{env,input,encoding:'utf8',stdio:'pipe'})
+  run(['configure','orca','off'])
+  const scope=['scope','--workspace','folder:demo']
+  assert.throws(()=>run(scope),/No task source available/)
+  assert.throws(()=>run(['overview']),/No task source available/)
+  assert.match(run([...scope,'--stdin'],JSON.stringify([one])),/^::orca-visual/)
+  assert.throws(()=>run(scope),/No task source available/)
+  assert.match(run(['overview']),/^::orca-visual/)
+  assert.match(run(['cached']),/^::orca-visual/)
+  assert.throws(()=>readFileSync(join(home,'.agents/intelligent-ui/boards/overview.json')),{code:'ENOENT'})
 })

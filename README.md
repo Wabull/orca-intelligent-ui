@@ -8,15 +8,7 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 
 **Library** holds built-in and personal components. **Help** contains demos and preview recovery. **Settings** controls theme, language, downloads, setup and updates. Thanks to [@Wabull for PR #3](https://github.com/lyh20073/orca-intelligent-ui/pull/3), which contributed the single-agent and team trackers.
 
-**Local data**　A fresh shared skill installation enables snapshot saving, read-only Todo Kanso queries and Orca activity queries. Upgrades preserve existing choices. On upgrades without prior settings, these options stay off. Opening the sidebar reads saved snapshots. A task query checks available local sources and returns a summary to the current chat. Kanso requires access to `todos.list`. If a source is unavailable, you can supply verified tasks. Snapshots under `~/.agents/intelligent-ui/boards` include titles, status, next steps and brief evidence. You can archive or delete snapshots. Completion marks are stored separately and never written back to the source. Ask for a preview without saving to skip a single snapshot.
-
-After installing the shared skill, use individual commands in PowerShell or bash to disable features. Replace `off` with `on` to re-enable one. Disabling a feature keeps existing data.
-
-```sh
-node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure save off
-node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure kanso off
-node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure orca off
-```
+**Local data**　Each shared skill installation or upgrade enables snapshot saving, read-only Todo Kanso queries and Orca activity queries. [Disable them from the installation guide](#turn-off-task-board-features). Opening the sidebar reads saved snapshots. A task query checks available local sources and returns a summary to the current chat. Kanso requires access to `todos.list`. If a source is unavailable, you can supply verified tasks. Snapshots under `~/.agents/intelligent-ui/boards` include titles, status, next steps and brief evidence. You can archive or delete snapshots. Completion marks are stored separately and never written back to the source. Ask for a preview without saving to skip a single snapshot.
 
 **Orca 4.8.0** puts diagrams in the final reply by default. Codex and Claude can generate 1–8 independent figures in one batch and place each beside the paragraph it explains.
 
@@ -126,6 +118,18 @@ Windows users on 4.4.0 or 4.5.0 who see “Orca CLI unavailable” can install `
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Settings → Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
 3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 20 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
 4. Optionally enable Intelligent UI in **Settings → Skills & MCP → From plugins**. Inline batch rendering works without MCP.
+
+### Turn off task board features
+
+Every install, upgrade (including automatic shared skill upgrades) or reinstall of the shared skill enables local snapshot saving, Todo Kanso queries and Orca activity queries. To turn all three off after installation, run this in PowerShell or bash.
+
+```sh
+node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure all off
+```
+
+Replace `all` with `save`, `kanso` or `orca` to disable one feature. Use `on` to enable it again. Opening the panel keeps your choices. Disabling features leaves existing snapshots intact.
+
+**Todo Kanso is optional.** Without its `todos.list` endpoint, live Kanso tasks are unavailable. The overview can summarize saved scopes, and agents can supply verified tasks. With neither, the query reports missing data. Diagrams work independently.
 
 <a id="recovery"></a>
 

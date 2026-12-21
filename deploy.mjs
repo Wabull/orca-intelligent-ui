@@ -1,8 +1,10 @@
-import { copyFileSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,renameSync,writeFileSync } from 'node:fs'
-import { createHash,randomUUID } from 'node:crypto'
+import { copyFileSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,renameSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname,join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+
+import {enableBoards} from './intelligent-ui/scripts/orca-boards.mjs'
 
 const source=fileURLToPath(new URL('./intelligent-ui/',import.meta.url))
 const legacy={
@@ -22,7 +24,7 @@ export const files=[...Object.keys(legacy),
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
-  '4.8.0':'077875d197c7422265857fd8fefdedef9e0a8acdbb67bc4086700903cfd23937',
+  '4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823',
   '4.8.0-rc.3':'b7a91ceb3b3f45fb0cdb60e8c5e918de26a49caed48e98518e728309d69f4cb0',
   '4.8.0-rc.2':'1339b0e603305978dba10e00e489b2007b9e54617924da76b72488e8fe47093a',
   '4.8.0-rc.1':'29bbf09c16e389e16ec9b945e8493f3439b6f9117f33227288df6846123c39b3',
@@ -96,7 +98,10 @@ export function deploy(home,action) {
   if(current) {
     const matches=manifest=>Object.keys(current).length===Object.keys(manifest).length &&
       Object.entries(manifest).every(([f,h])=>current[f]===h)
-    if (matches(expected)) return 'Kept'
+    if (matches(expected)) {
+      if(!rollback)enableBoards(home)
+      return 'Kept'
+    }
     assert(from || matches(legacy) || matches(release),'Different installed files. Original retained.')
     assert(rollback || action==='--upgrade','Earlier release detected. Run node install.mjs --upgrade')
   }
@@ -120,21 +125,19 @@ export function deploy(home,action) {
     }
     assert.deepEqual(inventory(saved),current)
   }
-  // Only a first shared-skill install opts in. Upgrades without settings stay off.
-  const boards=join(home,'.agents','intelligent-ui','boards')
-  if(!current&&!rollback&&!lstatSync(boards,{throwIfNoEntry:false})){
-    mkdirSync(boards,{recursive:true,mode:0o700})
-    writeFileSync(join(boards,'settings.json'),JSON.stringify({
-      schema:1,key:'settings',rev:randomUUID(),saved:Date.now(),save:true,kanso:true,orca:true
-    }),{flag:'wx',mode:0o600})
-  }
   const previous=join(temp,'previous')
   if(current) {
     assert.deepEqual(inventory(shared),current,'Concurrent change, installation cancelled')
     renameSync(shared,previous)
   }
-  try { renameSync(stage,shared) }
+  let installed=false
+  try {
+    renameSync(stage,shared)
+    installed=true
+    if(!rollback)enableBoards(home)
+  }
   catch(err) {
+    if(installed)renameSync(shared,stage)
     if (current) renameSync(previous,shared)
     throw err
   }

@@ -8,15 +8,7 @@
 
 「组件」收录基础和个人组件。「帮助」提供交互示例和代码预览。「设置」管理主题、语言、下载、接入与更新。感谢 [@Wabull 的 PR #3](https://github.com/lyh20073/orca-intelligent-ui/pull/3) 提供单任务和团队追踪组件。
 
-**本机数据**　首次全新安装共享技能时默认开启快照保存、Todo Kanso 只读查询及 Orca 工作状态读取。升级保留已有选择，旧版没有配置时保持关闭。打开侧栏只读取已有快照。发起任务查询时，工具尝试访问本机可用的来源，查询摘要会进入当前对话。Kanso 需要可用的 `todos.list` 接口，来源不可用时可提供已核实的任务。任务标题、状态、下一步和简要依据保存在 `~/.agents/intelligent-ui/boards`。可归档或删除快照。本机勾选独立保存，不回写原任务。单次跳过快照保存请说「这次不保存」。
-
-安装共享技能后，可在 PowerShell 或 bash 中按需逐项关闭。将 `off` 改成 `on` 可重新开启。关闭不会清除已有记录。
-
-```sh
-node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure save off
-node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure kanso off
-node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure orca off
-```
+**本机数据**　每次安装或升级共享技能时开启快照保存、Todo Kanso 只读查询及 Orca 工作状态读取。[安装说明提供关闭命令](#关闭任务看板的数据读取与保存)。打开侧栏只读取已有快照。发起任务查询时，工具尝试访问本机可用的来源，查询摘要会进入当前对话。Kanso 需要可用的 `todos.list` 接口，来源不可用时可提供已核实的任务。任务标题、状态、下一步和简要依据保存在 `~/.agents/intelligent-ui/boards`。可归档或删除快照。本机勾选独立保存，不回写原任务。单次跳过快照保存请说「这次不保存」。
 
 **Orca 4.8.0** 默认把图解放回最终答复。Codex 和 Claude 可按段落分别插图，一次批量生成 1–8 张独立图，不必把不同问题合进同一卡片。
 
@@ -121,6 +113,18 @@ Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orc
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请打开「帮助 → 使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在「设置 → 技能与 MCP → 来自插件」启用 Intelligent UI。正文批量插图无需 MCP 服务。
+
+### 关闭任务看板的数据读取与保存
+
+每次安装、升级（含自动升级）或重装共享技能都会开启本机快照保存、Todo Kanso 只读查询与 Orca 工作状态读取。安装后可在 PowerShell 或 bash 中执行以下命令，一次关闭三项。
+
+```sh
+node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure all off
+```
+
+将 `all` 换成 `save`、`kanso` 或 `orca` 即可单独关闭对应功能。将 `off` 换成 `on` 可重新开启。日常打开面板会保留选择，关闭不会删除已有快照。
+
+**Todo Kanso 为可选依赖。** 没有可用的 `todos.list` 接口时，不能读取实时 Kanso 任务。总览仍可汇总已保存的分项，Agent 也可提供已核实的任务。两者都没有时会提示缺少数据。普通图解不受影响。
 
 <a id="recovery"></a>
 
