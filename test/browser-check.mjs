@@ -366,8 +366,9 @@ async function checkTrackerSettings(page,dir){
     window.orca={locale:'en',settings:{get:async key=>key==='language'?language:key==='theme'?theme:false,
       set:async(key,value)=>{if(key==='language')language=value;if(key==='theme')theme=value}},plugin:{request:async(name,data)=>{
       let value
-      if(name==='catalog')value={node:'v22.0.0',version:'4.8.0-rc.2',samples:[],enumLabels:[],trackerPreferences:snapshot(),
+      if(name==='catalog')value={node:'v22.0.0',version:'4.8.0-rc.3',samples:[],enumLabels:[],trackerPreferences:snapshot(),
         items:items.filter(item=>item.example.use==='team-tracker'?values.teamTaskTracker:item.example.use==='task-tracker'?values.singleTaskTracker:true)}
+      if(name==='boards'&&Object.values(data).includes(undefined))throw Error('input: Invalid input')
       if(name==='boards')value={stamp:'a',scopes:[],errors:0,enabled:true}
       if(name==='preview')value={page:${JSON.stringify(ordinary)},source:''}
       if(name==='trackerPreferences'){values[data.key]=data.value;value=snapshot()}
@@ -381,6 +382,7 @@ async function checkTrackerSettings(page,dir){
   }throw Error('Tracker settings did not update')})()`)
   orca('goto','--page',page,'--url',pathToFileURL(fixture).href)
   assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('20')"),'passed')
+  assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('No snapshot')"),'passed')
   orca('click','--page',page,'--selector','#gear')
   assert.equal(evalPage("document.querySelectorAll('#optsave,#optkanso,#optorca').length"),'0')
   for(const mode of ['dark','light']){
@@ -395,7 +397,16 @@ async function checkTrackerSettings(page,dir){
   evalPage("const lang=document.getElementById('language');lang.value='zh';lang.dispatchEvent(new Event('change'))")
   assert.equal(evalWait("document.querySelector('#teamTaskTrackerLabel').textContent==='团队任务追踪'"),'passed')
   orca('click','--page',page,'--selector','#back')
-  evalPage("const orig=orca.plugin.request;orca.plugin.request=async(n,d)=>n==='boards'?{ok:true,value:{stamp:'a',scopes:[],errors:0,enabled:true}}:orig(n,d)")
+  evalPage("const orig=orca.plugin.request;let copiedText='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{copiedText=text}}});orca.plugin.request=async(n,d)=>{if(n==='boards')throw Error('input: Invalid input');return orig(n,d)}")
+  for(const [tab,word] of [['scopes','当前工作区'],['overview','所有项目']]){
+    evalPage("document.getElementById('"+tab+"').click()")
+    assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('Invalid input')"),'passed')
+    evalPage("document.getElementById('boardCopy').click()")
+    assert.equal(evalWait("copiedText.includes('"+word+"')&&copiedText===document.getElementById('boardPrompt').textContent"),'passed')
+  }
+  evalPage("navigator.clipboard.writeText=async()=>{throw Error('blocked')};document.execCommand=()=>false;document.getElementById('boardCopy').click()")
+  assert.equal(evalWait("getSelection().toString()===document.getElementById('boardPrompt').textContent && document.getElementById('copyResult').textContent.includes('Ctrl+C')"),'passed')
+  evalPage("orca.plugin.request=orig")
   for(const tab of ['scopes','overview']){
     orca('click','--page',page,'--selector','#'+tab)
     assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('还没有快照')"),'passed')
@@ -408,6 +419,7 @@ async function checkTrackerSettings(page,dir){
     orca('viewport','--page',page,'--width',String(width),'--height','850','--scale','1')
     for(const tab of ['scopes','overview']){
       evalPage("document.getElementById('"+tab+"').click()")
+      if(tab==='scopes')assert.equal(evalWait("document.getElementById('boardPrompt').textContent.includes('Workspace')"),'passed')
       assert.equal(evalWait("document.querySelector('main .tracker') && document.documentElement.scrollWidth<=innerWidth+1"),'passed')
     }
   }

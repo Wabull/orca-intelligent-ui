@@ -58,7 +58,13 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help ol{padding-left:20px;margin:0 0 10px}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
-#board{margin:8px 0 12px;overflow-wrap:anywhere}#boardBar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#board button{font-size:12px;padding:5px 9px}#boardBar [aria-pressed=true]{background:var(--chart-1);color:white}#boardInfo{font-size:12px;color:var(--sub);line-height:1.65}#boardTop{padding-left:20px}#board select{margin-bottom:6px}#board select[hidden],#board[hidden],[hidden]{display:none!important}#boardPager{text-align:center}#boardTop li{margin-bottom:6px}#boardTop:empty{display:none}nav{gap:3px}nav button{font-size:12px}
+#board{margin:8px 0 12px;overflow-wrap:anywhere}#question{background:var(--surface);border-radius:10px;padding:10px 12px;margin:10px 0}
+#question .row{justify-content:space-between;align-items:center}
+#boardPrompt{margin:6px 0 0;line-height:1.6;user-select:text;cursor:text}
+#boardCopy{color:var(--accent)}
+#copyResult{display:block;margin-top:5px}
+#copyResult:empty{display:none}
+#boardBar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#board button{font-size:12px;padding:5px 9px}#boardBar [aria-pressed=true]{background:var(--chart-1);color:white}#boardInfo{font-size:12px;color:var(--sub);line-height:1.65}#boardTop{padding-left:20px}#board select{margin-bottom:6px}#board select[hidden],#board[hidden],[hidden]{display:none!important}#boardPager{text-align:center}#boardTop li{margin-bottom:6px}#boardTop:empty{display:none}nav{gap:3px}nav button{font-size:12px}
 html,body{height:100%}
 body{display:flex;flex-direction:column;padding:0;--accent:color-mix(in srgb,var(--fg) 35%,#13aa91);--wash:color-mix(in srgb,var(--accent) 13%,var(--bg))}
 body[data-theme=dark]{color-scheme:dark;--bg:#15181e;--fg:#f0f4f8;--accent:#60dec5}
@@ -112,7 +118,7 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <p id="tryResult" role="status"></p></details>
 <details id="setup"><summary id="setupTitle"></summary>
 <p id="note"></p><button id="install"></button><p id="next"></p></details>
-<div id="updates"><small>Intelligent UI v4.8.0-rc.2</small>
+<div id="updates"><small>Intelligent UI v4.8.0-rc.3</small>
 <div class="row"><h3 id="updateTitle"></h3><button id="checkVersion"></button></div>
 <p id="updateResult" role="status"></p><button id="updateNow" hidden></button>
 <code id="switchSource" hidden></code>
@@ -140,7 +146,11 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <button id="backHelp" hidden></button>
 <div class="switch" id="views"><button id="overview"></button><button id="scopes"></button></div>
 <section id="board" hidden>
-<div id="boardBar"><button id="boardCopy"></button><button id="historyView"></button><button id="attention"></button><button id="archiveScope"></button><button id="deleteScope"></button></div>
+<div id="question">
+<div class="row"><strong id="questionTitle"></strong><button id="boardCopy"></button></div>
+<p id="boardPrompt" tabindex="0"></p><small id="copyResult" role="status"></small>
+</div>
+<div id="boardBar"><button id="historyView"></button><button id="attention"></button><button id="archiveScope"></button><button id="deleteScope"></button></div>
 <select id="scopePicker"></select>
 <select id="projectPicker"></select>
 <p role="status" id="boardInfo"></p>
@@ -211,7 +221,7 @@ const labels={
   importHelp:['Personal → Import a template → Fill example → Save to Personal. Then ask the agent to show 80% using project-progress.','切到「个人」，打开「导入个人组件 → 填入示例 → 存入个人区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「个人」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.8.0-rc.2. Check Inline visuals, then try the prompt in a new chat.','点「刷新」在设置中确认 Skill 4.8.0-rc.2。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.8.0-rc.3. Check Inline visuals, then try the prompt in a new chat.','点「刷新」在设置中确认 Skill 4.8.0-rc.3。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
@@ -436,7 +446,9 @@ async function showBoard(previous){
   $('boardInfo').textContent=t('Reading snapshots…','正在读取快照…')
   for(const id of ['usage','export','items','description','remove','boardPager','projectPicker','scopePicker','archiveScope','deleteScope'])$(id).hidden=true
   $('boardTop').replaceChildren()
-  $('boardCopy').disabled=true
+  $('questionTitle').textContent=team?t('Overview prompt','总览提问'):t('Scope prompt','分项提问')
+  $('copyResult').textContent=''
+  $('boardPrompt').textContent=boardPrompt(team)
   $('boardCopy').textContent=t('Copy prompt','复制提问')
   $('historyView').textContent=team?(cached?t('Last scan','最近扫描'):t('Saved only','汇总分项')):(archived?t('Active','当前'):t('Archive','已归档'))
   $('historyView').setAttribute('aria-pressed',String(team?cached:archived))
@@ -449,11 +461,11 @@ async function showBoard(previous){
     return
   }
   let b
-  try{b=await request('boards',{team,archived,cached,attention,key:boardKey,project,part,en:!zh})}
+  try{b=await request('boards',{team,archived,cached,attention,...(!team&&boardKey?{key:boardKey}:{}),project,part,en:!zh})}
   catch(e){if(n===serial)$('boardInfo').textContent=e.message;return}
   if(n!==serial)return
   lastBoard=b
-  $('boardCopy').disabled=false
+  $('boardPrompt').textContent=boardPrompt(team,b)
   const select=$('scopePicker')
   select.hidden=team||!b.scopes.length
   select.replaceChildren()
@@ -524,11 +536,28 @@ for(const id of ['archiveScope','deleteScope'])$(id).onclick=run(async()=>{
   await request('boards',{action:id==='archiveScope'?'archive':'delete',key:lastBoard.key,rev:lastBoard.rev,archived:!archived})
   if(isBoard())await showBoard()
 })
-$('boardCopy').onclick=run(async()=>{
-  const prompt=lastBoard?.prompt||(group==='overview'?t('Scan my local task overview','从全局来看，现在有哪些任务需要我处理？'):t('Check tasks in this workspace','当前工作区有哪些事需要我处理？'))
-  await navigator.clipboard.writeText(prompt+' · Intelligent UI')
-  $('boardCopy').textContent=t('Copied','已复制')
-})
+function boardPrompt(team,b){
+  if(team)return cached?
+    t('Use Intelligent UI to summarize saved scopes only. What needs my attention?','请用 Intelligent UI 只汇总已保存的分项，哪些任务需要我处理？'):
+    t('Use Intelligent UI to scan all local projects and update the overview. What should I handle first?','请用 Intelligent UI 重新扫描本机所有项目并更新总览。哪些任务需要我优先处理？')
+  const scope=b?.scopes.find(x=>x.key===b.key)
+  const kind=scope&&({workspace:t('workspace','工作区'),project:t('project','项目'),bot:t('bot','机器人'),module:t('module','模块')})[scope.kind]
+  const target=kind?kind+' '+JSON.stringify(scope.name):t('the current workspace','当前工作区')
+  return t('Use Intelligent UI to update the task board for '+target+'. What needs my attention?','请用 Intelligent UI 更新'+target+' 的任务分项。有哪些任务需要我处理，下一步是什么？')
+}
+$('boardCopy').onclick=async()=>{
+  const el=$('boardPrompt'),text=el.textContent
+  let copied=false
+  try{await navigator.clipboard.writeText(text);copied=true}
+  catch{
+    if(el.textContent!==text)return
+    el.focus()
+    getSelection().selectAllChildren(el)
+    try{copied=document.execCommand('copy')}catch{}
+    if(copied)getSelection().removeAllRanges()
+  }
+  if(el.textContent===text)$('copyResult').textContent=copied?t('Copied. Paste into chat.','已复制，可粘贴到聊天。'):t('Text selected. Press Ctrl+C or ⌘C.','已选中提问，请按 Ctrl+C 或 ⌘C 复制。')
+}
 async function checkBoard(){
   if(document.hidden||!isBoard()||screen!=='tasks'||!lastBoard)return
   const stamp=await request('boards',{action:'stamp'})
@@ -599,7 +628,7 @@ async function refresh(next=group,target=$('items').value,previous){
   first=await orca.settings.get('sample')
   if(n!==serial)return
   const {version,node}=catalog
-  const ready=version==='4.8.0-rc.2'
+  const ready=version==='4.8.0-rc.3'
   const nodeOK=Number(node?.match(/^v(\d+)/)?.[1])>=22
   $('readiness').textContent=(nodeOK?'✓ ':'⚠ ')+(node?'Node '+node:t('Node 22+ not found','未检测到 Node 22+'))+
     (!nodeOK && node?t(' (22+ required)','（需 22+）'):'')+(ready?' · ✓ Skill':' · ⚠ Skill')+t(' · Check inline visuals',' · 检查内联显示')
@@ -608,7 +637,7 @@ async function refresh(next=group,target=$('items').value,previous){
   $('skill').textContent=version?'Skill '+version:t('Skill not installed','技能未安装')
   if(catalog.retained)status(t('Skill upgrade failed. Review your local files.','共享技能升级失败，请检查本地文件。'))
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.8.0-rc.2'
+  $('setup').open=version!=='4.8.0-rc.3'
   const guideOpen=!$('guide').hidden
   await show(next,target || (next==='basic'?'interval-relation':''),previous,screen==='gear'||(screen==='learn'&&next!=='draft'))
   if(guideOpen&&next!=='draft')$('learn').click()

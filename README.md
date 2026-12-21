@@ -4,7 +4,7 @@
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
-**Local trial 4.8.0-rc.2** adds Scopes and Overview. The Tasks tab uses existing local permissions. Check a task to mark it complete locally across scans and views. Uncheck to restore its latest source status. Ask about current workspace tasks or local priorities in a new chat. Reopening the panel reads saved data. Copy the prompt into chat to scan again. Titles and brief evidence live under `~/.agents/intelligent-ui/boards`. You can archive or delete snapshots, or ask for a preview without saving. Bot ownership requires explicit evidence.
+**Local trial 4.8.0-rc.3** adds Scopes and Overview. The Tasks tab uses existing local permissions. Check a task to mark it complete locally across scans and views. Uncheck to restore its latest source status. Ask about current workspace tasks or local priorities in a new chat. Reopening the panel reads saved data. Copy the prompt into chat to scan again. Titles and brief evidence live under `~/.agents/intelligent-ui/boards`. You can archive or delete snapshots, or ask for a preview without saving. Bot ownership requires explicit evidence.
 
 **Orca 4.6.1** puts diagrams in the final reply by default. Codex and Claude can generate 1–8 independent figures in one batch and place each beside the paragraph it explains.
 

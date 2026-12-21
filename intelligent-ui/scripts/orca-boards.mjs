@@ -162,9 +162,9 @@ export function panel({action,key,rev,archived,...opts}){
     const row=b.rows[id-1]
     checks[id]={task:hash(row.id),checked:row.status==='done',disabled:!row.local&&rank(row)>=4}
   }
-  return {...data,...details,checks,completionRev:done.rev,page,key:b.key,rev:b.rev,at:b.at,partial:!!b.failed.length,
+  return {...data,...details,checks,completionRev:done.rev,page,key:b.key,rev:b.rev??null,at:b.at,partial:!!b.failed.length,
     newer:opts.team&&!opts.cached&&list.some(x=>x.key!=='overview'&&!x.archived&&x.at>b.at),
-    projects:uniq(b.rows.map(x=>x.project)),prompt:b.prompt}
+    projects:uniq(b.rows.map(x=>x.project)),prompt:b.prompt??''}
 }
 function cached(list){
   const scopes=list.filter(x=>x.key!=='overview'&&!x.archived)

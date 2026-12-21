@@ -22,6 +22,7 @@ export const files=[...Object.keys(legacy),
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
+  '4.8.0-rc.3':'b7a91ceb3b3f45fb0cdb60e8c5e918de26a49caed48e98518e728309d69f4cb0',
   '4.8.0-rc.2':'1339b0e603305978dba10e00e489b2007b9e54617924da76b72488e8fe47093a',
   '4.8.0-rc.1':'29bbf09c16e389e16ec9b945e8493f3439b6f9117f33227288df6846123c39b3',
   '4.6.1-local.58cab9d':'853eeebbd3b047eb065a733fe9e2a06118b6a392c17a3ca5dd6b66c8f0f82d65',
