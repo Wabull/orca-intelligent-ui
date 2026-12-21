@@ -13,6 +13,10 @@ For English conversations, use English labels, explanations, legends and units. 
 
 图表支持 Graph、Sequence、Bar、Area、Table、Toggle 和 Use 只读数值联动，见 [JSX 语法](references/jsx.md)。
 
+Design for the reader first. If the visual is clear, draw it directly. Consult the [optional guide](references/use-cases/README.md) only when it helps choose a representation or identify missing facts. Combine or depart from examples freely. If nothing fits or files are unavailable, continue with the general workflow.
+
+先理解问题，画法明确就直接绘制。选图或核对必要信息时可按需查阅[用途索引](references/use-cases/README.md)。允许跨场景组合、改写或原创。没有匹配或无法读取指南时，沿用通用绘图流程。
+
 **追问同样适用。** 仅有图时发前核对一次，每图对应本轮实际生成的 `::orca-visual` 指令，顺序一致。缺图先渲染，失败修正后最多重试一次，仍失败用文字。除非用户要源码，严禁发送 ui 围栏、JSX 或调用 JSON。不要为核对重读历史、重复查库或再问模型。
 
 适用时直接做。先回答核心问题，再按读者的理解顺序解释。**写长回答前，逐个判断独立难点应该画什么，别让一张图替整篇回答交差。** 只要求“解释分析一下”、引用另一条会话、整理多项研究方案时也要这样做。

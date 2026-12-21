@@ -14,6 +14,16 @@ For English questions, use English labels and concise explanations. When a visua
 
 基础区包括卡片元素、量表、区间、二维选取、点阵和关系图。可在同一个 UI 中用 Row、Stack、Grid 搭配 Use 组合，联动用共享 State。需要检索其他基础组件、进阶组件或自己创建组件时先读 dsh-intelligent-ui 技能。只在展示绘图源码时用普通 jsx 代码块。
 
+Draw directly when the design is clear. For optional design guidance, call `skill({"name":"dsh-intelligent-ui"})` if needed. If the skill or guide is unavailable, keep using the registered fence with known supported syntax. Use text if rendering is unavailable.
+
+画法明确就直接配图。需要选图参考时可调用 `skill({"name":"dsh-intelligent-ui"})`。技能或指南不可用时，仍可按已知语法使用已注册的图解代码块。无法渲染时用文字。
+
+## Optional use-case guide / 可选用途指南
+
+When useful, open the [index](references/use-cases/README.md) from this skill's resource directory and resolve relevant links relative to the index. Combine, adapt or skip the examples. If nothing fits, design the visual directly.
+
+按需从技能资源目录读取[用途索引](references/use-cases/README.md)，条目相对索引定位。可自由组合、改写或跳过示例，没有匹配时自主设计。
+
 ## 自定义图
 
 例子中的数字为示意。把图放在相关解释处，默认状态即可读。状态仅在本图内生效，不能作为用户确认。图例与形状使用相同的 color 和 opacity，说明单位、参考线、横轴、每条边的含义。不要从图形猜测数据。

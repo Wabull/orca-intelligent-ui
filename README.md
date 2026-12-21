@@ -25,6 +25,10 @@ The original Chinese conversation is reformatted below. The model’s answer is 
 
 ![A DeepSeek Harness reply on tensor geometry with six inline diagrams covering slices, rank, secant varieties, fields, multiplication counts and a summary.](docs/deepseek-harness-chat.png)
 
+## Choose a visual by the question
+
+The [agent use-case guide](intelligent-ui/references/use-cases/README.md) covers comparisons, processes, changes, status, plans, diagnosis, scenarios and evidence. Each entry shows what information you need, when a visual helps and a small example.
+
 ## Language
 
 Use **Auto / 中文 / English** at the top of the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **15 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.

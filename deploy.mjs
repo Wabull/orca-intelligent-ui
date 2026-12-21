@@ -11,7 +11,10 @@ const legacy={
   'scripts/page.html':'d11e5a7933a810a2ba4d4d2f4e04c058cb7a2833fb927a3f3f9934d92773dbd9',
   'scripts/render.mjs':'f293f67c577bdd72cef649fcacda3bb5585c57e711e069fe2340f55a95166e13'
 }
+const guide="references/use-cases"
+const intents=readdirSync(join(source,guide,"intents")).filter(f=>/^[a-z][a-z-]*\.md$/.test(f)).sort()
 export const files=[...Object.keys(legacy),
+  guide+"/README.md",...intents.map(f=>guide+"/intents/"+f),
   ...readdirSync(join(source,'basic')).filter(f=>/^[a-z][a-z0-9-]{0,47}\.jsx$/.test(f)).sort().map(f=>'basic/'+f),
   'package.json','package-lock.json','references/jsx.md','references/jsx.en.md','references/reply.md',
   ...['compiler.mjs','export.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
@@ -19,6 +22,7 @@ export const files=[...Object.keys(legacy),
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
+  '4.4.0':'b4d27e4d1bf600b1f7b919e540afba22d82fc29ce877751f5058221c7c5703a6',
   '4.3.2':'b5980ad08ffda3020e92d66387b000dfeba98f4500f023f472cfa006f954d83f',
   '4.3.1':'e9355b4d8860a22249108e891b267101920c8309fbe2c3e73ade64a84e0a767f',
   '4.3.0':'25b17d345a92274954fce2d1e7439c3f946309acfcdf42162fd3e50c8522a262',
