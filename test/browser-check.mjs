@@ -1,10 +1,14 @@
-import { execFileSync } from 'node:child_process'
-import { copyFileSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import { execFileSync,spawn } from 'node:child_process'
+import { copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync } from 'node:fs'
+import {once} from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import {appFixture} from './app-browser.mjs'
+import {compile,render} from '../intelligent-ui/engine/compiler.mjs'
+import {list,load} from '../intelligent-ui/engine/library.mjs'
+import {withDownloads} from '../intelligent-ui/scripts/chat-download.mjs'
 
 function orca(...args) {
   const raw=execFileSync(process.env.ORCA_CLI_COMMAND || 'orca',[...args,'--json'],{encoding:'utf8',windowsHide:true,timeout:25000})
@@ -331,6 +335,192 @@ async function checkDsh(){
   return 'passed'
 }
 
+function selectTracker(doc){
+  const select=doc.querySelector('.t-select')
+  select.value='1'
+  select.dispatchEvent(new Event('change'))
+  const row=doc.querySelector('details.t-row')
+  row.open=true
+  row.dispatchEvent(new Event('toggle'))
+}
+
+function captureTrackerExports(){
+  window.trackerExports={}
+  const create=URL.createObjectURL
+  URL.createObjectURL=blob=>{
+    if(blob.type.startsWith('image/'))window.trackerExports[blob.type.split(/[;/]/)[1]]=blob
+    return create(blob)
+  }
+  HTMLAnchorElement.prototype.click=function(){}
+}
+
+async function checkTrackerSettings(page,dir){
+  const fixture=join(dir,'tracker-settings.html')
+  const ordinary=compile(load('interval-relation'))
+  const items=list('',Infinity,'basic')
+  const host=`<script>
+    const values={singleTaskTracker:true,teamTaskTracker:true}
+    const items=${JSON.stringify(items)}
+    const snapshot=()=>({values:{...values},revision:'test',error:null})
+    let language='en'
+    window.orca={locale:'en',settings:{get:async key=>key==='language'?language:false,
+      set:async(key,value)=>{if(key==='language')language=value}},plugin:{request:async(name,data)=>{
+      let value
+      if(name==='catalog')value={node:'v22.0.0',version:'4.6.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
+        items:items.filter(item=>item.example.use==='team-tracker'?values.teamTaskTracker:item.example.use==='task-tracker'?values.singleTaskTracker:true)}
+      if(name==='preview')value={page:${JSON.stringify(ordinary)},source:''}
+      if(name==='trackerPreferences'){values[data.key]=data.value;value=snapshot()}
+      return {ok:true,value}
+    }}}
+    </script>`
+  writeFileSync(fixture,readFileSync('plugin/panel.html','utf8').replace('</style>','</style>'+host))
+  const evalPage=expression=>orca('eval','--page',page,'--expression',expression).result
+  const evalWait=expression=>evalPage(`(async()=>{for(let i=0;i<60;i++){
+    if(${expression})return 'passed';await new Promise(r=>setTimeout(r,25))
+  }throw Error('Tracker settings did not update')})()`)
+  orca('goto','--page',page,'--url',pathToFileURL(fixture).href)
+  assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('20')"),'passed')
+  orca('click','--page',page,'--selector','#gear')
+  for(const [key,count] of [['singleTaskTracker',19],['teamTaskTracker',18],['singleTaskTracker',19],['teamTaskTracker',20]]){
+    evalPage(`document.getElementById('${key}').focus()`)
+    orca('keypress','--page',page,'--key','Space')
+    assert.equal(evalWait(`document.querySelector('#basic').textContent.endsWith('${count}')`),'passed')
+  }
+  evalPage("const lang=document.getElementById('language');lang.value='zh';lang.dispatchEvent(new Event('change'))")
+  assert.equal(evalWait("document.querySelector('#teamTaskTrackerLabel').textContent==='团队任务追踪'"),'passed')
+  console.log('Orca panel fixture tracker settings 20/19/18/19/20 and bilingual labels passed')
+}
+
+async function trackerExport(kind,download){
+  if(!download)document.querySelector('.iui-export button:nth-child('+(kind==='png'?1:2)+')').click()
+  const limit=performance.now()+4500
+  while(!window.trackerExports[kind] && performance.now()<limit)await new Promise(r=>setTimeout(r,25))
+  const blob=window.trackerExports[kind]
+  if(!blob)throw Error('Missing tracker export '+kind)
+  const row=document.querySelector('details.t-row')
+  const main=document.querySelector('main')
+  if(row.dataset.id!=='2'||!row.open||document.querySelector('.t-select').value!=='1'||
+     document.querySelectorAll('details.t-row').length!==1)throw Error('Lost selected row or member')
+  const mark=row.querySelector('.t-pill svg')
+  const path=mark.querySelector('path')
+  if(getComputedStyle(path).stroke!==getComputedStyle(mark.querySelector('circle')).stroke||
+     getComputedStyle(mark.querySelector('circle')).fill!=='none')throw Error('Completion check needs an outlined circle')
+  if(kind==='svg+xml'){
+    const svg=new DOMParser().parseFromString(await blob.text(),'image/svg+xml')
+    const exported=svg.querySelector('details[data-id="2"][open]')
+    if(!exported?.textContent.includes('Receipt verified') || !exported.textContent.includes('Completed') ||
+       !exported.querySelector('.t-pill path[d="m7.8 12 2.9 3 5.6-6"]') ||
+       svg.querySelector('.t-select option[selected]')?.value!=='1' || svg.querySelector('details[data-id="1"]'))
+      throw Error('Tracker SVG lost its selection, details or icon')
+    for(const selector of ['.t-meta span:last-child','.t-info b','.t-foot .t-expand>span']){
+      if(svg.querySelector(selector)?.style.width!=='auto')throw Error('Tracker export freezes text width: '+selector)
+    }
+  }else{
+    const image=await createImageBitmap(blob)
+    const canvas=document.createElement('canvas')
+    canvas.width=image.width;canvas.height=image.height
+    const ctx=canvas.getContext('2d')
+    ctx.drawImage(image,0,0)
+    const mr=main.getBoundingClientRect()
+    for(const [el,description] of [[row.querySelector('.t-title'),'title'],[mark,'check'],[row.querySelector('.t-ev'),'evidence']]){
+      const r=el.getBoundingClientRect()
+      const pixels=ctx.getImageData(Math.round(2*(r.x-mr.x+12)),Math.round(2*(r.y-mr.y+12)),
+        Math.floor(r.width*2),Math.floor(r.height*2)).data
+      const colors=new Set()
+      for(let i=0;i<pixels.length;i+=4)colors.add(pixels[i]+','+pixels[i+1]+','+pixels[i+2])
+      if(colors.size<3)throw Error('Tracker PNG is missing '+description)
+    }
+    image.close()
+  }
+  return new Promise(resolve=>{
+    const reader=new FileReader()
+    reader.onload=()=>resolve(reader.result.split(',')[1])
+    reader.readAsDataURL(blob)
+  })
+}
+
+async function checkTrackers(page,dir){
+  const fixture=render(`<UI title="Tracker export">
+    <Fold label="Old fold"><Text>Old content</Text></Fold><Use id="checklist"/>
+    <TaskTracker scope="Team" updated="Now" bots="Studio;Events" items="1|waiting|Poster||Studio;2|done|Receipt||Events|||Receipt verified"/>
+  </UI>`).replace('</style>',`
+    html{background:#f5f6f8}body{background:transparent}
+    @media(prefers-color-scheme:dark){html{color-scheme:dark}}
+    @media(prefers-color-scheme:light){html{color-scheme:light}}
+    html[data-host=dark]{background:#18191d;--background:#18191d;--foreground:#f3f5f8;--muted:#303137;--muted-foreground:#c4c9d1;--border:#515762}
+    </style>`).replace(/<script nonce="[^"]+">/,tag=>tag+'('+captureTrackerExports+')();')
+  const evaluate=expression=>orca('eval','--page',page,'--expression',expression).result
+  const width=value=>orca('viewport','--page',page,'--width',String(value),'--height','840','--scale','1')
+  const open=url=>orca('goto','--page',page,'--url',url)
+  const direct=join(dir,'tracker.html')
+  writeFileSync(direct,fixture)
+  for(const size of [320,360,800,1320]){
+    width(size)
+    const darkHost=size===320||size===800
+    orca('set','media','--page',page,'--color-scheme',darkHost?'light':'dark')
+    open(pathToFileURL(direct).href)
+    evaluate(`document.documentElement.dataset.host='${darkHost?'dark':'light'}';(${selectTracker})(document);
+      Array.from(document.querySelectorAll('.t-chip:not([hidden])')).at(-1).focus()`)
+    orca('keypress','--page',page,'--key','Tab')
+    assert.equal(evaluate(`(()=>{const root=document.querySelector('.tracker');const summary=root.querySelector('summary');
+      if(root.scrollWidth>root.clientWidth+1)throw Error('Tracker overflow '+root.scrollWidth+'/'+root.clientWidth);
+      if(document.activeElement!==summary || (document.hasFocus() && getComputedStyle(summary).outlineStyle!=='solid'))
+        throw Error('No visible keyboard focus: '+[document.activeElement===summary,document.hasFocus(),summary.matches(':focus-visible'),
+          getComputedStyle(summary).outlineStyle,getComputedStyle(summary).getPropertyValue('--fg')].join('/'));
+      if(!root.innerText.includes('Completed'))throw Error('Completion text missing');
+      const mark=root.querySelector('.t-pill path'),ctx=document.createElement('canvas').getContext('2d')
+      const luminance=color=>{
+        ctx.fillStyle=color;ctx.fillRect(0,0,1,1)
+        const c=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(x=>x/255)
+          .map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4)
+        return c[0]*.2126+c[1]*.7152+c[2]*.0722
+      }
+      const tones=[luminance(getComputedStyle(mark).stroke),luminance(getComputedStyle(document.documentElement).backgroundColor)];
+      if((Math.max(...tones)+.05)/(Math.min(...tones)+.05)<4.5)throw Error('Completion icon lacks contrast')
+      return 'passed'})()`),'passed')
+    const evidence=process.env.IUI_BROWSER_EVIDENCE
+    if(size===800){
+      for(const selector of ['.fold summary','.checklist button']){
+        orca('hover','--page',page,'--selector',selector)
+        assert.equal(evaluate(`(()=>{const s=getComputedStyle(document.querySelector(${JSON.stringify(selector)}));
+          return s.color==='rgb(25, 32, 42)'&&s.backgroundColor==='rgb(238, 241, 247)'?'passed':s.color+' '+s.backgroundColor})()`),'passed')
+      }
+      for(const kind of ['png','svg+xml']){
+        const data=evaluate(`(${trackerExport})(${JSON.stringify(kind)},false)`)
+        if(evidence)writeFileSync(join(evidence,'tracker-direct.'+kind.split('+')[0]),Buffer.from(data,'base64'))
+      }
+    }
+    console.log('Orca tracker layout',size,'passed')
+  }
+  const key='k'.repeat(64),chat='a'.repeat(32),file='ui-01234567-89ab-4def-89ab-0123456789ab.html'
+  mkdirSync(join(dir,chat))
+  const server=spawn(process.execPath,['--input-type=module','-e',`
+    import {serve} from './intelligent-ui/scripts/chat-download.mjs'
+    const server=serve(process.argv[1],process.argv[2])
+    server.on('listening',()=>console.log(server.address().port))
+  `,dir,key],{windowsHide:true})
+  try{
+    const [port]=await once(server.stdout,'data',{signal:AbortSignal.timeout(5000)})
+    const signed=withDownloads(fixture,file,{key,chat,port:Number(port)})
+    writeFileSync(join(dir,chat,file),signed)
+    const embed=join(dir,'embed.html')
+    writeFileSync(embed,'<!doctype html><iframe width="800" height="740" srcdoc="'+signed.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>')
+    width(860)
+    open(pathToFileURL(embed).href)
+    const links=JSON.parse(evaluate(`(async()=>{const frame=document.querySelector('iframe');for(let n=0;n<100&&!frame.contentDocument?.querySelector('.tracker');n++)await new Promise(r=>setTimeout(r,20));
+      const doc=frame.contentDocument;(${selectTracker})(doc);
+      doc.querySelector('.iui-export').dispatchEvent(new Event('pointerdown'));
+      return JSON.stringify([...doc.querySelectorAll('.iui-export a')].map(a=>a.href))})()`))
+    width(800)
+    for(const [i,kind] of ['png','svg+xml'].entries()){
+      open(links[i])
+      const data=evaluate(`(${trackerExport})(${JSON.stringify(kind)},true)`)
+      if(process.env.IUI_BROWSER_EVIDENCE)writeFileSync(join(process.env.IUI_BROWSER_EVIDENCE,'tracker-replay.'+kind.split('+')[0]),Buffer.from(data,'base64'))
+    }
+    console.log('Orca tracker replay PNG and SVG content passed')
+  }finally{server.kill()}
+}
+
 const dir=mkdtempSync(join(tmpdir(),'intelligent-ui-browser-'))
 const renderer=process.argv[2]??'intelligent-ui/scripts/render.mjs'
 const page=orca('tab','create','--url','about:blank').browserPageId
@@ -358,6 +548,8 @@ try {
   orca('goto','--page',page,'--url',pathToFileURL(dsh).href)
   assert.equal(orca('eval','--page',page,'--expression','(()=>{'+checkExport+';return ('+checkDsh+')()})()').result,'passed')
   console.log('DSH responsive layout passed')
+  await checkTrackers(page,dir)
+  await checkTrackerSettings(page,dir)
   const generate=(...args)=>execFileSync(process.execPath,[renderer,...args],{
     encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}
   })

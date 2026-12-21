@@ -18,7 +18,7 @@ export const files=[...Object.keys(legacy),
   ...readdirSync(join(source,'basic')).filter(f=>/^[a-z][a-z0-9-]{0,47}\.jsx$/.test(f)).sort().map(f=>'basic/'+f),
   'package.json','package-lock.json','references/jsx.md','references/jsx.en.md','references/reply.md',
   ...['compiler.mjs','export.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
-  'scripts/mcp.mjs','scripts/mcp-app.mjs','scripts/chat-download.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
+  'scripts/mcp.mjs','scripts/mcp-app.mjs','scripts/chat-download.mjs','scripts/orca-preferences.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={

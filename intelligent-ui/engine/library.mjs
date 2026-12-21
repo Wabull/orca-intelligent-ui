@@ -57,10 +57,10 @@ export function load(id) {
   }
   return read(Object.hasOwn(aliases,id)?aliases[id]:id,basic)
 }
-export function reuse(id,params) {
-  return render(load(id),params)
+export function reuse(id,params,trackerPreferences) {
+  return render(load(id),params,trackerPreferences)
 }
-export function list(query='',limit=32,tier) {
+export function list(query='',limit=32,tier,trackerPreferences) {
   assert(!tier || tier==='basic' || tier==='advanced','Unknown tier')
   const matches=[]
   const personal=new Set(entries())
@@ -80,24 +80,26 @@ export function list(query='',limit=32,tier) {
       }
       const group=root===basic?'basic':'advanced'
       if(tier && group!==tier) continue
-      const {ui,defaults}=compile(source)
+      const {ui,defaults}=compile(source,{},false,undefined,undefined,trackerPreferences)
       const title=ui.p.title
       if ([id,title,...Object.keys(defaults),...(root===basic?[keywords[id]??'']:[])].some(s=>s.toLowerCase().includes(query.toLowerCase())))
         matches.push({tier:group,title,example:{use,params:defaults}})
-    } catch { console.error('Skipped invalid component',JSON.stringify(id)) }
+    } catch(error) {
+      if(error.code!=='TRACKER_PREFERENCE')console.error('Skipped invalid component',JSON.stringify(id))
+    }
   }
   if (matches.length>limit) console.error('Showing '+limit+' of '+matches.length+'. Narrow the search with --list keyword.')
   return matches.slice(0,limit)
 }
-export function save(id,source) {
+export function save(id,source,trackerPreferences) {
   const file=pathFor(id)
   source=normalize(source)
-  const {ui,defaults}=compile(source)
+  const {ui,defaults}=compile(source,{},false,undefined,undefined,trackerPreferences)
   assert(Object.keys(defaults).length,'Define reusable Param values first')
   // The caller must supply a generic template. Never capture a reply or its arguments.
   assert(!ui.p.source && !/<(?:Series|Image|Bar|Table)\b|\bpoints\s*=|[a-z]:[\\/]|\/\/|\/\*|@|(?:api[_-]?key|password|token)\s*[:=]/i.test(source),
     'Remove data series, references, paths, comments and private values before saving')
-  assert(Buffer.byteLength(render(source))<512000,'Template preview too large')
+  assert(Buffer.byteLength(render(source,undefined,trackerPreferences))<512000,'Template preview too large')
   for (const other of entries(basic)) {
     if (normalize(read(other,basic))===source)
       return {status:'kept',use:checkDir() && lstatSync(pathFor(other),{throwIfNoEntry:false})?'basic:'+other:other,params:defaults,tier:'basic'}

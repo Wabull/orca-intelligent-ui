@@ -1,8 +1,7 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="color-scheme" content="dark light"><style>
+<html><head><meta charset="utf-8"><style>
 /*theme*/
-body{color-scheme:dark;--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
-@media(prefers-color-scheme:light){body{color-scheme:light;--bg:var(--orca-background,#fff);--fg:var(--orca-foreground,#191d22)}}
+body{--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
 header,nav{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
 header{padding:4px 0 0}
 h1{font-size:18px;letter-spacing:-.5px;margin:0}
@@ -76,6 +75,9 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <option value="auto">Auto · 自动</option><option value="zh">中文</option><option value="en">English</option>
 </select></label>
 <label class="setting"><span><span id="downloadsLabel"></span><small id="downloadHint"></small></span><input id="downloads" type="checkbox" role="switch" disabled></label>
+<label class="setting"><span id="singleTaskTrackerLabel"></span><input id="singleTaskTracker" type="checkbox" role="switch" disabled></label>
+<label class="setting"><span id="teamTaskTrackerLabel"></span><input id="teamTaskTracker" type="checkbox" role="switch" disabled></label>
+<button id="resetTrackerPreferences" hidden></button>
 <p id="prefError" role="alert"></p>
 <div id="updates">
 <div class="row"><h3 id="updateTitle"></h3><button id="checkVersion"></button></div>
@@ -140,6 +142,9 @@ const labels={
   back:['‹ Library','‹ 返回组件库'],prefTitle:['Settings','设置'],languageLabel:['Language','语言'],
   downloadsLabel:['Show PNG / SVG buttons','显示 PNG / SVG 下载按钮'],
   downloadHint:['Applies to previews and new chat figures.','用于侧栏预览和新生成的聊天图解。'],
+  singleTaskTrackerLabel:['Single task tracker','单人任务追踪'],
+  teamTaskTrackerLabel:['Team task tracker','团队任务追踪'],
+  resetTrackerPreferences:['Back up and reset task tracker settings','备份并重置任务追踪设置'],
   inlineCheck:['Check manually · Settings → Chat UI → Inline visuals. Open a new chat after setup.','手动确认 · 设置 → 聊天界面 → 内联可视化。接入后新建聊天。'],
   tryCopy:['Copy a test prompt','复制试玩提示词'],
   updateTitle:['Version & updates','版本与更新'],
@@ -183,7 +188,7 @@ async function localize(){
   $('key').setAttribute('aria-label',t('Template ID','组件名'))
   for(const [k,v] of Object.entries(labels)) $(k).textContent=t(...v)
 }
-let group='basic',catalog,first,dispose,active,serial=0,confirming=false,temporary=[],attempt=0
+let group='basic',catalog,first,dispose,active,serial=0,confirming=false,temporary=[],temporarySource='',attempt=0
 const status=msg=>$('status').textContent=msg
 const run=fn=>async()=>{try{await fn()}catch(e){if($('preferences').hidden)status(e.message);else $('prefError').textContent=e.message}}
 async function request(name,data,options){
@@ -201,6 +206,33 @@ function preferences(open){
 $('gear').onclick=()=>preferences($('preferences').hidden)
 $('back').onclick=()=>preferences(false)
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('preferences').hidden)preferences(false)})
+const trackerKeys=['singleTaskTracker','teamTaskTracker']
+let trackerPreferences
+function showTrackerPreferences(state){
+  trackerPreferences=state
+  for(const key of trackerKeys){
+    const box=$(key)
+    box.checked=state?.values[key]===true
+    box.indeterminate=state?.values[key]===null
+    box.disabled=!state||!!state.error
+  }
+  $('resetTrackerPreferences').hidden=!(state?.error&&state.revision)
+}
+async function changeTrackerPreferences(change){
+  ++serial
+  ++attempt
+  for(const key of trackerKeys)$(key).disabled=true
+  $('resetTrackerPreferences').disabled=true
+  try{
+    trackerPreferences=await request('trackerPreferences',{...change,revision:trackerPreferences.revision})
+    await refresh()
+  }catch(error){
+    showTrackerPreferences(trackerPreferences)
+    $('prefError').textContent=error.message
+  }finally{$('resetTrackerPreferences').disabled=false}
+}
+for(const key of trackerKeys)$(key).onchange=()=>changeTrackerPreferences({key,value:$(key).checked})
+$('resetTrackerPreferences').onclick=()=>changeTrackerPreferences({reset:true})
 function showDownloads(enabled){
   $('downloads').checked=enabled
   document.body.classList.toggle('no-downloads',!enabled)
@@ -277,7 +309,9 @@ async function preview(previous){
   const sample=group==='demo'
   $('export').hidden=!local||!id
   if(!id)return
-  const {page,source}=group==='draft'?{page:temporary[id]}:await request('preview',{id,sample,basic:group==='basic',lang:t('en','zh')})
+  const {page,source}=group==='draft'?
+    {page:(await request('recover',{text:temporarySource}))[id]}:
+    await request('preview',{id,sample,basic:group==='basic',lang:t('en','zh')})
   if(n!==serial)return
   dispose=mount(page,evaluate,drawPlot,drawRelation,undefined,false,previous,!zh)
   active={id,source}
@@ -333,14 +367,19 @@ async function show(next,target,previous){
   await preview(previous)
 }
 async function refresh(next=group,target=$('items').value,previous){
+  const n=++serial
   await localize()
   updateText()
-  catalog=await request('catalog',{lang:t('en','zh')})
+  const latest=await request('catalog',{lang:t('en','zh')})
+  if(n!==serial)return
+  catalog=latest
   showDownloads(catalog.downloads!==false)
-  $('prefError').textContent=catalog.downloadError??''
+  showTrackerPreferences(catalog.trackerPreferences)
+  $('prefError').textContent=[catalog.downloadError,trackerPreferences?.error&&t(trackerPreferences.error,'任务追踪设置需要修复。')].filter(Boolean).join(' ')
   $('downloads').disabled=false
   $('result').textContent=temporary.length?t('Local previews · ','已恢复预览 · ')+temporary.length:''
   first=await orca.settings.get('sample')
+  if(n!==serial)return
   const {version,node}=catalog
   const ready=version==='4.6.1'
   const nodeOK=Number(node?.match(/^v(\d+)/)?.[1])>=22
@@ -369,11 +408,12 @@ $('temporary').onclick=run(()=>show('draft'))
 for(const tier of ['basic','advanced'])$(tier).onclick=run(()=>show(tier))
 $('recover').onclick=async()=>{
   const n=++attempt
+  const text=$('draft').value
   try{
-    const pages=await request('recover',{text:$('draft').value})
+    const pages=await request('recover',{text})
     if(n!==attempt)return
     temporary=pages
-    $('draft').value=''
+    temporarySource=text
     await refresh('draft','0')
     if(n===attempt)$('result').textContent=t('Local previews · ','已恢复预览 · ')+pages.length
   }catch(e){
@@ -388,6 +428,7 @@ $('draft').oninput=e=>{
 $('clear').onclick=run(async()=>{
   ++attempt
   temporary=[]
+  temporarySource=''
   $('draft').value=''
   $('result').textContent=''
   await refresh('basic','')

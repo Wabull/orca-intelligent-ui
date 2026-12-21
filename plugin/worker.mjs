@@ -8,6 +8,7 @@ import {splitReply} from '../intelligent-ui/engine/reply.mjs'
 import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
 import {configureDownloads} from '../intelligent-ui/scripts/chat-download.mjs'
+import {readPreferences,writePreferences} from '../intelligent-ui/scripts/orca-preferences.mjs'
 import {deploy} from '../deploy.mjs'
 import {newer,updateOrca} from './updates.mjs'
 
@@ -29,6 +30,7 @@ export default function activate(orca) {
     catch (e) {return {ok:false,error:e.message}}
   })
   let downloads,downloadError
+  handle('trackerPreferences',data=>data?writePreferences(data):readPreferences())
   const ready=orca.host && configureDownloads().then(value=>{downloads=value},e=>{downloadError=e.message})
   handle('downloads',async enabled=>{
     if(typeof enabled!=='boolean')throw Error('Invalid preference')
@@ -65,24 +67,26 @@ export default function activate(orca) {
     if(skill && newer(manifest.version,skill) && await orca.settings?.get('autoUpdate')===true){
       try{deploy(homedir(),'--upgrade')}catch{retained=true}
     }
-    const items=list('',Infinity)
+    const trackerPreferences=readPreferences()
+    const items=list('',Infinity,undefined,trackerPreferences.values)
     if(lang==='en')for(const item of items)if(item.tier==='basic')item.title=english[item.title]??item.title
     const node=await promisify(execFile)('node',['--version'],{timeout:3000,windowsHide:true})
       .then(({stdout})=>stdout.trim(),()=>null)
-    return {node,downloads,downloadError:downloadError??null,version:version(),retained,samples,enumLabels,items}
+    return {node,downloads,downloadError:downloadError??null,version:version(),retained,samples,enumLabels,items,trackerPreferences}
   })
   handle('preview',({id,sample,basic,params,lang})=>{
     if(sample && !samples.includes(id)) throw Error('Unknown example')
     const src=sample?readFileSync(new URL('../examples/'+id+'.jsx',import.meta.url),'utf8'):load(basic?'basic:'+id.replace(/^basic:/,''):id)
-    return {page:compile(src,params,false,lang==='en'&&(basic||sample)?translate:undefined),source:src}
+    return {page:compile(src,params,false,lang==='en'&&(basic||sample)?translate:undefined,undefined,readPreferences().values),source:src}
   })
   handle('recover',({text})=>{
     if(typeof text!=='string' || Buffer.byteLength(text)>=512*1024) throw Error('Expected a draft under 512 KiB')
     const draft=text.trim()
     const sources=draft.startsWith('<UI')?[draft]:splitReply(draft).filter((_,i)=>i%2)
-    return sources.map(source=>compile(source))
+    const {values}=readPreferences()
+    return sources.map(source=>compile(source,{},false,undefined,undefined,values))
   })
-  handle('add',({id,source})=>save(id,source))
+  handle('add',({id,source})=>save(id,source,readPreferences().values))
   handle('archive',({id,source})=>{archive(id,source);return id})
   handle('install',()=>deploy(homedir(),'--upgrade'))
 }

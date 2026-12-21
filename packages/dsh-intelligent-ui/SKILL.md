@@ -62,8 +62,8 @@ Use Checklist for independent local checks, Tabs for browsing, Comparison for tw
 - 星级 {"use":"stars","params":{"caption":"评分","score":4.5}}
 - 有序步骤 {"use":"steps","params":{"first":"准备","second":"执行","third":"复核","done":1}}
 - 分类切换 {"use":"tabs","params":{"caption":"按主题浏览","options":"入门|进阶|实践","panels":"了解基本概念;比较常用方法;完成练习并复盘","start":0}}
-- 任务追踪 {"use":"task-tracker","params":{"title":"任务追踪","scope":"工坊 · 进行中与今日完成","updated":"示例 · 09:00","items":"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|工坊|Issue example/events#23|确认周五上午时段|已提交两处备选场地|2;103|in_progress|核对节目单印前样张|初稿版面已就绪|工坊|PR #18|复核字号与页码|初版 PDF 已生成|0;104|waiting|确认物资配送时段|等待承运方回复|工坊||收到时段后通知前台|已发预约单 #D4|0;105|waiting|复核舞台尺寸图|舞台组需最终尺寸|工坊||补充灯光位净高|旧版尺寸图已归档|0;106|planned|整理嘉宾邀请名单|待日期确定后启动|工坊||导出往届联络清单|模板已备妥|0;107|done|归档场地定金收据|收据已入账|工坊||无需后续操作|收据编号 R-204 已核对|0"}}
-- 团队任务追踪 {"use":"team-tracker","params":{"title":"团队任务追踪","scope":"全部成员 · 进行中与今日完成","updated":"示例 · 09:00","bots":"工坊;活动;运营;发布;支持;归档|paused","items":"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|活动|Issue example/events#23|确认周五上午时段|已提交两处备选场地|3;103|in_progress|核对节目单印前样张|初稿版面已就绪|运营|PR #18|复核字号与页码|初版 PDF 已生成|0;104|waiting|确认物资配送时段|等待承运方回复|发布||收到时段后通知前台|已发预约单 #D4|0;105|waiting|复核舞台尺寸图|舞台组需最终尺寸|支持||补充灯光位净高|旧版尺寸图已归档|0;106|planned|整理嘉宾邀请名单|待日期确定后启动|工坊||导出往届联络清单|模板已备妥|0;107|done|归档场地定金收据|收据已入账|活动||无需后续操作|收据编号 R-204 已核对|0;108|done|发布公开日程表|日历已更新|运营|PR #19|保持变更同步|已核对 4 个时段|0;109|canceled|旧版座位排布方案|已由小厅方案替代|发布||已归档供参考|场地变更记录 #C2|0","pageSize":7}}
+- 任务追踪 {"use":"task-tracker","params":{"title":"任务追踪","scope":"工坊 · 进行中与今日完成","updated":"示例 · 09:00","items":"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|工坊|Issue example/events#23|确认周五上午时段|已提交两处备选场地|2;104|waiting|确认物资配送时段|等待承运方回复|工坊||收到时段后通知前台|已发预约单 #D4|0;107|done|归档场地定金收据|收据已入账|工坊||无需后续操作|收据编号 R-204 已核对|0"}}
+- 团队任务追踪 {"use":"team-tracker","params":{"title":"团队任务追踪","scope":"全部成员 · 进行中与今日完成","updated":"示例 · 09:00","bots":"工坊;活动;运营;归档|paused","items":"101|needs_you|确认活动海报终稿|两版配色待选|工坊||选择方案 A 或方案 B|已上传两版预览|0;102|in_progress|预订排练场地|场馆正在核对档期|活动|Issue example/events#23|确认周五上午时段|已提交两处备选场地|3;104|waiting|确认物资配送时段|等待承运方回复|||收到时段后通知前台|已发预约单 #D4|0;107|done|归档场地定金收据|收据已入账|活动||无需后续操作|收据编号 R-204 已核对|0;108|done|发布公开日程表|日历已更新|工坊|PR #19|保持变更同步|已核对 4 个时段|0","pageSize":4}}
 
 省略 params 即用默认值。interval-relation 共 12 格，width 为 1–11 的整数，step 为 0 到 12-width 的整数，unit 为单位。ratio-product 的 start 为 0–100 的整数。数据或语义不匹配时再查进阶区或画新图。
 
@@ -127,6 +127,8 @@ Use one UI root with a title. JSX here is data. Never include JS statements, pro
 ```
 
 ## Task and team trackers
+
+- When `mode` is omitted, providing `bots` selects team mode. Explicit `single` still validates `bots` and counts it toward the input limits, while hiding its roster. Team-wide unassigned counts describe the supplied rows before filtering, including when a snapshot has a larger declared `total`.
 
 - `TaskTracker` displays a static, read-only task snapshot for a single bot (`mode="single"`, template `task-tracker`) or a whole team (`mode="team"`, template `team-tracker`). It never polls live sources, runs actions, or embeds clickable external URLs; place native links in the surrounding reply.
 - Required attributes: `scope`, `updated`, and `items` (up to 200 semicolon-separated rows / 36,864 chars in Orca and DeepSeek Harness, or `"none"` for a zero state; Antigravity caps the entire `visual_render` JSX `source` at 32,768 chars before compilation). Each row uses pipe-separated fields: `id|status|title|outcome|owner|ref|next|evidence|workers` (3–9 fields; trailing optional fields may be omitted; escape literal `|` as `\|`, `;` as `\;`, and literal `\` as `\\` when needed before separators or in UNC `\\` paths—a single `\` before any other character is kept literally).
@@ -286,6 +288,7 @@ Plot 中 Bar 使用严格递增的采样点，多组横坐标需对齐，默认�
 
 ## 单机器人与团队任务追踪
 
+- 省略 `mode` 时，提供 `bots` 即选团队模式。显式 `single` 仍校验 `bots` 并计入输入额度，界面隐藏成员名单。全队未指派数只统计筛选前实际列出的任务，即使声明的 `total` 更大。
 - `TaskTracker` 展示静态只读的任务进度快照：单成员模式（`mode="single"`，基础模板 `task-tracker`）与多成员团队模式（`mode="team"`，基础模板 `team-tracker`）。组件只接收传入数据，不读取实时来源、不触发外部操作，也不渲染外部链接；原生链接应放在图外正文。
 - 必填属性为 `scope`、`updated` 和 `items`（Orca 与 DeepSeek Harness 中最多 200 条分号分隔的任务、上限 36,864 字符，空状态写 `"none"`；Antigravity 的 `visual_render` 在编译前对整段 JSX `source` 限制为 32,768 字符）。每行以竖线分隔 3–9 个字段：`编号|状态|标题|一句话进展|负责人|关联编号|下一步|依据|活跃进程数`；末尾可选字段可省略，字面 `|` 写作 `\|`、`;` 写作 `\;`，字面 `\`（如分隔符前的尾斜杠或 UNC 路径开头的 `\\`）写作 `\\`；其余字符前的单个 `\` 原样保留。
 - 状态仅限 `needs_you`、`in_progress`、`waiting`、`planned`、`done`、`canceled`。每条任务编号唯一且只计一次，即使 `workers`（0–99）大于 1 也不重复计入任务总数，活跃进程数单独汇总。超出上限会明确报错，不静默截断；仅传入子集时可用可选整数 `total`（不小于已列任务数）明示范围不完整。

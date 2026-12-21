@@ -295,7 +295,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
         else if(name==='in_progress'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M12 6a6 6 0 0 1 0 12Z',fill:'currentColor',stroke:'none'})}
         else if(name==='waiting'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'M9.5 9v6m5-6v6','stroke-width':2.3})}
         else if(name==='planned')add('circle',{cx:12,cy:12,r:8.5,'stroke-dasharray':'3 3.5'})
-        else if(name==='done'){add('circle',{cx:12,cy:12,r:9,fill:'currentColor',stroke:'none'});add('path',{d:'m7.8 12 2.9 3 5.6-6',stroke:'var(--bg)','stroke-width':2.2})}
+        else if(name==='done'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'m7.8 12 2.9 3 5.6-6','stroke-width':2.2})}
         else if(name==='canceled'){add('circle',{cx:12,cy:12,r:9});add('path',{d:'m9 9 6 6m0-6-6 6'})}
         else if(name==='right')add('path',{d:'m9 6 6 6-6 6'})
         else if(name==='ref'){add('circle',{cx:6,cy:5,r:2.2});add('circle',{cx:6,cy:19,r:2.2});add('circle',{cx:18,cy:19,r:2.2});add('path',{d:'M6 7.5v9m12 0V9a4 4 0 0 0-4-4h-3'})}
@@ -589,7 +589,9 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
             :(en?(botsWithItems+' of '+p.roster.length+' bots with tasks'+(pausedBots?' · '+pausedBots+' paused':'')):(p.roster.length+' 个成员中 '+botsWithItems+' 个有任务'+(pausedBots?' · '+pausedBots+' 个已暂停':''))))
           :(en?(scoped.length+(scoped.length===1?' task':' tasks')):(scoped.length+' 项任务'))
         const taskTotalPrefix=team?(en?(base.length+(base.length===1?' task · ':' tasks · ')):(base.length+' 项任务 · ')):''
-        metaRight.textContent=taskTotalPrefix+(en?(openCount+' open'):(openCount+' 项未完成'))+
+        const unassigned=team&&(rosterView||!selectedBot)?base.filter(t=>!t.b.trim()).length:0
+        const unassignedText=unassigned?(en?unassigned+' unassigned team-wide · ':unassigned+' 项全队未指派 · '):''
+        metaRight.textContent=taskTotalPrefix+unassignedText+(en?(openCount+' open'):(openCount+' 项未完成'))+
           (workerCount>0?(en?(' · '+workerCount+(workerCount===1?' active worker':' active workers')):(' · '+workerCount+' 个活跃进程')):'')
 
         const showTools=team||p.search||p.tasks.length>p.pageSize

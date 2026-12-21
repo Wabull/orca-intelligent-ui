@@ -46,7 +46,7 @@ const required = {
   Line:'x1 y1 x2 y2', Dot:'x y r', Rect:'x y width height',Label:'x y text', Trace:'x y', Arc:'from to rise'
 }
 
-export function compile(source,params={},embedded=false,localize,inputs={}) {
+export function compile(source,params={},embedded=false,localize,inputs={},trackerPreferences) {
   if (Buffer.byteLength(source)>128*1024) throw Error('JSX exceeds 128 KiB')
   const program = parser.parse(source,{ecmaVersion:2022,locations:true})
   const root = program.body[0]?.expression
@@ -158,7 +158,7 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
       let template
       try { template=basicSource(id) } catch { fail('Unknown basic component') }
       if(typeof template!=='string') fail('Unknown basic component')
-      const page=compile(template,args,true,localize,links)
+      const page=compile(template,args,true,localize,links,trackerPreferences)
       return {tag,page,links}
     }
     const allowed = tags[tag].split(' ')
@@ -234,6 +234,14 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
       p.key='$'+count
       p.mode??=p.bots!==undefined?'team':'single'
       if(!['single','team'].includes(p.mode))fail('Expected mode single or team')
+      const trackerKey=p.mode==='team'?'teamTaskTracker':'singleTaskTracker'
+      const preference=trackerPreferences?.[trackerKey]
+      if(preference===false || preference===null){
+        const label=p.mode==='team'?'Team task tracker':'Single task tracker'
+        try{fail(label+(preference===false?' is disabled. ':' preferences need repair. ')+
+          'Open Intelligent UI settings or use a plain list.')}
+        catch(error){error.code='TRACKER_PREFERENCE';throw error}
+      }
       p.pageSize??=7
       if(!Number.isInteger(p.pageSize)||p.pageSize<1||p.pageSize>50)fail('Expected pageSize integer 1–50')
       if(p.items.length>36864)fail('Task items exceed 36864 characters. Narrow the scope or split snapshots.')
@@ -503,8 +511,8 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
   return {ui,initial,derived,controls,defaults}
 }
 
-export function render(source,params) {
-  return renderCompiled(compile(source,params))
+export function render(source,params,trackerPreferences) {
+  return renderCompiled(compile(source,params,false,undefined,undefined,trackerPreferences))
 }
 
 export function renderCompiled({defaults,...page}) {
@@ -514,7 +522,6 @@ export function renderCompiled({defaults,...page}) {
   const nonce = randomBytes(16).toString('hex')
   return `<!doctype html><html lang="${en?'en':'zh-CN'}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'nonce-${nonce}';base-uri 'none';form-action 'none'">
 <title>Intelligent UI</title><style>${css}</style><main></main>
 <script nonce="${nonce}">'use strict';

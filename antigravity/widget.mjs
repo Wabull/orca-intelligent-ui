@@ -45,7 +45,7 @@ function connect(appInfo){
 
 export const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${css}
-body{background:transparent;color-scheme:light}
+body{background:transparent}
 body.dark{color-scheme:dark;--background:#181a1e;--foreground:#edf0f4;--muted-foreground:#b7bcc4;--muted:#272b32;--border:#424953;--chart-1:#43c6b8}
 main{padding:8px 2px;gap:10px}
 </style><main></main><script>'use strict';

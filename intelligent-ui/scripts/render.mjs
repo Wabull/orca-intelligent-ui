@@ -112,12 +112,14 @@ function blocks(items, depth = 0) {
   }).join('')
 }
 
+const {values:trackerPreferences,error:trackerPreferencesError}=(await import('./orca-preferences.mjs')).readPreferences()
+if (trackerPreferencesError)console.error(trackerPreferencesError)
 if (process.argv[2]==='--list' || process.argv[2]==='--save') {
   const {list,save}=await import('../engine/library.mjs')
-  if (process.argv[2]==='--list') console.log(JSON.stringify(list(process.argv[3],undefined,process.argv[4])))
+  if (process.argv[2]==='--list') console.log(JSON.stringify(list(process.argv[3],undefined,process.argv[4],trackerPreferences)))
   else {
     assert(process.argv[3] && process.argv.length<=5,'Use --save id [generic.jsx]')
-    console.log(JSON.stringify(save(process.argv[3],readFileSync(process.argv[4]??0,'utf8'))))
+    console.log(JSON.stringify(save(process.argv[3],readFileSync(process.argv[4]??0,'utf8'),trackerPreferences)))
   }
 } else await generate()
 
@@ -153,7 +155,7 @@ async function generate() {
       if(spec)fields(spec,['use','params'])
       const source=spec?(await import('../engine/library.mjs')).load(spec.use):input
       const {compile,renderCompiled}=await import('../engine/compiler.mjs')
-      const page=compile(source,spec?.params)
+      const page=compile(source,spec?.params,false,undefined,undefined,trackerPreferences)
       title=page.ui.p.title
       html=renderCompiled(page)
     }
@@ -178,7 +180,13 @@ async function generate() {
   }
   const pages=[]
   for (let i=1;i<parts.length;i+=2) {
-    const {html,title}=await compilePage(parts[i])
+    let page
+    try{page=await compilePage(parts[i])}
+    catch(error){
+      if(reply && error.code==='TRACKER_PREFERENCE')throw Error('Figure '+((i+1)/2)+': '+error.message)
+      throw error
+    }
+    const {html,title}=page
     assert(Buffer.byteLength(html) < 512000, 'Visual too large. Use fewer points.')
     const file='ui-'+randomUUID()+'.html'
     pages.push({file,html})

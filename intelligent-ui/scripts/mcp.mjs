@@ -5,6 +5,7 @@ import {lstatSync} from 'node:fs'
 import {isAbsolute} from 'node:path'
 import {list,load} from '../engine/library.mjs'
 import {compile} from '../engine/compiler.mjs'
+import {readPreferences} from './orca-preferences.mjs'
 import {downloadsEnabled} from './chat-download.mjs'
 import {app,resource,version} from './mcp-app.mjs'
 
@@ -66,27 +67,29 @@ function brief(spec){
   return compile('<UI title='+literal(spec.title)+source+'>'+blocks(spec.body)+'</UI>')
 }
 
-function nativePage(src){
-  if(src.startsWith('<'))return compile(src)
+function nativePage(src,preferences){
+  if(src.startsWith('<'))return compile(src,{},false,undefined,undefined,preferences)
   const spec=JSON.parse(src)
   if(spec && Object.hasOwn(spec,'body'))return brief(spec)
   if(!spec || typeof spec.use!=='string' || Object.keys(spec).some(k=>!['use','params'].includes(k)))
     throw Error('Expected restricted JSX or a template with use and optional params')
-  return compile(load(spec.use),spec.params)
+  return compile(load(spec.use),spec.params,false,undefined,undefined,preferences)
 }
 function call(name,args={}) {
   if(!active())throw Error('No active Orca chat')
   if(!args || typeof args!=='object' || Array.isArray(args)) throw Error('Invalid arguments')
   if(name==='visual_list' && Object.keys(args).every(k=>k==='query') && typeof (args.query??'')==='string'){
     const query=args.query?.trim()??''
-    const items=list(query)
+    const {values,error}=readPreferences()
+    const items=list(query,undefined,undefined,values)
+    if(error)console.error(error)
     return JSON.stringify(query?items:items.map(({tier,title,example})=>({tier,title,use:example.use})))
   }
   if(name!=='visual_render' || Object.keys(args).length!==1 || typeof args.source!=='string') throw Error('Invalid tool call')
   const src=args.source.trim()
   if(!src || Buffer.byteLength(src)>131072 || src.split('\n').some(l=>/^(~{3,}|\x60{3,})/.test(l))) throw Error('Expected one figure without fences')
   if(native){
-    const page=nativePage(src)
+    const page=nativePage(src,readPreferences().values)
     const result={content:[{type:'text',text:'Interactive card: '+page.ui.p.title}],
       structuredContent:{page,downloads:downloadsEnabled()}}
     if(Buffer.byteLength(JSON.stringify(result))>512000)throw Error('Split this figure into smaller cards')
@@ -99,7 +102,7 @@ function call(name,args={}) {
     }).trim()
     if(/^::orca-visual\{file="ui-[a-f0-9-]+\.html" title="[^"\\\x00-\x1f\x7f]{1,120}"\}$/.test(out)) return out
   } catch(error) {
-    const hint=String(error.stderr??'').match(/^Error: (Line \d+ <[A-Za-z]+> [^\r\n]+)/m)
+    const hint=String(error.stderr??'').match(/^Error: ((?:Figure \d+: )?Line \d+ <[A-Za-z]+> [^\r\n]+)/m)
     if(hint)throw Error(hint[1].slice(0,512))
   }
   throw Error('Render failed. Check JSX, parameters and chat access. Use render.mjs for local diagnostics.')

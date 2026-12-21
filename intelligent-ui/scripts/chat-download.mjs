@@ -93,13 +93,15 @@ function chatDownload(base){
   const controls=[...document.querySelectorAll('main input,main select,main details,main button[aria-pressed],main button[role=switch]')]
     .filter(el=>!el.closest('.tracker'))
   const trackerEls=[...document.querySelectorAll('main .tracker')]
+  const maxQuery=200,maxUrl=2048
+  const overlongQuery=entry=>Array.isArray(entry) && typeof entry[1]?.q==='string' && entry[1].q.length>maxQuery
   const validStatuses=new Set(['needs_you','in_progress','waiting','planned','done','canceled'])
   const value=el=>el.type==='checkbox'?el.checked:el.tagName==='INPUT'||el.tagName==='SELECT'?el.value:
     el.tagName==='DETAILS'?el.open:el.matches('[aria-checked=true],[aria-pressed=true]')
   const readTracker=tr=>{
     const out={}
     const sel=tr.querySelector('.t-select')
-    if(sel && sel.value!=='-1')out.b=sel.value
+    if(sel?.value && sel.value!=='-1')out.b=sel.value
     const rbtn=tr.querySelector('.t-roster-btn')
     const bots=rbtn?.getAttribute('aria-pressed')==='true'
     if(bots)out.v='bots'
@@ -143,9 +145,10 @@ function chatDownload(base){
       })
       const payload=trackers.length?[innerWidth,changes,trackers]:[innerWidth,changes]
       const hash='#'+encodeURIComponent(JSON.stringify(payload))
+      const manual=trackers.some(overlongQuery)
       for(const link of links){
         const url=base+link.textContent
-        link.href=url+(url.length+hash.length<=2048?hash:'#manual')
+        link.href=url+(!manual && url.length+hash.length<=maxUrl?hash:'#manual')
       }
     }
     update()
@@ -161,15 +164,16 @@ function chatDownload(base){
   const note=document.createElement('p')
   note.style.cssText='font:14px system-ui;padding:12px'
   document.body.prepend(note)
-  if(location.hash==='#manual'){
+  const manual=()=>{
     note.textContent=en?'Too many changes. Adjust the preview and select PNG or SVG.':'状态过长，请在预览中调整后点击 PNG 或 SVG。'
-    return
   }
+  if(location.hash==='#manual'||location.href.length>maxUrl)return manual()
   let parsed
   try{parsed=JSON.parse(decodeURIComponent(location.hash.slice(1)||'[0,[]]'))}catch{return}
   if(!Array.isArray(parsed))return
   const [width,changes,trackers]=parsed
   if(!Number.isInteger(width)||!Array.isArray(changes))return
+  if(Array.isArray(trackers)&&trackers.some(overlongQuery))return manual()
   if(width>0 && width<=16000)document.querySelector('main').style.width=width+'px'
   for(const [i,v] of changes){
     const el=controls[i]
@@ -197,7 +201,7 @@ function chatDownload(base){
       const rbtn=tr.querySelector('.t-roster-btn')
       if(ts.v==='bots' && rbtn && rbtn.getAttribute('aria-pressed')!=='true')rbtn.click()
       const search=tr.querySelector('.t-search')
-      if(typeof ts.q==='string' && ts.q.length<=200 && search && search.value!==ts.q){
+      if(typeof ts.q==='string' && search && search.value!==ts.q){
         search.value=ts.q
         search.dispatchEvent(new Event('input'))
       }

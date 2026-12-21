@@ -51,6 +51,8 @@ Use one UI root with a title. JSX here is data. Never include JS statements, pro
 
 ## Task and team trackers
 
+- When `mode` is omitted, providing `bots` selects team mode. Explicit `single` still validates `bots` and counts it toward the input limits, while hiding its roster. Team-wide unassigned counts describe the supplied rows before filtering, including when a snapshot has a larger declared `total`.
+
 - `TaskTracker` displays a static, read-only task snapshot for a single bot (`mode="single"`, template `task-tracker`) or a whole team (`mode="team"`, template `team-tracker`). It never polls live sources, runs actions, or embeds clickable external URLs; place native links in the surrounding reply.
 - Required attributes: `scope`, `updated`, and `items` (up to 200 semicolon-separated rows / 36,864 chars in Orca and DeepSeek Harness, or `"none"` for a zero state; Antigravity caps the entire `visual_render` JSX `source` at 32,768 chars before compilation). Each row uses pipe-separated fields: `id|status|title|outcome|owner|ref|next|evidence|workers` (3–9 fields; trailing optional fields may be omitted; escape literal `|` as `\|`, `;` as `\;`, and literal `\` as `\\` when needed before separators or in UNC `\\` paths—a single `\` before any other character is kept literally).
 - Allowed statuses: `needs_you`, `in_progress`, `waiting`, `planned`, `done`, `canceled`. Each task `#id` must be unique and is counted once even when `workers` (0–99) is greater than 1; active workers are summed separately. Exceeding input limits rejects clearly rather than silently dropping items; optional `total` (integer ≥ listed tasks) explicitly labels an incomplete scope when only a subset is supplied.

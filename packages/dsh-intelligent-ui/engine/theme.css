@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 body{
-  --bg:var(--background,light-dark(#fff,#191b20));--fg:var(--foreground,light-dark(#202631,#f1f2f4));--sub:var(--muted-foreground,light-dark(#596574,#b3b7c1));
-  --surface:var(--muted,light-dark(#f4f6f8,#2a2c30));--rule:var(--border,light-dark(#dfe4ea,#393b41));--tone:var(--chart-1,#087a77);
+  --bg:var(--background,#fff);--fg:var(--foreground,#202631);--sub:var(--muted-foreground,#596574);
+  --surface:var(--muted,#f4f6f8);--rule:var(--border,#dfe4ea);--tone:var(--chart-1,#087a77);
   --empty:color-mix(in srgb,var(--fg) 14%,transparent);
   --corner:var(--radius,14px);margin:0;background:var(--bg);color:var(--fg);
   font:14px/1.55 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere
@@ -163,9 +163,13 @@ button[role=switch][aria-checked=true]{background:#15645f;color:white;border-col
 
 main:has(>.tracker),section:has(>.tracker){gap:6px}
 .tracker{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:13px;line-height:1.4;
-  --t-needs:light-dark(#ae4208,#ffb66e);--t-prog:light-dark(#235fcc,#8cb9ff);--t-wait:light-dark(#995406,#ffbf63);
-  --t-plan:light-dark(#64549a,#c3b1f9);--t-done:light-dark(#14704c,#65d8a5);--t-cancel:var(--sub);
+  --t-needs:var(--fg);--t-prog:var(--fg);--t-wait:var(--fg);--t-plan:var(--fg);--t-done:var(--fg);--t-cancel:var(--sub);
   --t-mono:var(--font-mono,ui-monospace),Consolas,monospace}
+@supports(color:color-mix(in oklab,black,white)){
+  .tracker{--t-needs:color-mix(in oklab,var(--fg) 65%,#e77a31);--t-prog:color-mix(in oklab,var(--fg) 65%,#5187ec);
+    --t-wait:color-mix(in oklab,var(--fg) 65%,#d99031);--t-plan:color-mix(in oklab,var(--fg) 65%,#9276de);
+    --t-done:color-mix(in oklab,var(--fg) 65%,#2baf7a)}
+}
 .tracker svg{width:14px;height:14px;flex:none;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tracker .s-needs_you{--ink:var(--t-needs)}.tracker .s-in_progress{--ink:var(--t-prog)}.tracker .s-waiting{--ink:var(--t-wait)}
 .tracker .s-planned{--ink:var(--t-plan)}.tracker .s-done{--ink:var(--t-done)}.tracker .s-canceled{--ink:var(--t-cancel)}.tracker .s-all{--ink:var(--fg)}
@@ -241,8 +245,8 @@ main:has(>.tracker),section:has(>.tracker){gap:6px}
 .t-readout{margin-right:auto}
 .tracker .t-foot button{display:inline-flex;align-items:center;gap:4px;min-height:27px;padding:3px 9px;border-radius:7px;font-size:11.5px;background:var(--bg);color:var(--fg);border:1px solid var(--rule)}
 .tracker .t-foot button:hover:not(:disabled){background:var(--surface);color:var(--fg)}
-.tracker :focus-visible{outline:2px solid var(--ring,light-dark(#2e55c7,#7aa2ff));outline-offset:2px}
-.tracker summary.t-sum:focus-visible,.tracker button.t-bot:focus-visible{outline-offset:-2px}
+.tracker :focus-visible{outline:2px solid var(--ring,var(--fg));outline-offset:2px}
+.tracker summary.t-sum:focus,.tracker button.t-bot:focus{outline:2px solid var(--ring,var(--fg));outline-offset:-2px}
 .t-note{font-size:11px;color:var(--sub)}
 @container (max-width:520px){
   .tracker summary.t-sum{grid-template-columns:minmax(40px,min(36%,max-content)) minmax(0,1fr) auto 13px;gap:6px;row-gap:3px;padding:8px 2px}

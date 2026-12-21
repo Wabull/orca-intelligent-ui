@@ -39,6 +39,17 @@ export function exportTools(main,en){
         el.setAttribute('height',src.clientHeight)
       }
       if(src.matches('button') && !src.closest('.categories,.t-list'))el.style.whiteSpace='nowrap'
+      // Let tracker text size to the export renderer's font metrics.
+      if(src.matches('.tracker :is(.t-meta,.t-info,.t-foot)'))el.style.height='auto'
+      if(src.matches('.tracker :is(.t-meta,.t-info,.t-foot)>*')){
+        el.style.width='auto'
+        el.style.height='auto'
+      }
+      if(src.matches('.tracker .t-foot .t-readout'))el.style.marginInlineEnd='auto'
+      if(src.matches('.tracker .t-foot button>span')){
+        el.style.width='auto'
+        el.style.whiteSpace='nowrap'
+      }
       if(src.matches('.scroll')){
         el.style.overflow='visible'
         el.style.width=src.scrollWidth+'px'

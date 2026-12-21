@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync,spawn,spawnSync} from 'node:child_process'
+import {createInterface} from 'node:readline'
 import {mkdtempSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -42,6 +43,92 @@ test('Orca defaults to separate inline figures even for app-capable clients',t=>
     assert.deepEqual(run([hello,['tools/list']])[1].result.tools,[])
   }
   assert.equal(readdirSync(dir).length,8)
+})
+
+test('Orca tracker preferences persist and reach CLI, an active MCP, and sidebar drafts',async t=>{
+  const {home,dir,run}=fixture(t,true)
+  const env={...process.env,HOME:home,USERPROFILE:home,ORCA_CHAT_SCRATCH_DIR:dir,INTELLIGENT_UI_NATIVE_CARDS:'1'}
+  const settings=join(home,'.agents','intelligent-ui')
+  const config=join(settings,'orca-preferences.json')
+  const execute=(script,args,input)=>spawnSync(process.execPath,[script,...args],{input,env,encoding:'utf8',windowsHide:true})
+  const renderer='intelligent-ui/scripts/render.mjs'
+  const child=spawn(process.execPath,server.args,{env,windowsHide:true})
+  const responses=createInterface({input:child.stdout})
+  t.after(()=>{
+    responses.close()
+    child.stdin.destroy()
+    child.stdout.destroy()
+    child.stderr.destroy()
+    child.kill()
+  })
+  const lines=responses[Symbol.asyncIterator]()
+  let id=0
+  const rpc=async ([method,params])=>{
+    child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:++id,method,params})+'\n')
+    return JSON.parse((await lines.next()).value).result
+  }
+  await rpc(extension())
+  const catalog=['tools/call',{name:'visual_list',arguments:{}}]
+  assert.equal(JSON.parse((await rpc(catalog)).content[0].text).length,20)
+  const check=`
+    import assert from 'node:assert/strict'
+    import {mkdirSync,writeFileSync,readFileSync,readdirSync,rmdirSync} from 'node:fs'
+    import {readPreferences as read,writePreferences as write} from './intelligent-ui/scripts/orca-preferences.mjs'
+    import activate from './plugin/worker.mjs'
+    const handlers={}
+    activate({panels:{handle:(name,fn)=>{handlers[name]=fn}}})
+    const path=process.env.TEST_PREFERENCES
+    assert.deepEqual(read().values,{singleTaskTracker:true,teamTaskTracker:true})
+    const first=read().revision
+    write({key:'singleTaskTracker',value:false,revision:first})
+    assert.equal((await handlers.preview({id:'task-tracker',basic:true})).ok,false)
+    assert.equal((await handlers.preview({id:'team-tracker',basic:true})).ok,true)
+    assert.equal((await handlers.catalog({})).value.items.length,19)
+    assert.throws(()=>write({key:'teamTaskTracker',value:false,revision:first}),/changed/)
+    const current=read()
+    mkdirSync(path+'.lock')
+    assert.throws(()=>write({key:'teamTaskTracker',value:false,revision:current.revision}),/being saved/)
+    assert.deepEqual(read(),current)
+    rmdirSync(path+'.lock')
+    write({key:'teamTaskTracker',value:false,revision:current.revision})
+    const draft='<UI title="Draft"><Use id="team-tracker"/></UI>'
+    assert.match((await handlers.recover({text:draft})).error,/Team task tracker is disabled/)
+    assert.match((await handlers.add({id:'draft',source:draft})).error,/Team task tracker is disabled/)
+    assert.equal((await handlers.catalog({})).value.items.length,18)
+    writeFileSync(path,'{"singleTaskTracker":false,"teamTaskTracker":42}')
+    assert.deepEqual(read().values,{singleTaskTracker:false,teamTaskTracker:false})
+    assert.throws(()=>write({key:'teamTaskTracker',value:true,revision:read().revision}),/repair/)
+    write({reset:true,revision:read().revision})
+    assert(readdirSync(path.replace(/[\\\\/][^\\\\/]+$/,'')).some(n=>n.endsWith('.bak')))
+    assert.deepEqual(read().values,{singleTaskTracker:true,teamTaskTracker:true})
+    write({key:'teamTaskTracker',value:false,revision:read().revision})
+  `
+  const checked=spawnSync(process.execPath,['--input-type=module','-'],{input:check,env:{...env,TEST_PREFERENCES:config},encoding:'utf8'})
+  assert.equal(checked.status,0,checked.stderr)
+  assert.equal(JSON.parse((await rpc(catalog)).content[0].text).length,19)
+  const team=JSON.stringify({use:'basic:team-tracker'})
+  assert.match((await rpc(render(team))).content[0].text,/Team task tracker is disabled/)
+  assert.match(run([init('ordinary'),render(team)],dir,false)[1].result.content[0].text,/Team task tracker is disabled/)
+  const history=execute(renderer,[],source)
+  assert.equal(history.status,0,history.stderr)
+  const previous=readdirSync(dir)
+  const fence='\x60\x60\x60'
+  const reply=[source,team].map(input=>fence+'ui\n'+input+'\n'+fence).join('\n')
+  const batch=execute(renderer,['--reply'],reply)
+  assert.equal(batch.status,1)
+  assert.match(batch.stderr,/Figure 2: .*Team task tracker is disabled/)
+  assert.deepEqual(readdirSync(dir),previous)
+  mkdirSync(join(settings,'components'))
+  writeFileSync(join(settings,'components','team-tracker.jsx'),'<UI title={title}><Param name="title" value="Personal"/><Text>Local</Text></UI>')
+  assert.equal(execute(renderer,[],JSON.stringify({use:'team-tracker'})).status,0)
+  writeFileSync(config,'{"singleTaskTracker":false,"teamTaskTracker":false}')
+  assert.equal(JSON.parse(execute(renderer,['--list','','basic']).stdout).length,18)
+  assert.equal(JSON.parse((await rpc(catalog)).content[0].text).length,19)
+  writeFileSync(config,'{')
+  const corrupt=execute(renderer,['--list','','basic'])
+  assert.match(corrupt.stderr,/need repair/)
+  assert.equal(JSON.parse(corrupt.stdout).length,18)
+  assert(readFileSync(join(dir,previous[0]),'utf8').includes('"title":"Trip"'))
 })
 
 test('Orca negotiates one app per connection without requiring a shared scratch folder',t=>{

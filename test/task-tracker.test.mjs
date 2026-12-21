@@ -142,25 +142,46 @@ test('task-tracker and team-tracker are discoverable with balanced fictional cou
   const singleNode=single.ui.children[0]
   assert.equal(singleNode.tag,'TaskTracker')
   assert.equal(singleNode.p.mode,'single')
-  assert.equal(singleNode.p.tasks.length,7)
+  assert.equal(singleNode.p.tasks.length,4)
   const singleCounts=Object.create(null)
   for(const t of singleNode.p.tasks) singleCounts[t.s]=(singleCounts[t.s]??0)+1
-  assert.deepEqual({...singleCounts},{needs_you:1,in_progress:2,waiting:2,planned:1,done:1})
-  assert.equal(Object.values(singleCounts).reduce((a,b)=>a+b,0),7)
+  assert.deepEqual({...singleCounts},{needs_you:1,in_progress:1,waiting:1,done:1})
+  assert.equal(Object.values(singleCounts).reduce((a,b)=>a+b,0),4)
   assert.equal(singleNode.p.tasks.reduce((sum,t)=>sum+t.w,0),2)
 
   const team=compile(load('team-tracker'))
   const teamNode=team.ui.children[0]
   assert.equal(teamNode.tag,'TaskTracker')
   assert.equal(teamNode.p.mode,'team')
-  assert.equal(teamNode.p.tasks.length,9)
-  assert.equal(teamNode.p.roster.length,6)
+  assert.equal(teamNode.p.tasks.length,5)
+  assert.equal(teamNode.p.pageSize,4)
+  assert.equal(teamNode.p.roster.length,4)
   const paused=teamNode.p.roster.filter(b=>b.paused)
   assert.equal(paused.length,1)
   assert.equal(teamNode.p.tasks.filter(t=>t.b===paused[0].name).length,0)
+  assert(teamNode.p.roster.some(b=>!b.paused&&!teamNode.p.tasks.some(t=>t.b===b.name)))
   const perBot=teamNode.p.roster.reduce((sum,b)=>sum+teamNode.p.tasks.filter(t=>t.b===b.name).length,0)
-  assert.equal(perBot,teamNode.p.tasks.length)
+  assert.equal(perBot+1,teamNode.p.tasks.length)
   assert.equal(teamNode.p.tasks.reduce((sum,t)=>sum+t.w,0),3)
+})
+
+test('team-wide unassigned summaries use listed rows and survive filtering',()=>{
+  const {main}=mountHtml(render(`<UI title="Ownership"><TaskTracker scope="Team" updated="Now" total={20}
+    bots="Alpha;Archive|paused" items="1|done|One||alpha;2|waiting|Two||   ;3|done|Three||Unknown"/></UI>`))
+  const count=()=>main.text.match(/1 unassigned team-wide/g)?.length??0
+  assert.equal(count(),1)
+  const search=main.querySelector('.t-search')
+  search.value='nothing'
+  search.dispatch('input')
+  assert.equal(count(),1)
+  const select=main.querySelector('.t-select')
+  select.value='0'
+  select.dispatch('change')
+  assert.equal(count(),0)
+  main.querySelector('.t-roster-btn').dispatch('click')
+  assert.equal(count(),1)
+  const empty=mountHtml(render('<UI title="No roster"><TaskTracker scope="Team" updated="Now" bots="none" items="1|done|One;2|done|Two"/></UI>')).main
+  assert.match(empty.text,/2 tasks · 2 unassigned team-wide/)
 })
 
 test('TaskTracker counts each task once even with many workers and enforces validation safeguards',()=>{
@@ -389,7 +410,7 @@ test('TaskTracker escapes untrusted text, delimiter escapes and handles missing 
   assert.equal(html.match(/<\/script>/g).length,1)
   assert(!html.includes('<img src=x'))
   assert.doesNotMatch(html,/\beval\(|\bFunction\(|\.innerHTML|<script src=|\bfetch\(/)
-  assert(html.includes('color-scheme'))
+  assert.doesNotMatch(html,/<meta name="color-scheme"/)
 
   const {main}=mountHtml(html)
   const rows=main.querySelectorAll('details')
@@ -537,8 +558,8 @@ test('team-tracker supports filtering, bot selection, empty/paused bots, search,
   assert(zhHtml.includes('<html lang="zh-CN">'))
   const {main:zm}=mountHtml(zhHtml)
   assert.match(zm.text,/需你处理 1/)
-  assert.match(zm.text,/6 项未完成 · 2 个活跃进程/)
-  assert.match(zm.text,/7 项任务/)
+  assert.match(zm.text,/3 项未完成 · 2 个活跃进程/)
+  assert.match(zm.text,/4 项任务/)
 })
 
 test('canonical owner casing, locale switches and 16-char IDs stay consistent',async()=>{
@@ -598,14 +619,14 @@ test('canonical owner casing, locale switches and 16-char IDs stay consistent',a
   assert.equal(zhDom.main.querySelectorAll('details').length,2)
   assert.match(zhDom.main.text,/工坊/)
   assert.doesNotMatch(zhDom.main.text,/undefined/)
-  // Switch ZH -> EN keeping previous state (select paused 归档 index 5 first)
-  zhDom.main.querySelector('.t-select').value='5'
+  // Switch ZH -> EN keeping the paused member selected.
+  zhDom.main.querySelector('.t-select').value='3'
   zhDom.main.querySelector('.t-select').dispatch('change')
   assert.match(zhDom.main.text,/归档 已暂停/)
   const backEnDom=makeDom()
   globalThis.document=backEnDom.doc
   mount(enPage,evaluate,drawPlot,drawRelation,backEnDom.main,false,zhMount,true)
-  assert.equal(backEnDom.main.querySelector('.t-select').value,'5')
+  assert.equal(backEnDom.main.querySelector('.t-select').value,'3')
   assert.match(backEnDom.main.text,/Archive is paused/)
   assert.doesNotMatch(backEnDom.main.text,/undefined/)
   // Stale invalid selection resets safely to All bots (-1)
@@ -614,7 +635,7 @@ test('canonical owner casing, locale switches and 16-char IDs stay consistent',a
   const bk=enPage.ui.children[0].p.key+'b'
   mount(enPage,evaluate,drawPlot,drawRelation,staleDom.main,false,{state:{[bk]:'MissingBot'},nested:[]},true)
   assert.equal(staleDom.main.querySelector('.t-select').value,'-1')
-  assert.equal(staleDom.main.querySelectorAll('details').length,7)
+  assert.equal(staleDom.main.querySelectorAll('details').length,4)
   assert.doesNotMatch(staleDom.main.text,/undefined/)
   delete globalThis.document; delete globalThis.window
 
@@ -729,7 +750,13 @@ test('themed hover and focus rules override light summary fallback inside TaskTr
   assert(css.includes('.tracker .t-roster-btn:hover{background:var(--surface);color:var(--fg)}'))
   assert(css.includes('.tracker button.t-bot:hover,.tracker button.t-bot:focus-visible{background:var(--surface);color:var(--fg)}'))
   assert(css.includes('.tracker .t-foot button:hover:not(:disabled){background:var(--surface);color:var(--fg)}'))
-  assert(css.includes('.tracker :focus-visible{outline:2px solid var(--ring,light-dark(#2e55c7,#7aa2ff));outline-offset:2px}'))
+  assert(css.includes('.tracker :focus-visible{outline:2px solid var(--ring,var(--fg));outline-offset:2px}'))
+})
+
+test('tracker icons and themes do not depend on a global background',()=>{
+  const html=reuse('task-tracker')
+  assert.doesNotMatch(html,/<meta name="color-scheme"/)
+  assert.match(html,/d:'m7\.8 12 2\.9 3 5\.6-6','stroke-width':2\.2/)
 })
 
 test('native Orca chatDownload preserves bot, language, search, status, pagination and expanded rows across dynamic rerenders',async()=>{
@@ -790,6 +817,44 @@ test('native Orca chatDownload preserves bot, language, search, status, paginati
   const pngHrefA=linksA.find(a=>a.textContent==='PNG').href
   const svgHrefA=linksA.find(a=>a.textContent==='SVG').href
   assert(!pngHrefA.endsWith('#manual'))
+  const boundary=runNative(enTeam)
+  const boundaryLink=()=>{
+    boundary.main.querySelector('.iui-export').dispatch('pointerdown')
+    return boundary.main.querySelectorAll('.iui-export a')[0].href
+  }
+  const trackerQuery=boundary.main.querySelector('.t-search')
+  for(const n of [200,201]){
+    trackerQuery.value='x'.repeat(n)
+    assert.equal(boundaryLink().endsWith('#manual'),n===201)
+  }
+  const base=pngHrefA.split('#')[0]
+  const legacy=base+'#'+encodeURIComponent(JSON.stringify([800,[],[[0,{q:'x'.repeat(201)}]]]))
+  assert.match(runNative(enTeam,legacy).body.text,/Adjust the preview/)
+  trackerQuery.value=''
+  boundary.main.querySelector('.t-select').value=''
+  assert.deepEqual(JSON.parse(decodeURIComponent(boundaryLink().split('#')[1])),[800,[]])
+  boundary.main.querySelector('.t-select').value='0'
+  assert.equal(JSON.parse(decodeURIComponent(boundaryLink().split('#')[1]))[2][0][1].b,'0')
+
+  const multi=withDownloads(render(`<UI title="Two trackers">
+    <TaskTracker scope="One" updated="09:00" items="1|done|First|One"/>
+    <TaskTracker scope="Two" updated="09:00" items="2|done|Second|Two"/>
+  </UI>`),file,{port:41234,key,chat})
+  const multiple=runNative(multi)
+  const queries=multiple.main.querySelectorAll('.t-search')
+  const chinese='筛'.repeat(95)
+  const length=base.length+1+encodeURIComponent(JSON.stringify([800,[],[[0,{q:chinese}],[1,{q:chinese}]]])).length
+  queries[0].value=chinese
+  queries[1].value=chinese+'x'.repeat(2048-length)
+  const multiBar=multiple.main.querySelector('.iui-export')
+  const multiLink=multiBar.querySelectorAll('a')[0]
+  multiBar.dispatch('pointerdown')
+  assert.equal(multiLink.href.length,2048)
+  const oversized=multiLink.href+'x'
+  queries[1].value+='x'
+  multiBar.dispatch('pointerdown')
+  assert(multiLink.href.endsWith('#manual'))
+  assert.match(runNative(multi,oversized).body.text,/Adjust the preview/)
   for(const href of [pngHrefA,svgHrefA]){
     const dl=runNative(enTeam,href)
     assert.equal(dl.doc.documentElement.lang,'en')
