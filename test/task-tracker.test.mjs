@@ -8,38 +8,78 @@ import {runInNewContext} from 'node:vm'
 import {compile,render} from '../intelligent-ui/engine/compiler.mjs'
 import {list,load,reuse} from '../intelligent-ui/engine/library.mjs'
 
-function makeDom() {
+function makeDom(lang='') {
   class Node {
     constructor(tag){
-      this.tag=tag; this.localName=tag; this.className=''; this.children=[]
-      this.attrs={}; this.style={setProperty(k,v){this[k]=v}}; this.listeners={}
+      this.tag=tag; this.localName=tag; this.tagName=tag.toUpperCase(); this.className=''; this.children=[]
+      this.attrs={}; this.dataset={}; this.style={setProperty(k,v){this[k]=v}}; this.listeners={}
       this.hidden=false; this.disabled=false; this.open=false; this.value=''
       this.parent=null
     }
+    get parentElement(){return this.parent}
+    get options(){return this.children.filter(c=>c.tag==='option')}
+    get classList(){
+      const self=this
+      const parts=()=>self.className.split(/\s+/).filter(Boolean)
+      return {
+        add(c){const s=new Set(parts());s.add(c);self.className=[...s].join(' ')},
+        contains(c){return parts().includes(c)},
+        [Symbol.iterator](){return parts()[Symbol.iterator]()}
+      }
+    }
     append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n)}}
+    prepend(...nodes){for(const n of nodes.reverse()){n.parent=this;this.children.unshift(n)}}
+    replaceWith(node){
+      if(!this.parent)return
+      const i=this.parent.children.indexOf(this)
+      if(i>=0){node.parent=this.parent;this.parent.children.splice(i,1,node);this.parent=null}
+    }
     replaceChildren(...nodes){this.children=[];this.append(...nodes)}
     setAttribute(k,v){this.attrs[k]=String(v)}
     getAttribute(k){return this.attrs[k]}
     addEventListener(type,fn){(this.listeners[type]??=[]).push(fn)}
+    click(){this.dispatch('click')}
+    dispatchEvent(e){this.dispatch(e.type,e)}
     dispatch(type,event={}){
-      const e={preventDefault(){},target:this,...event}
+      const e={type,preventDefault(){},target:this,...event}
       if(type==='click' && this.onclick)this.onclick(e)
       if(type==='input' && this.oninput)this.oninput(e)
       if(type==='change' && this.onchange)this.onchange(e)
       if(type==='keydown' && this.onkeydown)this.onkeydown(e)
       for(const fn of this.listeners[type]??[])fn(e)
-      if(this.parent && ['keydown'].includes(type))this.parent.dispatch(type,e)
+      if(this.parent && ['keydown','pointerdown','focusin','click'].includes(type))this.parent.dispatch(type,e)
     }
     closest(sel){
       let cur=this
       while(cur){if(cur.matches(sel))return cur;cur=cur.parent}
       return null
     }
+    _matchSimple(part){
+      const attrMatches=[...part.matchAll(/\[([^\]=]+)(?:=([^\]]+))?\]/g)]
+      const base=part.replace(/\[[^\]]+\]/g,'')
+      const classes=[...base.matchAll(/\.([A-Za-z0-9_-]+)/g)].map(m=>m[1])
+      const tag=base.replace(/\.[A-Za-z0-9_-]+/g,'')
+      if(tag && this.tag!==tag)return false
+      const cls=this.className.split(/\s+/).filter(Boolean)
+      for(const c of classes)if(!cls.includes(c))return false
+      for(const [,k,v] of attrMatches){
+        const raw=k==='open'?(this.open?'':undefined):this.attrs[k]
+        if(raw===undefined)return false
+        if(v!==undefined && raw!==v.replace(/^["']|["']$/g,''))return false
+      }
+      return true
+    }
     matches(sel){
-      return sel.split(',').some(part=>{
-        part=part.trim()
-        if(part.startsWith('.'))return this.className.split(/\s+/).includes(part.slice(1))
-        return this.tag===part
+      return sel.split(',').some(chain=>{
+        const tokens=chain.trim().split(/\s+/).filter(Boolean)
+        if(!tokens.length || !this._matchSimple(tokens[tokens.length-1]))return false
+        let cur=this.parent
+        for(let i=tokens.length-2;i>=0;i--){
+          while(cur && !cur._matchSimple(tokens[i]))cur=cur.parent
+          if(!cur)return false
+          cur=cur.parent
+        }
+        return true
       })
     }
     querySelectorAll(sel){
@@ -60,27 +100,34 @@ function makeDom() {
       return [this.textContent??'',...kids.map(c=>c.text)].join(' ').replace(/\s+/g,' ').trim()
     }
   }
+  const body=new Node('body')
   const main=new Node('main')
+  body.append(main)
   const doc={
-    title:'',documentElement:{lang:''},
-    querySelector:()=>main,
+    title:'',body,documentElement:{lang},
+    querySelector:sel=>sel==='main'?main:body.querySelector(sel),
+    querySelectorAll:sel=>body.querySelectorAll(sel),
     createElement:tag=>new Node(tag),
     createElementNS:(_,tag)=>new Node(tag),
     addEventListener(){},removeEventListener(){}
   }
-  return {main,doc}
+  return {main,doc,body}
 }
 
 function mountHtml(html){
-  const {main,doc}=makeDom()
+  const lang=html.match(/<html lang="([^"]+)"/)?.[1]??''
+  const {main,doc,body}=makeDom(lang)
   const script=html.match(/<script\b[^>]*>([\s\S]+)<\/script>/)?.[1]
   assert(script)
+  const selfWin={addEventListener(){},removeEventListener(){},innerWidth:800}
+  selfWin.self=selfWin; selfWin.top=selfWin
   runInNewContext(script,{
     document:doc,
-    window:{addEventListener(){},removeEventListener(){}},
+    window:selfWin,
+    Event:class Event{constructor(type){this.type=type}},
     ResizeObserver:class{observe(){} disconnect(){}},
   },{timeout:1500})
-  return {main,doc}
+  return {main,doc,body}
 }
 
 test('task-tracker and team-tracker are discoverable with balanced fictional counts',()=>{
@@ -592,4 +639,243 @@ test('both templates render cleanly through render.mjs --reply in an isolated sc
     assert(html.includes('TaskTracker'))
     assert(Buffer.byteLength(html)<512000)
   }
+})
+
+test('TaskTracker preserves literal backslashes, Windows paths, UNC paths, trailing slashes and adjacent escapes',()=>{
+  const enc=s=>s.replaceAll('\\','\\\\').replaceAll('|','\\|').replaceAll(';','\\;')
+  // 1. Direct Windows paths and owners with backslashes work without double-escaping
+  const direct=compile(`<UI title="Backslash paths">
+    <TaskTracker scope="Ops" updated="09:00"
+      bots="ACME\\Studio;ACME\\\\|paused;Archive|paused"
+      items="101|needs_you|Review A\\|\\|B|Check C\\;\\;D|ACME\\Studio|Ref E\\|\\;F|Open G\\;\\|H|C:\\Plans\\Proof.pdf|1;102|in_progress|Trailing slash before pipe|Folder C:\\Plans\\\\|ACME\\\\|PR #4|Check \\\\\\\\server\\\\share\\\\brief.pdf|C:\\Plans\\\\|2;103|done|Adjacent escapes|Literal I\\\\\\|J and K\\\\\\;L|acme\\studio|||C:\\End\\"
+    />
+  </UI>`)
+  const tracker=direct.ui.children[0].p
+  assert.deepEqual(tracker.roster,[
+    {name:'ACME\\Studio',paused:false},
+    {name:'ACME\\',paused:true},
+    {name:'Archive',paused:true}
+  ])
+  assert.equal(tracker.tasks.length,3)
+  assert.equal(tracker.tasks[0].t,'Review A||B')
+  assert.equal(tracker.tasks[0].o,'Check C;;D')
+  assert.equal(tracker.tasks[0].b,'ACME\\Studio')
+  assert.equal(tracker.tasks[0].r,'Ref E|;F')
+  assert.equal(tracker.tasks[0].n,'Open G;|H')
+  assert.equal(tracker.tasks[0].e,'C:\\Plans\\Proof.pdf')
+  assert.equal(tracker.tasks[0].w,1)
+  assert.equal(tracker.tasks[1].o,'Folder C:\\Plans\\')
+  assert.equal(tracker.tasks[1].b,'ACME\\')
+  assert.equal(tracker.tasks[1].n,'Check \\\\server\\share\\brief.pdf')
+  assert.equal(tracker.tasks[1].e,'C:\\Plans\\')
+  assert.equal(tracker.tasks[1].w,2)
+  assert.equal(tracker.tasks[2].o,'Literal I\\|J and K\\;L')
+  assert.equal(tracker.tasks[2].b,'ACME\\Studio')
+  assert.equal(tracker.tasks[2].e,'C:\\End\\')
+
+  // 2. Trailing backslash before row separator ; splits rows cleanly
+  const rowEdge=compile(`<UI title="Row edge">
+    <TaskTracker scope="Ops" updated="09:00"
+      items="1|done|First|C:\\Dir\\\\;2|waiting|Second|C:\\Next\\"/>
+  </UI>`)
+  assert.equal(rowEdge.ui.children[0].p.tasks.length,2)
+  assert.equal(rowEdge.ui.children[0].p.tasks[0].o,'C:\\Dir\\')
+  assert.equal(rowEdge.ui.children[0].p.tasks[1].o,'C:\\Next\\')
+
+  // 3. Lossless round-trip across both templates (task-tracker and team-tracker) and labels
+  const trickyOwner='Org\\Desk|1;2\\'
+  const trickyEv='\\\\fileserver\\share\\a|b;c\\final\\'
+  const teamHtml=reuse('team-tracker',{
+    title:'Path roundtrip',
+    scope:'Scope',
+    updated:'09:00',
+    bots:enc(trickyOwner)+'|active;Archive|paused',
+    items:['101','in_progress',enc('Check | ; \\'),enc('C:\\Plans\\Proof.pdf'),enc(trickyOwner),enc('Ref\\1'),enc('Next\\'),enc(trickyEv),'1'].join('|'),
+    pageSize:7
+  })
+  const {main:tm}=mountHtml(teamHtml)
+  const row=tm.querySelector('details.t-row')
+  row.open=true
+  assert.equal(row.querySelector('.t-title').textContent,'Check | ; \\')
+  assert(row.text.includes('C:\\Plans\\Proof.pdf'))
+  assert(row.text.includes(trickyOwner))
+  assert(row.text.includes(trickyEv))
+  tm.querySelector('.t-select').value='0'
+  tm.querySelector('.t-select').dispatch('change')
+  assert.equal(tm.querySelectorAll('details.t-row').length,1)
+
+  const singleHtml=reuse('task-tracker',{
+    title:'单成员路径',
+    scope:'范围',
+    updated:'09:00',
+    items:['201','done',enc('核对 C:\\Plans\\Proof.pdf'),enc('已归档 \\\\srv\\dir\\'),'',enc('PR #8'),enc('保留 \\| 与 \\;'),enc('D:\\Out\\'),'0'].join('|')
+  })
+  const {main:sm}=mountHtml(singleHtml)
+  const sRow=sm.querySelector('details.t-row')
+  sRow.open=true
+  assert(sRow.text.includes('核对 C:\\Plans\\Proof.pdf'))
+  assert(sRow.text.includes('\\\\srv\\dir\\'))
+  assert(sRow.text.includes('D:\\Out\\'))
+
+  // 4. Guards remain strict on empty rows/bots
+  assert.throws(()=>compile(`<UI title="Bad"><TaskTracker scope="S" updated="09:00" items="1|done|Ok;"/></UI>`),/Empty task row/)
+  assert.throws(()=>compile(`<UI title="Bad"><TaskTracker scope="S" updated="09:00" items="1|done|Ok;;2|done|Ok"/></UI>`),/Empty task row/)
+  assert.throws(()=>compile(`<UI title="Bad"><TaskTracker scope="S" updated="09:00" bots="A;;B" items="1|done|Ok|O|A"/></UI>`),/Empty bot entry/)
+})
+
+test('themed hover and focus rules override light summary fallback inside TaskTracker',()=>{
+  const css=readFileSync('intelligent-ui/engine/theme.css','utf8')
+  assert(css.includes('.tracker summary.t-sum:hover,.tracker summary.t-sum:focus-visible{background:var(--surface);color:var(--fg)}'))
+  assert(css.includes('.tracker .t-roster-btn:hover{background:var(--surface);color:var(--fg)}'))
+  assert(css.includes('.tracker button.t-bot:hover,.tracker button.t-bot:focus-visible{background:var(--surface);color:var(--fg)}'))
+  assert(css.includes('.tracker .t-foot button:hover:not(:disabled){background:var(--surface);color:var(--fg)}'))
+  assert(css.includes('.tracker :focus-visible{outline:2px solid var(--ring,light-dark(#2e55c7,#7aa2ff));outline-offset:2px}'))
+})
+
+test('native Orca chatDownload preserves bot, language, search, status, pagination and expanded rows across dynamic rerenders',async()=>{
+  const {withDownloads}=await import('../intelligent-ui/scripts/chat-download.mjs')
+  const chat='a'.repeat(32),file='ui-01234567-89ab-4def-89ab-0123456789ab.html',key='k'.repeat(64)
+
+  const runNative=(html,href=null)=>{
+    const lang=html.match(/<html lang="([^"]+)"/)?.[1]??''
+    const {main,doc,body}=makeDom(lang)
+    const script=html.match(/<script\b[^>]*>([\s\S]+)<\/script>/)?.[1]
+    assert(script)
+    const clicked=[]
+    const isTop=Boolean(href)
+    const u=isTop?new URL(href):new URL('http://127.0.0.1:41234/embed')
+    const win={
+      innerWidth:800,
+      location:{href:u.href,pathname:u.pathname,hash:u.hash},
+      addEventListener(){},removeEventListener(){},
+      requestAnimationFrame(cb){cb()}
+    }
+    win.self=win
+    win.top=isTop?win:{}
+    runInNewContext(script,{
+      document:doc,window:win,location:win.location,innerWidth:800,
+      requestAnimationFrame:cb=>cb(),
+      Event:class Event{constructor(type){this.type=type}},
+      ResizeObserver:class{observe(){} disconnect(){}},
+    },{timeout:1500})
+    if(isTop){
+      for(const b of main.querySelectorAll('.iui-export button')){
+        const orig=b.onclick
+        b.onclick=()=>{clicked.push(b.textContent); return orig?.()}
+      }
+    }
+    return {main,doc,body,clicked}
+  }
+
+  // Case A: EN team-tracker -> select Events + expand #102 (dynamic rerender replaces initial details)
+  const enTeam=withDownloads(reuse('team-tracker',{
+    title:'All Orca work',
+    scope:'All bots · Open + closed today',
+    updated:'Example · 9:00 AM',
+    bots:'Studio;Events;Operations;Publishing;Support;Archive|paused',
+    items:'101|needs_you|Approve event poster|Two drafts ready|Studio||Choose A or B|Drafts uploaded|0;102|in_progress|Book rehearsal room|Venue checking dates|Events|Issue example/events#23|Confirm Friday slot|C:\\Plans\\Venue.pdf|3;103|in_progress|Proofread program|First proof ready|Operations|PR #18|Check pagination|Draft PDF ready|0;104|waiting|Confirm delivery|Waiting for carrier|Publishing||Notify reception|Booking #D4|0;105|waiting|Review stage layout|Crew needs dimensions|Support||Add rig height|Diagram archived|0;106|planned|Prepare outreach|Starts after date locks|Studio||Export list|Template ready|0;107|done|File venue receipt|Receipt filed|Events||No action|Receipt R-204|0;108|done|Publish schedule|Calendar updated|Operations|PR #19|Keep synced|4 slots checked|0;109|canceled|Old seating plan|Superseded by small hall|Publishing||Archived|Note #C2|0',
+    pageSize:7
+  }),file,{port:41234,key,chat})
+
+  const embA=runNative(enTeam)
+  embA.main.querySelector('.t-select').value='1'
+  embA.main.querySelector('.t-select').dispatch('change')
+  const row102=embA.main.querySelectorAll('details.t-row').find(d=>d.getAttribute('data-id')==='102')
+  assert(row102)
+  row102.open=true; row102.dispatch('toggle')
+  const barA=embA.main.querySelector('.iui-export')
+  barA.dispatch('pointerdown')
+  const linksA=barA.querySelectorAll('a')
+  assert.equal(linksA.length,2)
+  const pngHrefA=linksA.find(a=>a.textContent==='PNG').href
+  const svgHrefA=linksA.find(a=>a.textContent==='SVG').href
+  assert(!pngHrefA.endsWith('#manual'))
+  for(const href of [pngHrefA,svgHrefA]){
+    const dl=runNative(enTeam,href)
+    assert.equal(dl.doc.documentElement.lang,'en')
+    assert.equal(dl.main.querySelector('.t-select').value,'1')
+    const rows=dl.main.querySelectorAll('details.t-row')
+    assert.deepEqual(rows.map(r=>r.getAttribute('data-id')),['102','107'])
+    assert.equal(rows[0].open,true)
+    assert.equal(rows[1].open,false)
+    assert(rows[0].text.includes('C:\\Plans\\Venue.pdf'))
+    assert(!dl.main.text.includes('Approve event poster'))
+  }
+
+  // Case B: Non-initial page (page 2) + expanded #109
+  const embB=runNative(enTeam)
+  embB.main.querySelector('.t-next').dispatch('click')
+  assert.equal(embB.main.querySelector('.tracker').getAttribute('data-page'),'1')
+  const row109=embB.main.querySelectorAll('details.t-row').find(d=>d.getAttribute('data-id')==='109')
+  row109.open=true; row109.dispatch('toggle')
+  embB.main.querySelector('.iui-export').dispatch('pointerdown')
+  const hrefB=embB.main.querySelectorAll('.iui-export a')[0].href
+  const dlB=runNative(enTeam,hrefB)
+  assert.equal(dlB.main.querySelector('.tracker').getAttribute('data-page'),'1')
+  assert.deepEqual(dlB.main.querySelectorAll('details.t-row').map(r=>r.getAttribute('data-id')),['108','109'])
+  assert.equal(dlB.main.querySelectorAll('details.t-row')[0].open,false)
+  assert.equal(dlB.main.querySelectorAll('details.t-row')[1].open,true)
+
+  // Case C: Search + Status + Bots view (page 2 on 28-bot scale)
+  const embC=runNative(enTeam)
+  const searchC=embC.main.querySelector('.t-search')
+  searchC.value='venue'
+  searchC.dispatch('input')
+  embC.main.querySelector('.t-chip.s-done').dispatch('click')
+  embC.main.querySelector('details.t-row').open=true
+  embC.main.querySelector('details.t-row').dispatch('toggle')
+  embC.main.querySelector('.iui-export').dispatch('pointerdown')
+  const dlC=runNative(enTeam,embC.main.querySelectorAll('.iui-export a')[1].href)
+  assert.equal(dlC.main.querySelector('.t-search').value,'venue')
+  assert.equal(dlC.main.querySelector('.t-chip.s-done').getAttribute('aria-pressed'),'true')
+  assert.deepEqual(dlC.main.querySelectorAll('details.t-row').map(r=>r.getAttribute('data-id')),['107'])
+  assert.equal(dlC.main.querySelector('details.t-row').open,true)
+
+  const fx=buildScaleFixture()
+  const scaleHtml=withDownloads(reuse('team-tracker',{
+    title:'All Orca work · Scale',scope:'Open + closed',updated:'09:00',
+    bots:fx.bots,items:fx.items,pageSize:7
+  }),file,{port:41234,key,chat})
+  const embBots=runNative(scaleHtml)
+  embBots.main.querySelector('.t-roster-btn').dispatch('click')
+  embBots.main.querySelector('.t-next').dispatch('click')
+  assert.equal(embBots.main.querySelector('.tracker').getAttribute('data-page'),'1')
+  embBots.main.querySelector('.iui-export').dispatch('pointerdown')
+  const dlBots=runNative(scaleHtml,embBots.main.querySelectorAll('.iui-export a')[0].href)
+  assert.equal(dlBots.main.querySelector('.t-roster-btn').getAttribute('aria-pressed'),'true')
+  assert.equal(dlBots.main.querySelector('.tracker').getAttribute('data-page'),'1')
+  assert.match(dlBots.main.text,/11–20 of 28 bots/)
+
+  // Case D: Chinese (zh-CN) team-tracker preserves language, bot selection and expanded row
+  const zhTeam=withDownloads(reuse('team-tracker'),file,{port:41234,key,chat})
+  const embZh=runNative(zhTeam)
+  embZh.main.querySelector('.t-select').value='0'
+  embZh.main.querySelector('.t-select').dispatch('change')
+  const zhRow=embZh.main.querySelector('details.t-row')
+  zhRow.open=true; zhRow.dispatch('toggle')
+  embZh.main.querySelector('.iui-export').dispatch('pointerdown')
+  const dlZh=runNative(zhTeam,embZh.main.querySelectorAll('.iui-export a')[0].href)
+  assert.equal(dlZh.doc.documentElement.lang,'zh-CN')
+  assert.equal(dlZh.main.querySelector('.t-select').value,'0')
+  assert.equal(dlZh.main.querySelector('details.t-row').open,true)
+  assert.match(dlZh.main.text,/工坊/)
+
+  // Case E: Non-tracker Fold control + TaskTracker coexist cleanly in native download replay
+  const mixed=withDownloads(render(`<UI title="Mixed controls">
+    <Fold label="Notes"><Text>Extra detail</Text></Fold>
+    <TaskTracker scope="Team" updated="09:00" bots="Alpha;Beta" items="1|needs_you|First|One|Alpha;2|done|Second|Two|Beta"/>
+  </UI>`),file,{port:41234,key,chat})
+  const embMix=runNative(mixed)
+  const fold=embMix.main.querySelector('details.fold')
+  fold.open=true
+  embMix.main.querySelector('.t-select').value='1'
+  embMix.main.querySelector('.t-select').dispatch('change')
+  embMix.main.querySelector('details.t-row').open=true
+  embMix.main.querySelector('details.t-row').dispatch('toggle')
+  embMix.main.querySelector('.iui-export').dispatch('pointerdown')
+  const dlMix=runNative(mixed,embMix.main.querySelectorAll('.iui-export a')[0].href)
+  assert.equal(dlMix.main.querySelector('details.fold').open,true)
+  assert.equal(dlMix.main.querySelector('.t-select').value,'1')
+  assert.deepEqual(dlMix.main.querySelectorAll('details.t-row').map(r=>r.getAttribute('data-id')),['2'])
+  assert.equal(dlMix.main.querySelector('details.t-row').open,true)
 })

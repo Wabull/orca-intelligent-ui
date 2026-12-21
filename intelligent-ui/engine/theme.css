@@ -184,6 +184,7 @@ main:has(>.tracker),section:has(>.tracker){gap:6px}
 .tracker .t-select{flex:1 1 120px;max-width:220px;cursor:pointer}
 .tracker .t-search{flex:2 1 140px;width:0;cursor:text}
 .tracker .t-roster-btn{flex:none;display:inline-flex;align-items:center;font-weight:550;white-space:nowrap}
+.tracker .t-roster-btn:hover{background:var(--surface);color:var(--fg)}
 .tracker .t-roster-btn[aria-pressed=true]{background:var(--surface);color:var(--fg);border-color:var(--fg)}
 .t-filters{gap:4px;flex-wrap:wrap}
 .tracker button.t-chip{display:inline-flex;align-items:center;gap:5px;min-height:29px;padding:3px 8px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--sub);font-size:12px;font-weight:550;white-space:nowrap}
@@ -203,6 +204,8 @@ main:has(>.tracker),section:has(>.tracker){gap:6px}
 .tracker details.t-row:first-child{border-top:1px solid var(--rule)}
 .tracker details.t-row[open]>*+*{margin-top:0}
 .tracker summary.t-sum{list-style:none;display:grid;grid-template-columns:minmax(44px,max-content) minmax(0,1fr) auto 14px;align-items:center;gap:8px;padding:9px 4px;border-radius:6px;font-weight:400}
+.tracker summary.t-sum:hover,.tracker summary.t-sum:focus-visible{background:var(--surface);color:var(--fg)}
+.tracker summary.t-sum:hover .t-ref,.tracker summary.t-sum:focus-visible .t-ref{background:var(--bg)}
 .tracker summary.t-sum::-webkit-details-marker{display:none}
 .t-id{font:500 12px/1.25 var(--t-mono);color:var(--sub);text-align:left;max-width:18ch;overflow-wrap:anywhere;word-break:break-word}
 .t-copy{display:grid;min-width:0;gap:2px}
@@ -227,7 +230,7 @@ main:has(>.tracker),section:has(>.tracker){gap:6px}
 .t-info b{color:var(--fg);font-weight:600}
 .tracker button.t-bot{width:100%;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:transparent;color:var(--fg);text-align:left;padding:9px 4px;display:grid;grid-template-columns:minmax(0,1fr) minmax(44px,22%) 26px 14px;align-items:center;gap:10px}
 .tracker button.t-bot:first-child{border-top:1px solid var(--rule)}
-.tracker button.t-bot:hover{background:var(--surface)}
+.tracker button.t-bot:hover,.tracker button.t-bot:focus-visible{background:var(--surface);color:var(--fg)}
 .t-bot-info{display:grid;min-width:0;gap:2px}
 .t-bot-name{gap:6px;flex-wrap:wrap}
 .t-paused{font-size:10.5px;font-weight:600;color:var(--sub);border:1px dashed var(--rule);border-radius:4px;padding:0 5px;line-height:1.5}
@@ -237,7 +240,9 @@ main:has(>.tracker),section:has(>.tracker){gap:6px}
 .t-foot{gap:6px;flex-wrap:wrap;padding-top:2px;font-size:11.5px;color:var(--sub)}
 .t-readout{margin-right:auto}
 .tracker .t-foot button{display:inline-flex;align-items:center;gap:4px;min-height:27px;padding:3px 9px;border-radius:7px;font-size:11.5px;background:var(--bg);color:var(--fg);border:1px solid var(--rule)}
-.tracker .t-foot button:hover:not(:disabled){background:var(--surface)}
+.tracker .t-foot button:hover:not(:disabled){background:var(--surface);color:var(--fg)}
+.tracker :focus-visible{outline:2px solid var(--ring,light-dark(#2e55c7,#7aa2ff));outline-offset:2px}
+.tracker summary.t-sum:focus-visible,.tracker button.t-bot:focus-visible{outline-offset:-2px}
 .t-note{font-size:11px;color:var(--sub)}
 @container (max-width:520px){
   .tracker summary.t-sum{grid-template-columns:minmax(40px,min(36%,max-content)) minmax(0,1fr) auto 13px;gap:6px;row-gap:3px;padding:8px 2px}

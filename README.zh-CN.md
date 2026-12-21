@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-三端均可使用 [20 个基础组件](intelligent-ui/basic)。Orca 和 DeepSeek Harness 还提供 [10 个独立演示](examples) 和本机进阶模板库。
+三端在当前源码树中均可使用 [20 个基础组件](intelligent-ui/basic)（下方已发布的 4.6.1 / 4.5.0 / 0.1.1 版本含 18 个，新增的 `task-tracker` 与 `team-tracker` 待下次发包纳入）。Orca 和 DeepSeek Harness 还提供 [10 个独立演示](examples) 和本机进阶模板库。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
@@ -42,7 +42,7 @@
 
 ## 切换语言
 
-点击 Orca 侧边栏右上角的齿轮，选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **20 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
+点击 Orca 侧边栏右上角的齿轮，选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **20 个基础组件**（4.6.1 发布包含 18 个）与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
 
 三个插件均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
 

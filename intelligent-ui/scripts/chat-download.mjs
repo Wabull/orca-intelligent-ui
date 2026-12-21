@@ -90,9 +90,34 @@ export async function configureDownloads(enabled){
 function chatDownload(base){
   const bar=document.querySelector('.iui-export')
   const buttons=[...bar.querySelectorAll('button')]
-  const controls=[...document.querySelectorAll('main input,main details,main button[aria-pressed],main button[role=switch]')]
-  const value=el=>el.type==='checkbox'?el.checked:el.tagName==='INPUT'?el.value:
+  const controls=[...document.querySelectorAll('main input,main select,main details,main button[aria-pressed],main button[role=switch]')]
+    .filter(el=>!el.closest('.tracker'))
+  const trackerEls=[...document.querySelectorAll('main .tracker')]
+  const validStatuses=new Set(['needs_you','in_progress','waiting','planned','done','canceled'])
+  const value=el=>el.type==='checkbox'?el.checked:el.tagName==='INPUT'||el.tagName==='SELECT'?el.value:
     el.tagName==='DETAILS'?el.open:el.matches('[aria-checked=true],[aria-pressed=true]')
+  const readTracker=tr=>{
+    const out={}
+    const sel=tr.querySelector('.t-select')
+    if(sel && sel.value!=='-1')out.b=sel.value
+    const rbtn=tr.querySelector('.t-roster-btn')
+    const bots=rbtn?.getAttribute('aria-pressed')==='true'
+    if(bots)out.v='bots'
+    const q=tr.querySelector('.t-search')?.value||''
+    if(q)out.q=q
+    if(!bots){
+      const chip=tr.querySelector('.t-chip[aria-pressed=true]')
+      const st=chip && [...chip.classList].find(c=>c.startsWith('s-'))?.slice(2)
+      if(st && validStatuses.has(st))out.s=st
+    }
+    const page=Number(tr.getAttribute('data-page')||0)
+    if(Number.isInteger(page) && page>0)out.p=page
+    if(!bots){
+      const open=[...tr.querySelectorAll('details.t-row[open]')].map(d=>d.getAttribute('data-id')).filter(Boolean)
+      if(open.length)out.o=open
+    }
+    return Object.keys(out).length?out:null
+  }
   const en=document.documentElement.lang==='en'
   if(window.self!==window.top){
     const initial=controls.map(value)
@@ -111,7 +136,13 @@ function chatDownload(base){
         if(initial[i]!==current && !(el.type==='button' && el.parentElement.matches('.options,.categories,nav') && !current))
           changes.push([i,current])
       })
-      const hash='#'+encodeURIComponent(JSON.stringify([innerWidth,changes]))
+      const trackers=[]
+      trackerEls.forEach((tr,i)=>{
+        const st=readTracker(tr)
+        if(st)trackers.push([i,st])
+      })
+      const payload=trackers.length?[innerWidth,changes,trackers]:[innerWidth,changes]
+      const hash='#'+encodeURIComponent(JSON.stringify(payload))
       for(const link of links){
         const url=base+link.textContent
         link.href=url+(url.length+hash.length<=2048?hash:'#manual')
@@ -121,6 +152,7 @@ function chatDownload(base){
     bar.addEventListener('pointerdown',update)
     bar.addEventListener('focusin',update)
     bar.addEventListener('keydown',update)
+    bar.addEventListener('click',update,true)
     return
   }
   if(location.href.split('#')[0]!==base+'PNG' && location.href.split('#')[0]!==base+'SVG')return
@@ -133,17 +165,61 @@ function chatDownload(base){
     note.textContent=en?'Too many changes. Adjust the preview and select PNG or SVG.':'状态过长，请在预览中调整后点击 PNG 或 SVG。'
     return
   }
-  const [width,changes]=JSON.parse(decodeURIComponent(location.hash.slice(1)||'[0,[]]'))
+  let parsed
+  try{parsed=JSON.parse(decodeURIComponent(location.hash.slice(1)||'[0,[]]'))}catch{return}
+  if(!Array.isArray(parsed))return
+  const [width,changes,trackers]=parsed
   if(!Number.isInteger(width)||!Array.isArray(changes))return
   if(width>0 && width<=16000)document.querySelector('main').style.width=width+'px'
   for(const [i,v] of changes){
     const el=controls[i]
     if(!el||value(el)===v)continue
     if(el.tagName==='DETAILS')el.open=!!v
-    else if(el.tagName==='INPUT'&&el.type!=='checkbox'){
+    else if(el.tagName==='SELECT'){
+      el.value=v
+      el.dispatchEvent(new Event('change'))
+    }else if(el.tagName==='INPUT'&&el.type!=='checkbox'){
       el.value=v
       el.dispatchEvent(new Event('input'))
     }else el.click()
+  }
+  if(Array.isArray(trackers)){
+    for(const entry of trackers){
+      if(!Array.isArray(entry))continue
+      const [ti,ts]=entry
+      const tr=Number.isInteger(ti)?trackerEls[ti]:null
+      if(!tr||!ts||typeof ts!=='object')continue
+      const sel=tr.querySelector('.t-select')
+      if(typeof ts.b==='string' && sel && [...sel.options].some(o=>o.value===ts.b) && sel.value!==ts.b){
+        sel.value=ts.b
+        sel.dispatchEvent(new Event('change'))
+      }
+      const rbtn=tr.querySelector('.t-roster-btn')
+      if(ts.v==='bots' && rbtn && rbtn.getAttribute('aria-pressed')!=='true')rbtn.click()
+      const search=tr.querySelector('.t-search')
+      if(typeof ts.q==='string' && ts.q.length<=200 && search && search.value!==ts.q){
+        search.value=ts.q
+        search.dispatchEvent(new Event('input'))
+      }
+      if(ts.v!=='bots' && typeof ts.s==='string' && validStatuses.has(ts.s)){
+        const chip=tr.querySelector('.t-chip.s-'+ts.s)
+        if(chip && chip.getAttribute('aria-pressed')!=='true')chip.click()
+      }
+      if(Number.isInteger(ts.p) && ts.p>0 && ts.p<=200){
+        const nextBtn=tr.querySelector('.t-next')
+        let steps=0
+        while(nextBtn && !nextBtn.disabled && Number(tr.getAttribute('data-page')||0)<ts.p && steps++<200)nextBtn.click()
+      }
+      if(ts.v!=='bots' && Array.isArray(ts.o)){
+        const openIds=new Set(ts.o.filter(x=>typeof x==='string'))
+        for(const d of tr.querySelectorAll('details.t-row')){
+          if(openIds.has(d.getAttribute('data-id')) && !d.open){
+            d.open=true
+            d.dispatchEvent(new Event('toggle'))
+          }
+        }
+      }
+    }
   }
   note.textContent=en?'Download requested. If blocked, select PNG or SVG again.':'已请求下载。如果浏览器拦截，请再点图上的 PNG 或 SVG。'
   requestAnimationFrame(()=>requestAnimationFrame(()=>buttons.find(b=>b.textContent===format)?.click()))

@@ -442,6 +442,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       const nextBtn=button(foot,en?'Next':'下一页',()=>{
         state[pk]++;refresh()
       })
+      nextBtn.className='t-next'
       const lastBtn=button(foot,'»',()=>{
         state[pk]=999999;refresh()
       })
@@ -627,6 +628,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
           const maxPage=Math.max(0,Math.ceil(entries.length/size)-1)
           if(state[pk]>maxPage)state[pk]=maxPage
           const page=state[pk]
+          root.setAttribute('data-page',String(page))
           const part=entries.slice(page*size,page*size+size)
           if(!part.length){
             element(list,'div',q?(en?'No matching bots. Press Esc or clear search.':'无匹配成员。按 Esc 或清空搜索框。'):(en?'No bots in this team.':'当前团队暂无成员。')).className='t-empty'
@@ -671,6 +673,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
           const maxPage=Math.max(0,Math.ceil(filtered.length/size)-1)
           if(state[pk]>maxPage)state[pk]=maxPage
           const page=state[pk]
+          root.setAttribute('data-page',String(page))
           const part=filtered.slice(page*size,page*size+size)
           if(!part.length){
             let msg

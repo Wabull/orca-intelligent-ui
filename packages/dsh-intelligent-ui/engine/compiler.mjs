@@ -210,17 +210,25 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
     for (const key of required[tag]?.split(' ') ?? []) if (!Object.hasOwn(p,key)) fail('Missing '+key)
     if(tag==='Area' && (p.points!==undefined)===(p.y!==undefined))fail('Provide either points or y for Area')
     if(tag==='TaskTracker'){
-      const splitEsc=(text,sep,unescape)=>{
-        const out=[]; let cur='',esc=false
+      const parseRecords=(text,rowSep)=>{
+        const rows=[]; let row=[],cur='',esc=false
         for(const ch of text){
-          if(esc){cur+=(unescape||ch===sep)?ch:'\\'+ch;esc=false}
-          else if(ch==='\\'){esc=true}
-          else if(ch===sep){out.push(cur);cur=''}
-          else cur+=ch
+          if(esc){
+            cur+=(ch==='\\'||ch==='|'||(rowSep&&ch===rowSep))?ch:'\\'+ch
+            esc=false
+          }else if(ch==='\\'){
+            esc=true
+          }else if(ch==='|'){
+            row.push(cur);cur=''
+          }else if(rowSep&&ch===rowSep){
+            row.push(cur);rows.push(row);row=[];cur=''
+          }else{
+            cur+=ch
+          }
         }
         if(esc)cur+='\\'
-        out.push(cur)
-        return out
+        row.push(cur);rows.push(row)
+        return rows
       }
       const statuses=['needs_you','in_progress','waiting','planned','done','canceled']
       p.key='$'+count
@@ -231,18 +239,18 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
       if(p.items.length>36864)fail('Task items exceed 36864 characters. Narrow the scope or split snapshots.')
       if(p.bots!==undefined && p.bots.length>4096)fail('Bot list exceeds 4096 characters.')
       if(p.labels!==undefined){
-        p.labels=splitEsc(p.labels,'|',true).map(v=>v.trim())
+        p.labels=parseRecords(p.labels,'')[0].map(v=>v.trim())
         if(p.labels.length!==6||p.labels.some(v=>!v))fail('Expected 6 non-empty status labels separated by |')
       }
       const seen=new Set()
       if(p.items.trim()==='none'){
         p.tasks=[]
       }else{
-        const rows=splitEsc(p.items,';',false)
+        const rows=parseRecords(p.items,';')
         if(rows.length>200)fail('Expected up to 200 tasks (got '+rows.length+'). Narrow the scope or split snapshots.')
-        p.tasks=rows.map(raw=>{
-          if(!raw.trim())fail('Empty task row')
-          const cells=splitEsc(raw,'|',true).map(v=>v.trim())
+        p.tasks=rows.map(rawCells=>{
+          const cells=rawCells.map(v=>v.trim())
+          if(cells.length===1&&!cells[0])fail('Empty task row')
           if(cells.length<3||cells.length>9)fail('Expected 3–9 fields per task')
           const [rawId,status,title,outcome='',owner='',ref='',next='',evidence='',workersRaw='']=cells
           const id=rawId.replace(/^#/,'').trim()
@@ -265,11 +273,11 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
       p.roster=[]
       const botCanonical=new Map()
       if(p.bots!==undefined && p.bots.trim()!=='none'){
-        const list=splitEsc(p.bots,';',false)
+        const list=parseRecords(p.bots,';')
         if(list.length>64)fail('Expected up to 64 bots (got '+list.length+').')
-        for(const raw of list){
-          if(!raw.trim())fail('Empty bot entry')
-          const parts=splitEsc(raw,'|',true).map(v=>v.trim())
+        for(const rawParts of list){
+          const parts=rawParts.map(v=>v.trim())
+          if(parts.length===1&&!parts[0])fail('Empty bot entry')
           if(parts.length>2||!parts[0])fail('Invalid bot entry')
           const [name,flag='']=parts
           if(flag && !['active','paused'].includes(flag))fail('Invalid bot state: '+flag)
