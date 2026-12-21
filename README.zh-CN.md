@@ -1,13 +1,13 @@
 # Intelligent UI · Orca · DeepSeek Harness · Antigravity
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.6.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.6.0) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.6.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.6.1) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
-**Orca 4.6.0** 支持 MCP Apps。启用插件提供的 MCP 服务后，同一套插件会根据会话能力选择显示方式。
+**Orca 4.6.1** 默认把图解放回最终答复。Codex 和 Claude 可按段落分别插图，一次批量生成 1–8 张独立图，不必把不同问题合进同一卡片。
 
-- **Codex 和 Claude** 支持在工具调用下显示单张交互卡片。即使折叠工具，最终答复也会按技能指引保留关键结论和依据。
-- **正文穿插多张图** 时使用内联 HTML，让各图紧跟对应段落。Orca 会保留标题栏。
+- 升级共享技能，打开「内联可视化」并新建聊天。Orca 会保留每张图上方的标题栏。
+- MCP Apps 原生卡片默认关闭。开发测试时可在 MCP 服务进程中设置 `INTELLIGENT_UI_NATIVE_CARDS=1` 并重启服务，仍需客户端支持。
 - **Orca 内的 Antigravity** 在 Orca 1.4.316 上使用上述 HTML 方式。独立的 [Antigravity 桌面插件](#antigravity) 有自己的卡片入口。
 
 [▶ 在 B 站观看演示](https://www.bilibili.com/video/BV1RMU9zjEjR/) · [查看长对话原文](#deepseek-harness-长对话示例)
@@ -20,9 +20,9 @@
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
-| Orca | **4.6.0** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/Intelligent-UI-4.6.0.zip) | Orca 1.4.314+ |
+| Orca | **4.6.1** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/Intelligent-UI-4.6.1.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
-| Antigravity | **0.1.1** | [插件 ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/intelligent-ui-antigravity-0.1.1.zip) · [安装说明](#antigravity) | Antigravity App 2.34+ |
+| Antigravity | **0.1.1** | [插件 ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/intelligent-ui-antigravity-0.1.1.zip) · [安装说明](#antigravity) | Antigravity App 2.34+ |
 
 > 试问「用 Intelligent UI 画两个长度为 4 的区间，让我拖动第二段，观察重叠和间隙。」
 
@@ -64,7 +64,7 @@
 
 在 [Antigravity 桌面端](https://antigravity.google/docs/mcp-apps/) 中，清单、分类切换和前后对照可以直接在回复中操作。CLI 和 IDE 显示文字摘要。插件通过本机 MCP 服务渲染，无需公网地址或 Orca。
 
-**安装**　[下载 Antigravity 0.1.1](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/intelligent-ui-antigravity-0.1.1.zip)，解压到 `intelligent-ui-antigravity-0.1.1` 文件夹。确认该目录下有 `plugin.json`，在其上级目录运行以下命令。需要 Antigravity CLI。
+**安装**　[下载 Antigravity 0.1.1](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/intelligent-ui-antigravity-0.1.1.zip)，解压到 `intelligent-ui-antigravity-0.1.1` 文件夹。确认该目录下有 `plugin.json`，在其上级目录运行以下命令。需要 Antigravity CLI。
 
 ```sh
 agy plugin validate ./intelligent-ui-antigravity-0.1.1 --strict
@@ -95,16 +95,16 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 
 ## Orca
 
-Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.6.0`，再升级共享技能。
+Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.6.1`，再升级共享技能。
 
-[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.0/Intelligent-UI-4.6.0.zip)
+[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/Intelligent-UI-4.6.1.zip)
 
-> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.6.0。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
+> 安装或更新插件后，打开侧边栏「聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.6.1。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.6.0`）。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.6.1`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请展开顶部「使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
-4. 在「设置 → 技能与 MCP → 来自插件」为目标智能体启用 Intelligent UI，确保 PATH 中有 Node，再新建聊天。保留内联可视化用于正文插图和兼容显示。无需重复添加服务器。
+4. 可选。在「设置 → 技能与 MCP → 来自插件」启用 Intelligent UI。正文批量插图无需 MCP 服务。
 
 <a id="recovery"></a>
 

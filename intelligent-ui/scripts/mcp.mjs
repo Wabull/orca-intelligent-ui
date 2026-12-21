@@ -25,7 +25,7 @@ const versions=['2025-11-25','2025-06-18','2025-03-26','2024-11-05']
 const tools=[
   {name:'visual_list', description:'List templates. Include query for matching parameter examples.',
    inputSchema:{type:'object',properties:{query:{type:'string'}},additionalProperties:false}},
-  {name:'visual_render',description:'Prepare one figure for the FINAL reply. Copy the returned ::orca-visual directive exactly once on its own line beside the explanation. This is not a native card.',
+  {name:'visual_render',description:'Render one inline figure per call. Repeat for distinct topics in the same reply. Copy the returned ::orca-visual directive exactly once on its own line beside the explanation. This is not a native card.',
    inputSchema:{type:'object',properties:{source:{type:'string',description:'Restricted <UI title="...">...</UI> or {"use":"id","params":{}}. Include visible legends.'}},required:['source'],additionalProperties:false}}
 ]
 const appTool={...tools[1],title:'Intelligent UI',
@@ -111,12 +111,12 @@ function handle(req) {
   if(id===undefined) return
   let result
   if(method==='initialize') {
-    native=supportsApp(params)
+    native=process.env.INTELLIGENT_UI_NATIVE_CARDS==='1' && supportsApp(params)
     result={
       protocolVersion:versions.includes(params?.protocolVersion)?params.protocolVersion:versions[0],
       capabilities:native?{tools:{},resources:{}}:chat()?{tools:{}}:{},serverInfo:{name:'intelligent-ui',version},
       instructions:native?'Use visual_render once per finished figure. The app belongs to the tool call. Write a complete final answer with key facts and sources even if the tool is collapsed. Do not mention rendering or repeat the figure.':
-        chat()?'Place each successful ::orca-visual directive once in the final answer near the relevant finding. Never describe these as native cards or reuse files between chats.':undefined
+        chat()?'Keep separate explanations and their figures together. Place each successful ::orca-visual directive once in the final answer near the relevant finding. Never describe these as native cards or reuse files between chats.':undefined
     }
   }
   else if(method==='ping') result={}

@@ -14,7 +14,7 @@ const render=source=>['tools/call',{name:'visual_render',arguments:{source}}]
 const uri='ui://intelligent-ui/orca/figure.html'
 const source='<UI title="Trip"><Use id="checklist" items="Ticket|ID"/></UI>'
 
-function fixture(t){
+function fixture(t,native=false){
   const home=mkdtempSync(join(tmpdir(),'iui-app-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
   deploy(home)
@@ -23,15 +23,29 @@ function fixture(t){
   function run(messages,scratch='',plugin=true){
     const input=messages.map(([method,params],id)=>JSON.stringify({jsonrpc:'2.0',id,method,params})).join('\n')+'\n'
     const env={...process.env,HOME:home,USERPROFILE:home,ORCA_CHAT_SCRATCH_DIR:scratch,
-      INTELLIGENT_UI_ORCA:'',...plugin?server.env:{}}
+      INTELLIGENT_UI_NATIVE_CARDS:native?'1':'',INTELLIGENT_UI_ORCA:'',...plugin?server.env:{}}
     return execFileSync(process.execPath,server.args,{input,encoding:'utf8',cwd:home,env,windowsHide:true})
       .trim().split('\n').map(line=>JSON.parse(line))
   }
   return {home,dir,run}
 }
 
+test('Orca defaults to separate inline figures even for app-capable clients',t=>{
+  const {dir,run}=fixture(t)
+  for(const hello of [init('codex-mcp-client'),init('claude-code'),init('claude-ai'),extension()]){
+    const [start,tools,resources,a,b]=run([hello,['tools/list'],['resources/list'],render(source),render(source.replace('Trip','Return'))],dir)
+    assert.deepEqual(start.result.capabilities,{tools:{}})
+    assert.equal(tools.result.tools[1]._meta,undefined)
+    assert.deepEqual(resources.result.resources,[])
+    assert.match(a.result.content[0].text,/^::orca-visual.*title="Trip"/)
+    assert.match(b.result.content[0].text,/^::orca-visual.*title="Return"/)
+    assert.deepEqual(run([hello,['tools/list']])[1].result.tools,[])
+  }
+  assert.equal(readdirSync(dir).length,8)
+})
+
 test('Orca negotiates one app per connection without requiring a shared scratch folder',t=>{
-  const {home,dir,run}=fixture(t)
+  const {home,dir,run}=fixture(t,true)
   assert.equal(manifest.contributes.mcpServers.length,1)
   for(const hello of [init('codex-mcp-client'),init('claude-code'),extension(),extension(['text/html;profile=mcp-app'])]){
     const [start,tools,resources,view,figure,template,invalid,extra,path]=run([hello,['tools/list'],['resources/list'],
@@ -63,7 +77,7 @@ test('Orca negotiates one app per connection without requiring a shared scratch 
 })
 
 test('native reports keep every section and treat text as literal data',t=>{
-  const {run}=fixture(t)
+  const {run}=fixture(t,true)
   const payload='</Text><script>alert("unsafe")</script>{x}'
   const report=body=>render(JSON.stringify({title:'Brief',source:'Source',body}))
   const [,card,...invalid]=run([extension(),report([{tabs:{
@@ -82,7 +96,7 @@ test('native reports keep every section and treat text as literal data',t=>{
 })
 
 test('unknown clients fall back locally, never infer chat paths or inherit native capability',t=>{
-  const {dir,run}=fixture(t)
+  const {dir,run}=fixture(t,true)
   for(const hello of [init('other'),extension(['application/json'])]){
     const [,tools,view,fig]=run([hello,['tools/list'],['resources/read',{uri}],render(source)],dir)
     assert.equal(tools.result.tools[1]._meta,undefined)
