@@ -88,7 +88,7 @@ test('registered DSH fence renders with no Node globals',()=>{
   }
 })
 
-test('the default DSH prompt routes an ordinary question through the registered skill and fence',async()=>{
+test('DSH supports optional guidance and direct rendering without guide files',async()=>{
   const temp=mkdtempSync(join(tmpdir(),'iui-dsh-discovery-'))
   const bundle=join(temp,'bundle')
   const workspace=join(temp,'workspace')
@@ -99,14 +99,14 @@ test('the default DSH prompt routes an ordinary question through the registered 
     process.chdir(workspace)
     const host=await import(pathToFileURL(join(bundle,'host.mjs')))
     const {prompt,provider}=registerHost(host)
-    const english=prompt.text.match(/^For a question that would benefit from a visual, first call `skill\((\{[^}]+\})\)`/m)
-    const chinese=prompt.text.match(/^问题适合配图且尚未加载此技能时，先调用 `skill\((\{[^}]+\})\)`/m)
+    const english=prompt.text.match(/^Draw directly.*?call `skill\((\{[^}]+\})\)`/m)
+    const chinese=prompt.text.match(/^画法明确.*?可调用 `skill\((\{[^}]+\})\)`/m)
     assert(english&&chinese,'The injected instructions must name the skill loader in both languages')
     const {name}=JSON.parse(english[1])
     assert.deepEqual(JSON.parse(chinese[1]),{name})
     assert.doesNotMatch(prompt.text,/references\/use-cases|Orca chat scratch|::orca-visual/)
-    assert.match(prompt.text,/If the skill or guide is unavailable, answer in text\./)
-    assert.match(prompt.text,/如果无法加载技能或指南，请用文字回答。/)
+    assert.match(prompt.text,/If the skill or guide is unavailable, keep using the registered fence/)
+    assert.match(prompt.text,/技能或指南不可用时，仍可按已知语法使用已注册的图解代码块/)
 
     const candidate=(await provider.list()).find(skill=>skill.name===name&&skill.invocation.modelInvocable)
     assert(candidate,'The injected prompt must select a registered model-invocable skill')
@@ -139,7 +139,7 @@ test('the default DSH prompt routes an ordinary question through the registered 
         return text+'\n\n```'+fence+'\n'+jsx+'```'
       } catch(error) {
         if(error.code!=='ENOENT') throw error
-        return text
+        return text+'\n\n```'+fence+'\n<UI title="Delivered"><Metric label="Savings" value={5} unit=" USD"/></UI>\n```'
       }
     }
     const answer=reply()
@@ -150,10 +150,13 @@ test('the default DSH prompt routes an ordinary question through the registered 
     const figureText=node=>[node.textContent??'',...node.children.map(figureText)].filter(Boolean).join(' ')
     assert.match(figureText(shown()),/Delivered cost for 10 units.*A, delivered \(USD\) 120.*B, delivered \(USD\) 115/)
     assert.doesNotMatch(figureText(shown()),/<UI|图解未能显示/)
-    unlinkSync(examplePath)
-    assert.equal(reply(),text)
-    unlinkSync(guidePath)
-    assert.equal(reply(),text)
+    for(const missing of [examplePath,guidePath]) {
+      unlinkSync(missing)
+      const fallback=reply().match(/^```intelligent-ui\n([\s\S]+)^```$/m)
+      assert(fallback)
+      handler({code:fallback[1]})
+      assert.match(figureText(shown()),/Savings 5 USD/)
+    }
   } finally {
     process.chdir(previousCwd)
     rmSync(temp,{recursive:true,force:true})

@@ -14,15 +14,15 @@ For English questions, use English labels and concise explanations. When a visua
 
 基础区包括卡片元素、量表、区间、二维选取、点阵和关系图。可在同一个 UI 中用 Row、Stack、Grid 搭配 Use 组合，联动用共享 State。需要检索其他基础组件、进阶组件或自己创建组件时先读 dsh-intelligent-ui 技能。只在展示绘图源码时用普通 jsx 代码块。
 
-For a question that would benefit from a visual, first call `skill({"name":"dsh-intelligent-ui"})` unless the bundled skill is already loaded. Then follow its use-case guidance. If the skill or guide is unavailable, answer in text.
+Draw directly when the design is clear. For optional design guidance, call `skill({"name":"dsh-intelligent-ui"})` if needed. If the skill or guide is unavailable, keep using the registered fence with known supported syntax. Use text if rendering is unavailable.
 
-问题适合配图且尚未加载此技能时，先调用 `skill({"name":"dsh-intelligent-ui"})` 加载插件随附的技能，再按其中的用途指南查找。如果无法加载技能或指南，请用文字回答。
+画法明确就直接配图。需要选图参考时可调用 `skill({"name":"dsh-intelligent-ui"})`。技能或指南不可用时，仍可按已知语法使用已注册的图解代码块。无法渲染时用文字。
 
-## Use-case guide / 用途指南
+## Optional use-case guide / 可选用途指南
 
-From this loaded skill's resource directory, open the [use-case index](references/use-cases/README.md). Follow only the entry that matches the question, resolving its link relative to the index.
+When useful, open the [index](references/use-cases/README.md) from this skill's resource directory and resolve relevant links relative to the index. Combine, adapt or skip the examples. If nothing fits, design the visual directly.
 
-从此技能的资源目录打开[用途索引](references/use-cases/README.md)，只读与问题匹配的条目。条目链接以索引所在目录为基准。
+按需从技能资源目录读取[用途索引](references/use-cases/README.md)，条目相对索引定位。可自由组合、改写或跳过示例，没有匹配时自主设计。
 
 ## 自定义图
 

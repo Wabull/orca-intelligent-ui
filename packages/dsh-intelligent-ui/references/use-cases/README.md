@@ -4,7 +4,7 @@ Consider a visual when it helps the user see a difference, relationship, excepti
 
 ## Choose what to open
 
-When a visual could help the reader, start here even if you already know the components. Scan the family questions below or search this file for a short phrase from the question, such as `where are we stuck`, `what changed` or `打平`. Search by meaning when wording differs. Open only the matching intent page. Open a related page only if it answers a separate part of the question.
+This guide is optional. If the design is clear, draw it directly. If no entry fits or a file is missing, continue with the host skill. When useful, scan the family questions below or search this file for a short phrase from the question, such as `where are we stuck`, `what changed` or `打平`. Search by meaning when wording differs. Read only relevant entries. Combine, adapt or skip examples to explain the actual question.
 
 | Family | Question |
 | --- | --- |
@@ -48,7 +48,7 @@ For “where are we stuck,” start with the current blocker. Use the failure pa
 
 ## Apply the selected guide
 
-- Follow the active host’s Intelligent UI skill for supported formats and how to present a visual. Use Basic first where it faithfully represents the data. Choose a supported primitive when Basic cannot express the relationship.
+- Follow the active host’s Intelligent UI skill for supported formats and how to present a visual. Choose components, compositions or original designs that faithfully represent the data.
 - Establish required facts before rendering. Mark unknowns in words, exclude them from calculations they cannot support and distinguish hypothetical scenarios from observations. Use only data the user may see in this reply. The examples are synthetic and never supply facts about the user's task.
 - State the takeaway and units in the reply. Label each axis, series and control. Use explicit legends or direct labels in the answer language, including Chinese when the answer is in Chinese. Name Reset controls in the answer language. Put the verified baseline or most relevant state first. The default view should answer the question without a click. An exploratory control never records a decision or approval.
 - Omit visuals for silent workflows and exact formats such as JSON-only or plain text. Use text for simple answers and on surfaces without visual rendering.
