@@ -60,10 +60,11 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 #board{margin:8px 0 12px;overflow-wrap:anywhere}#question{background:var(--surface);border-radius:10px;padding:10px 12px;margin:10px 0}
 #question .row{justify-content:space-between;align-items:center}
-#boardPrompt{margin:6px 0 0;line-height:1.6;user-select:text;cursor:text}
-#boardCopy{color:var(--accent)}
-#copyResult{display:block;margin-top:5px}
-#copyResult:empty{display:none}
+#question p{margin:6px 0 0;line-height:1.6;user-select:text;cursor:text}
+#question button{color:var(--accent)}
+#question small{display:block;margin-top:5px}
+#botQuestion{border-top:1px solid var(--rule);padding-top:10px;margin-top:10px}
+#question small:empty{display:none}
 #boardBar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#board button{font-size:12px;padding:5px 9px}#boardBar [aria-pressed=true]{background:var(--chart-1);color:white}#boardInfo{font-size:12px;color:var(--sub);line-height:1.65}#boardTop{padding-left:20px}#board select{margin-bottom:6px}#board select[hidden],#board[hidden],[hidden]{display:none!important}#boardPager{text-align:center}#boardTop li{margin-bottom:6px}#boardTop:empty{display:none}nav{gap:3px}nav button{font-size:12px}
 html,body{height:100%}
 body{display:flex;flex-direction:column;padding:0;--accent:color-mix(in srgb,var(--fg) 35%,#13aa91);--wash:color-mix(in srgb,var(--accent) 13%,var(--bg))}
@@ -149,6 +150,10 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <div id="question">
 <div class="row"><strong id="questionTitle"></strong><button id="boardCopy"></button></div>
 <p id="boardPrompt" tabindex="0"></p><small id="copyResult" role="status"></small>
+<div id="botQuestion" hidden>
+<div class="row"><strong id="botTitle"></strong><button id="botCopy"></button></div>
+<p id="botPrompt" tabindex="0"></p><small id="botResult" role="status"></small>
+</div>
 </div>
 <div id="boardBar"><button id="historyView"></button><button id="attention"></button><button id="archiveScope"></button><button id="deleteScope"></button></div>
 <select id="scopePicker"></select>
@@ -446,10 +451,15 @@ async function showBoard(previous){
   $('boardInfo').textContent=t('Reading snapshots…','正在读取快照…')
   for(const id of ['usage','export','items','description','remove','boardPager','projectPicker','scopePicker','archiveScope','deleteScope'])$(id).hidden=true
   $('boardTop').replaceChildren()
-  $('questionTitle').textContent=team?t('Overview prompt','总览提问'):t('Scope prompt','分项提问')
-  $('copyResult').textContent=''
-  $('boardPrompt').textContent=boardPrompt(team)
-  $('boardCopy').textContent=t('Copy prompt','复制提问')
+  $('questionTitle').textContent=team?t('Overview prompt','总览提问'):t('Current workspace','当前工作区')
+  $('copyResult').textContent=$('botResult').textContent=''
+  $('botQuestion').hidden=team
+  $('botTitle').textContent=t('Current bot','当前 Bot')
+  $('botPrompt').textContent=scopePrompt(true)
+  $('boardPrompt').textContent=team?overviewPrompt():scopePrompt(false)
+  $('boardCopy').textContent=$('botCopy').textContent=t('Copy prompt','复制提问')
+  $('boardCopy').setAttribute('aria-label',t('Copy ','复制')+$('questionTitle').textContent)
+  $('botCopy').setAttribute('aria-label',t('Copy current bot prompt','复制当前 Bot 提问'))
   $('historyView').textContent=team?(cached?t('Last scan','最近扫描'):t('Saved only','汇总分项')):(archived?t('Active','当前'):t('Archive','已归档'))
   $('historyView').setAttribute('aria-pressed',String(team?cached:archived))
   $('attention').textContent=t('Needs you','需我处理')
@@ -465,7 +475,6 @@ async function showBoard(previous){
   catch(e){if(n===serial)$('boardInfo').textContent=e.message;return}
   if(n!==serial)return
   lastBoard=b
-  $('boardPrompt').textContent=boardPrompt(team,b)
   const select=$('scopePicker')
   select.hidden=team||!b.scopes.length
   select.replaceChildren()
@@ -536,17 +545,20 @@ for(const id of ['archiveScope','deleteScope'])$(id).onclick=run(async()=>{
   await request('boards',{action:id==='archiveScope'?'archive':'delete',key:lastBoard.key,rev:lastBoard.rev,archived:!archived})
   if(isBoard())await showBoard()
 })
-function boardPrompt(team,b){
-  if(team)return cached?
+function overviewPrompt(){
+  return cached?
     t('Use Intelligent UI to summarize saved scopes only. What needs my attention?','请用 Intelligent UI 只汇总已保存的分项，哪些任务需要我处理？'):
     t('Use Intelligent UI to scan all local projects and update the overview. What should I handle first?','请用 Intelligent UI 重新扫描本机所有项目并更新总览。哪些任务需要我优先处理？')
-  const scope=b?.scopes.find(x=>x.key===b.key)
-  const kind=scope&&({workspace:t('workspace','工作区'),project:t('project','项目'),bot:t('bot','机器人'),module:t('module','模块')})[scope.kind]
-  const target=kind?kind+' '+JSON.stringify(scope.name):t('the current workspace','当前工作区')
-  return t('Use Intelligent UI to update the task board for '+target+'. What needs my attention?','请用 Intelligent UI 更新'+target+' 的任务分项。有哪些任务需要我处理，下一步是什么？')
 }
-$('boardCopy').onclick=async()=>{
-  const el=$('boardPrompt'),text=el.textContent
+function scopePrompt(bot){
+  return t('Use Intelligent UI to update the task board for the current '+(bot?'bot':'workspace')+'. What needs my attention, and what should I do next?',
+    '请用 Intelligent UI 更新当前'+(bot?'bot':'工作区')+' 的任务分项。有哪些任务需要我处理，下一步是什么？')
+}
+$('boardCopy').onclick=()=>copyQuestion($('boardPrompt'),$('copyResult'))
+$('botCopy').onclick=()=>copyQuestion($('botPrompt'),$('botResult'))
+async function copyQuestion(el,result){
+  const text=el.textContent
+  $('copyResult').textContent=$('botResult').textContent=''
   let copied=false
   try{await navigator.clipboard.writeText(text);copied=true}
   catch{
@@ -556,7 +568,7 @@ $('boardCopy').onclick=async()=>{
     try{copied=document.execCommand('copy')}catch{}
     if(copied)getSelection().removeAllRanges()
   }
-  if(el.textContent===text)$('copyResult').textContent=copied?t('Copied. Paste into chat.','已复制，可粘贴到聊天。'):t('Text selected. Press Ctrl+C or ⌘C.','已选中提问，请按 Ctrl+C 或 ⌘C 复制。')
+  if(el.textContent===text&&el.offsetHeight)result.textContent=copied?t('Copied. Paste into chat.','已复制，可粘贴到聊天。'):t('Text selected. Press Ctrl+C or ⌘C.','已选中提问，请按 Ctrl+C 或 ⌘C 复制。')
 }
 async function checkBoard(){
   if(document.hidden||!isBoard()||screen!=='tasks'||!lastBoard)return

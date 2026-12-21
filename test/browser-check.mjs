@@ -398,11 +398,14 @@ async function checkTrackerSettings(page,dir){
   assert.equal(evalWait("document.querySelector('#teamTaskTrackerLabel').textContent==='团队任务追踪'"),'passed')
   orca('click','--page',page,'--selector','#back')
   evalPage("const orig=orca.plugin.request;let copiedText='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{copiedText=text}}});orca.plugin.request=async(n,d)=>{if(n==='boards')throw Error('input: Invalid input');return orig(n,d)}")
-  for(const [tab,word] of [['scopes','当前工作区'],['overview','所有项目']]){
+  const workspace='请用 Intelligent UI 更新当前工作区 的任务分项。有哪些任务需要我处理，下一步是什么？'
+  const bot='请用 Intelligent UI 更新当前bot 的任务分项。有哪些任务需要我处理，下一步是什么？'
+  for(const [tab,word,prefix] of [['scopes',workspace,'board'],['scopes',bot,'bot'],['overview','所有项目','board']]){
     evalPage("document.getElementById('"+tab+"').click()")
     assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('Invalid input')"),'passed')
-    evalPage("document.getElementById('boardCopy').click()")
-    assert.equal(evalWait("copiedText.includes('"+word+"')&&copiedText===document.getElementById('boardPrompt').textContent"),'passed')
+    assert.equal(evalPage("String(document.getElementById('botQuestion').hidden)"),String(tab==='overview'))
+    evalPage("document.getElementById('"+prefix+"Copy').click()")
+    assert.equal(evalWait("copiedText.includes('"+word+"')&&copiedText===document.getElementById('"+prefix+"Prompt').textContent"),'passed')
   }
   evalPage("navigator.clipboard.writeText=async()=>{throw Error('blocked')};document.execCommand=()=>false;document.getElementById('boardCopy').click()")
   assert.equal(evalWait("getSelection().toString()===document.getElementById('boardPrompt').textContent && document.getElementById('copyResult').textContent.includes('Ctrl+C')"),'passed')
@@ -419,7 +422,7 @@ async function checkTrackerSettings(page,dir){
     orca('viewport','--page',page,'--width',String(width),'--height','850','--scale','1')
     for(const tab of ['scopes','overview']){
       evalPage("document.getElementById('"+tab+"').click()")
-      if(tab==='scopes')assert.equal(evalWait("document.getElementById('boardPrompt').textContent.includes('Workspace')"),'passed')
+      if(tab==='scopes')assert.equal(evalWait("document.getElementById('boardPrompt').textContent==='"+workspace+"'&&document.getElementById('botPrompt').textContent==='"+bot+"'"),'passed')
       assert.equal(evalWait("document.querySelector('main .tracker') && document.documentElement.scrollWidth<=innerWidth+1"),'passed')
     }
   }
