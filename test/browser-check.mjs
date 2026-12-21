@@ -16,6 +16,13 @@ async function runChecks(name) {
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   const all=sel=>document.querySelectorAll(sel==='button'?'button:not(.iui-export button)':sel)
   const main=document.querySelector('main')
+  if(name==='sidebar'){
+    const check=main.querySelector('.checklist input')
+    if(check.offsetWidth!==18 || check.nextElementSibling.getBoundingClientRect().right>check.parentElement.getBoundingClientRect().right)
+      throw Error('Sidebar checkbox displaced its label')
+    await checkExport(document)
+    return 'passed'
+  }
   const style=getComputedStyle(main)
   const pads=['Top','Right','Bottom','Left'].map(side=>parseFloat(style['padding'+side]))
   if(Math.min(...pads)<10 || Math.max(...pads)>16 || new Set(pads).size!==1)throw Error('Missing Orca insets')
@@ -268,6 +275,17 @@ async function checkExport(root){
       if(btn.textContent==='SVG'){
         const xml=await blob.text()
         if(!xml.includes('foreignObject') || xml.includes('iui-export') || xml.includes('<script'))throw Error('Invalid SVG')
+        if(root.querySelector('.pair.changed')){
+          const svg=new DOMParser().parseFromString(xml,'image/svg+xml')
+          const pair=svg.querySelector('.pair.changed')
+          const tab=svg.querySelector('.categories button')
+          if(pair.style.borderLeft!==getComputedStyle(root.querySelector('.pair.changed')).borderLeft)
+            throw Error('Comparison highlight missing from export')
+          if(svg.querySelector('.checklist button').style.whiteSpace!=='nowrap')
+            throw Error('Short checklist action wrapped during export')
+          if(tab.style.whiteSpace!==getComputedStyle(root.querySelector('.categories button')).whiteSpace)
+            throw Error('Tab wrapping changed during export')
+        }
       }else{
         const bmp=await createImageBitmap(blob)
         if(bmp.width<300 || bmp.height<100)throw Error('Invalid PNG')
@@ -347,6 +365,11 @@ try {
     const markup=execFileSync(process.execPath,[renderer],{input,encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}})
     pages[name]=markup.match(/file="(ui-[\w-]+\.html)"/)[1]
   }
+  const panelStyle=readFileSync('plugin/panel.html','utf8').match(/<style>[\s\S]*?<\/style>/)[0]
+  pages.sidebar='sidebar.html'
+  writeFileSync(join(dir,pages.sidebar),readFileSync(join(dir,pages.components),'utf8')
+    .replace(/<style>[\s\S]*?<\/style>/,()=>panelStyle)
+    .replace('乘车","入住','乘车前需要核对的全部信息和换乘时间","入住'))
   for(const [file,names] of [['examples/timing.md',['timing','deadline']],['intelligent-ui/references/reply.md',['reach','branches','compare']]]) {
     const figures=Array.from(generate('--reply',file).matchAll(/file="(ui-[\w-]+\.html)"/g),m=>m[1])
     assert.equal(figures.length,names.length)
