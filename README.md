@@ -42,7 +42,9 @@ Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test
 
 ## Language
 
-Use **Auto / 中文 / English** under the gear in the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **20 basic components** (18 in the 4.6.1 release package) and **10 bundled demos**. It does not change chat figures or personal templates.
+Use **Auto / 中文 / English** under the gear in the Orca sidebar. Auto follows Orca. The selection updates the panel UI, help text, controls, available basic previews, and **10 bundled demos**.
+
+This local candidate has separate **Single task tracker** and **Team task tracker** switches under the same gear. Both start enabled. The candidate offers 20 basic components with both on, 19 with either off, and 18 with both off. The released 4.6.1 package has 18. The sidebar and newer shared Skill, CLI, and MCP tools running as the same local user apply these settings to new figures and recompilation. Existing self-contained figures keep their controls and the existing download rules. Check the live catalog before choosing a tracker, and use a plain list if the needed mode is off.
 
 All three plugins include English instructions and an [English JSX guide](intelligent-ui/references/jsx.en.md). The longer Chinese reference, reply examples, DSH developer notes and raw bundled template labels remain in Chinese. For English chat labels, request custom JSX in English.
 

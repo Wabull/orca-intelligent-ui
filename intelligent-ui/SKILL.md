@@ -46,6 +46,10 @@ Use Checklist for independent local checks, Tabs for browsing, Comparison for tw
 
 独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison，单机器人或全团队任务进度快照用 task-tracker / team-tracker。需要同时对照的结论保持同屏。图内操作不会提交任务或授权，外部链接放在正文。
 
+Before choosing a task tracker, check the current catalog with `visual_list` or `render.mjs --list`. Orca's sidebar gear has two independent switches, both on by default. If a tracker is unavailable, use a plain list. The catalog reflects the current settings for newer tools running as the same local user. This guide is static.
+
+选择任务追踪前，用 `visual_list` 或 `render.mjs --list` 查询当前目录。Orca 侧边栏齿轮里有两个独立开关，默认开启。所需模式不可用时改用普通列表。同机同用户的新版工具读取当前设置，本静态指南不会随开关重写。
+
 ## 组件组合
 
 信息卡、列表、星级、分段量表、步骤、图标、点阵、二维选取和节点关系可以混用。先读 [组合基础组件](references/jsx.md#组合基础组件)。用 Row、Stack 或 Grid 排列，Use 只引用基础组件。需要联动就让原生元素共用 State。保持示例独立，按实际数据写标签。
