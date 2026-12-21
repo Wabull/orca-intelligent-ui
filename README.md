@@ -43,7 +43,7 @@ Both skills include English instructions and an [English JSX guide](intelligent-
 
 - Plot snaps to nearby samples and reuses unchanged paths when the cursor moves. Try [Graph, Sequence, Bar, Area, Table, Toggle and linked Use inputs](test/fixtures/interactive.jsx). Dynamic numeric display inputs are read-only. Initial values and ranges remain static.
 - In Orca, expand the setup check above **Version & updates**. It checks Node and the installed skill, points you to the Inline visuals setting and lets you copy a test prompt. The Inline visuals setting must be checked manually.
-- Use **PNG** or **SVG** at the top right of a newly rendered figure to export its current view. PNG is recommended for slides. SVG uses foreignObject for HTML labels and controls. Open it in a compatible browser. File saving depends on the host's download permissions. No data is uploaded.
+- Use **PNG** or **SVG** at the top right of a newly rendered figure to export its current view. PNG is recommended for slides. SVG uses foreignObject for HTML labels and controls. Open it in a compatible browser. In Orca chat, the link opens a signed local page in your browser and requests the download. If blocked, click the format again there. The per-chat service listens only on 127.0.0.1 and stops after four idle hours. Render a new figure if the link expires. Keep these URLs private.
 
 ## Updates
 

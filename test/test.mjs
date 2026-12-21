@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -116,4 +116,24 @@ test('compact follow-ups emit fresh directives only and reject leftover UI befor
   }
   assert.deepEqual(readdirSync(scratch),before)
   assert.equal(reply(block+'~~~~md\n'+block+'~~~~').status,0)
+})
+
+test('Orca browser downloads serve only this signed, unchanged figure',async t=>{
+  const {serve,withDownloads}=await import('../intelligent-ui/scripts/chat-download.mjs')
+  const {once}=await import('node:events')
+  const key='test-key',server=serve(scratch,key)
+  t.after(()=>server.close())
+  await once(server,'listening')
+  const file='ui-01234567-89ab-4def-89ab-0123456789ab.html'
+  const html=withDownloads('<script></script>',file,{key,port:server.address().port})
+  const base=html.match(/http:\/\/127\.0\.0\.1:\d+\/ui-[a-f0-9-]+\.html\/[a-f0-9]{64}\//)[0]
+  assert(!html.includes(key))
+  writeFileSync(join(scratch,file),html)
+  for(const format of ['PNG','SVG'])assert.equal(await (await fetch(base+format)).text(),html)
+  assert.equal((await fetch(base+'SVG',{method:'POST'})).status,404)
+  assert.equal((await fetch(base+'HTML')).status,404)
+  assert.equal((await fetch(base.replace(file,'other.html')+'PNG')).status,404)
+  assert.equal((await fetch(base.replace(/[a-f0-9]{64}/,'0'.repeat(64))+'PNG')).status,404)
+  writeFileSync(join(scratch,file),html+'changed')
+  assert.equal((await fetch(base+'PNG')).status,404)
 })

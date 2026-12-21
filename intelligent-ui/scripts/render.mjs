@@ -3,7 +3,7 @@ import {splitReply} from '../engine/reply.mjs'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, dirname } from 'node:path'
 import { strict as assert } from 'node:assert'
 
 function escape(value) {
@@ -174,6 +174,15 @@ async function generate() {
     parts[i]=standalone ? file : `::orca-visual{file="${file}"}`
   }
   const dir = standalone ? mkdtempSync(join(tmpdir(),'intelligent-ui-')) : scratch
+  if(!standalone && process.env.ORCA_USER_DATA_PATH && dirname(dir)===join(process.env.ORCA_USER_DATA_PATH,'chat-scratch')){
+    const {endpoint,withDownloads}=await import('./chat-download.mjs')
+    const target=await endpoint(dir).catch(err=>console.error('Chat downloads unavailable:',err.message))
+    if(target)for(const page of pages){
+      const linked=withDownloads(page.html,page.file,target)
+      if(Buffer.byteLength(linked)<512000)page.html=linked
+      else console.error('Visual too large for chat downloads')
+    }
+  }
   for (const {file,html} of pages) writeFileSync(join(dir,file),html,{flag:'wx'})
   console.log(standalone ? join(dir,parts[1]) : compact ? parts.filter((_,i)=>i%2).join('\n') : parts.join(''))
 }
