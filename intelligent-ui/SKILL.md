@@ -1,7 +1,15 @@
 ---
 name: intelligent-ui
-description: Orca 聊天专用交互图解。Place separate interactive figures beside the relevant paragraphs in the final Orca reply.
+description: Orca 交互图解与任务看板。查询当前模块、工作区、项目、Bot 的进度或需我处理事项，全局任务总览、优先做什么及追问刷新时使用。Place separate interactive figures beside the relevant paragraphs in the final Orca reply.
 ---
+
+## Orca 任务看板 / Task boards
+
+询问真实工作进度、阻塞、待用户处理、全局优先行动或刷新上次任务时，优先用下列入口。每次重新核对，不能把历史助手的结论当作新数据。询问设计、举例、演示、模板预览或其他领域的问题不触发。用户禁止查询待办时不调用。仅展示不保存加 --no-save。不要为同一快照另生成一张图。
+- 当前工作区用 node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" scope 。查询本机全局进度或“从全局看现在我该做什么”用 overview，包含尚未在分项出现的 Kanso 项目。只汇总已保存分项才用 cached。English replies add --en. Only for the local Orca host.
+- 指定目标时在 scope 后加一个选项：--project "Kanso 项目全名"、--workspace "工作树 identity.key 或 folder:ID"、--bot "Bot 名称或 ID"。Bot 中问自己时明确用 --bot。当前工作区与项目、Bot 不能混淆。追问沿用上一轮目标。只看需本人决策可加 --attention。总览若只返回已存分项必须标注为历史缓存。用户指明整个模块而该模块不对应工作区，使用稳定的 --module "项目/模块" 和 --stdin。
+- 如需补充已核实的 Bot 或本会话任务、没有 Kanso 或模块独立，传 --stdin 并以 UTF-8 输入完整 JSON 数组，每项为 id、title、status（needs_you/in_progress/waiting/planned/done/canceled），可含 ref（只用真实 Kanso 编号关联）、project、owner、next、outcome、evidence、workers。禁止输入原始聊天、密钥、个人路径、虚构任务或命令。部分结果不要覆盖完整快照，用 --no-save。不能确定范围时先问，不要猜。只读来源不可用就说清范围。
+- 依据命令摘要先给出已核实事项和下一步，区分活动会话、执行进程和任务。review 未知对象须核实，不用 Agent done 推断任务完成。将 stdout 返回的 ::orca-visual 原样独行插在解释旁。多批次告知去侧栏翻批次。未保存或部分覆盖时如实说明。设置关闭或命令失败时使用文字且不假称已刷新。其他解释图仍按下文分开插入。
 
 # Inline figures in Orca / 用图讲清问题
 

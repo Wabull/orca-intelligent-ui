@@ -1,3 +1,4 @@
+import {panel} from '../intelligent-ui/scripts/orca-boards.mjs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {english} from './english.mjs'
@@ -29,6 +30,7 @@ export default function activate(orca) {
     try { return {ok:true,value:await fn(data)} }
     catch (e) {return {ok:false,error:e.message}}
   })
+  handle('boards',panel)
   let downloads,downloadError
   handle('trackerPreferences',data=>data?writePreferences(data):readPreferences())
   const ready=orca.host && configureDownloads().then(value=>{downloads=value},e=>{downloadError=e.message})

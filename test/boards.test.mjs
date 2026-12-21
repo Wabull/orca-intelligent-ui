@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {execFileSync} from 'node:child_process'
+import {compile} from '../intelligent-ui/engine/compiler.mjs'
+import {task,view,aggregate} from '../intelligent-ui/scripts/orca-boards.mjs'
+
+const one=task({id:'a',title:'Verify | \\ ; details',status:'review',ref:'A-1',description:'- [ ] 用户确认',project:'A'})
+const sample={name:'one',at:1,rows:[one],failed:[],coverage:[],key:'a'.repeat(64)}
+test('scopes merge stable identities and distinguish external review',()=>{
+  assert.equal(one.status,'needs_you')
+  assert.equal(task({id:'b',title:'External review',status:'review'}).status,'waiting')
+  const changed={...one,status:'done'}
+  const merged=aggregate([sample,{...sample,at:2,rows:[changed,{...one,id:'b'}]}])
+  assert.equal(merged.length,2)
+  assert.equal(merged.find(x=>x.id===one.id).status,'done')
+  assert.equal(view({...sample,rows:[changed]},{attention:true}).total,0)
+  assert.equal(compile(view(sample).source).ui.children[0].p.tasks[0].t,one.title)
+})
+test('large reports split before tracker limits and retain all rows',()=>{
+  const b={...sample,key:'overview',rows:Array.from({length:421},(_,i)=>({...one,id:String(i),owner:'b'+(i%72),evidence:'|'.repeat(95)}))}
+  let n=0
+  for(let part=0;part<view(b).count;part++){
+    const p=compile(view(b,{part}).source).ui.children[0].p
+    assert(p.roster.length<=64)
+    n+=p.tasks.length
+  }
+  assert.equal(n,421)
+})
+test('settings, independent saves, stale writes, preview, archive and tombstones',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-test-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home}
+  const script='./intelligent-ui/scripts/orca-boards.mjs'
+  execFileSync(process.execPath,['--input-type=module','-e',[
+    "import {save,settings,panel,boards} from '"+script+"'",
+    "import assert from 'node:assert/strict'",
+    'const b='+JSON.stringify(sample),
+    "assert.throws(()=>save(b,null));settings({key:'save',value:true,rev:null})",
+    "save(b,null);save({...b,key:'overview'},null);assert.equal(boards().list.length,2)",
+    "const {key,rev}=panel({});assert.throws(()=>save(b,null))",
+    "assert.throws(()=>save({...b,failed:['Kanso']},rev))",
+    "assert.equal(panel({team:true,cached:true}).total,1)",
+    "panel({action:'archive',key,rev,archived:true});assert(!panel({}).page)",
+    "const next=panel({archived:true});assert(next.page)",
+    "panel({action:'delete',key,rev:next.rev});assert.throws(()=>save(b,rev))",
+    "assert.equal(boards().list.length,1);assert.throws(()=>panel({action:'delete',key:'../x'}))"
+  ].join('\n')],{env})
+  const run=flags=>execFileSync(process.execPath,[script,'scope','--module','demo','--stdin',...flags],
+    {env,encoding:'utf8',input:JSON.stringify([one]),stdio:'pipe'})
+  assert.match(run(['--no-save']),/^::orca-visual/)
+  assert.match(run([]),/^::orca-visual/)
+  assert.match(readFileSync(join(home,'.agents/intelligent-ui/boards/overview.json'),'utf8'),/A-1/)
+})

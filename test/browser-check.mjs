@@ -366,7 +366,7 @@ async function checkTrackerSettings(page,dir){
     window.orca={locale:'en',settings:{get:async key=>key==='language'?language:false,
       set:async(key,value)=>{if(key==='language')language=value}},plugin:{request:async(name,data)=>{
       let value
-      if(name==='catalog')value={node:'v22.0.0',version:'4.6.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
+      if(name==='catalog')value={node:'v22.0.0',version:'4.8.0-rc.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
         items:items.filter(item=>item.example.use==='team-tracker'?values.teamTaskTracker:item.example.use==='task-tracker'?values.singleTaskTracker:true)}
       if(name==='preview')value={page:${JSON.stringify(ordinary)},source:''}
       if(name==='trackerPreferences'){values[data.key]=data.value;value=snapshot()}
@@ -388,6 +388,25 @@ async function checkTrackerSettings(page,dir){
   }
   evalPage("const lang=document.getElementById('language');lang.value='zh';lang.dispatchEvent(new Event('change'))")
   assert.equal(evalWait("document.querySelector('#teamTaskTrackerLabel').textContent==='团队任务追踪'"),'passed')
+  orca('click','--page',page,'--selector','#back')
+  evalPage("const orig=orca.plugin.request;orca.plugin.request=async(n,d)=>n==='boards'?{ok:true,value:{stamp:'a',scopes:[],errors:0,enabled:true}}:orig(n,d)")
+  for(const tab of ['scopes','overview']){
+    orca('click','--page',page,'--selector','#'+tab)
+    assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('还没有快照')"),'passed')
+  }
+  const ready={stamp:'ready',key:'work',rev:'rev',scopes:[{key:'work',kind:'workspace',name:'Workspace',needs:1,at:Date.now()}],
+    enabled:true,at:Date.now(),projects:['A','B'],meta:'A',top:['Next'],index:0,count:1,page:compile(load('team-tracker'))}
+  evalPage("orca.plugin.request=async(n,d)=>n==='boards'?{ok:true,value:d.action==='stamp'?'ready':"+JSON.stringify(ready)+"}:orig(n,d)")
+  for(const width of [320,360,480,800]){
+    orca('viewport','--page',page,'--width',String(width),'--height','850','--scale','1')
+    for(const tab of ['scopes','overview']){
+      evalPage("document.getElementById('"+tab+"').click()")
+      assert.equal(evalWait("document.querySelector('main .tracker') && document.documentElement.scrollWidth<=innerWidth+1"),'passed')
+    }
+  }
+  console.log('Board panels 320/360/480/800 passed')
+  orca('click','--page',page,'--selector','#caption')
+  assert.equal(evalWait("document.querySelector('#board').hidden"),'passed')
   console.log('Orca panel fixture tracker settings 20/19/18/19/20 and bilingual labels passed')
 }
 

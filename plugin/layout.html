@@ -63,8 +63,9 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help ol{padding-left:20px;margin:0 0 10px}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
+#board{margin:8px 0 12px;overflow-wrap:anywhere}#boardBar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#board button{font-size:12px;padding:5px 9px}#boardBar [aria-pressed=true]{background:var(--chart-1);color:white}#boardInfo{font-size:12px;color:var(--sub);line-height:1.65}#boardTop{padding-left:20px}#board select{margin-bottom:6px}#board select[hidden],#board[hidden],[hidden]{display:none!important}#boardTitle{font-size:16px}#boardPager{text-align:center}#boardTop li{margin-bottom:6px}#boardTop:empty{display:none}nav{gap:3px}nav button{font-size:12px}
 </style></head><body>
-<header><h1>Intelligent UI</h1><span>v4.6.1</span>
+<header><h1>Intelligent UI</h1><span>v4.8.0-rc.1</span>
 <button id="gear" aria-controls="preferences" aria-expanded="false" aria-label="Settings">
 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.7 2.6 2 .9 2.4-1.3 2.1 3.6-1.9 1.9v4.6l1.9 1.9-2.1 3.6-2.4-1.3-2 .9L14 22h-4l-.7-2.6-2-.9-2.4 1.3-2.1-3.6 1.9-1.9V9.7L2.8 7.8l2.1-3.6 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg>
 </button></header>
@@ -77,6 +78,10 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <label class="setting"><span><span id="downloadsLabel"></span><small id="downloadHint"></small></span><input id="downloads" type="checkbox" role="switch" disabled></label>
 <label class="setting"><span id="singleTaskTrackerLabel"></span><input id="singleTaskTracker" type="checkbox" role="switch" disabled></label>
 <label class="setting"><span id="teamTaskTrackerLabel"></span><input id="teamTaskTracker" type="checkbox" role="switch" disabled></label>
+<h3 id="boardsLabel"></h3>
+<label class="setting"><span id="labelsave"></span><input id="optsave" type="checkbox" role="switch" disabled></label>
+<label class="setting"><span id="labelkanso"></span><input id="optkanso" type="checkbox" role="switch" disabled></label>
+<label class="setting"><span id="labelorca"></span><input id="optorca" type="checkbox" role="switch" disabled></label>
 <button id="resetTrackerPreferences" hidden></button>
 <p id="prefError" role="alert"></p>
 <div id="updates">
@@ -105,7 +110,16 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 <button id="recover"></button> <button id="clear"></button>
 <p id="result" role="status"></p>
 </details>
-<nav><button id="caption"></button><button id="examples"></button><button id="temporary" hidden></button><button id="reload"></button></nav>
+<nav><button id="caption"></button><button id="examples"></button><button id="scopes"></button><button id="overview"></button><button id="temporary" hidden></button><button id="reload"></button></nav>
+<section id="board" hidden>
+<div class="row"><strong id="boardTitle"></strong><button id="boardCopy"></button></div>
+<div id="boardBar"><button id="historyView"></button><button id="attention"></button><button id="archiveScope"></button><button id="deleteScope"></button></div>
+<select id="scopePicker"></select>
+<select id="projectPicker"></select>
+<p role="status" id="boardInfo"></p>
+<ol id="boardTop"></ol>
+<div id="boardPager"><button id="earlier">‹</button> <span id="part"></span> <button id="later">›</button></div>
+</section>
 <div class="switch" id="tiers" role="group" aria-labelledby="caption">
 <button id="basic"></button><button id="advanced"></button>
 </div>
@@ -139,10 +153,12 @@ const $=id=>document.getElementById(id)
 let zh=orca.locale?.startsWith('zh')
 const t=(en,cn)=>zh?cn:en
 const labels={
+  scopes:['Scopes','分项'],overview:['Overview','总览'],boardsLabel:['Task boards · local','任务看板 · 本机'],
+  labelsave:['Save local snapshots on request','提问时保存本机快照'],labelkanso:['Read Todo Kanso','只读 Todo Kanso'],labelorca:['Read Orca workspaces and activity','读取 Orca 工作区与运行状态'],
   back:['‹ Library','‹ 返回组件库'],prefTitle:['Settings','设置'],languageLabel:['Language','语言'],
   downloadsLabel:['Show PNG / SVG buttons','显示 PNG / SVG 下载按钮'],
   downloadHint:['Applies to previews and new chat figures.','用于侧栏预览和新生成的聊天图解。'],
-  singleTaskTrackerLabel:['Single task tracker','单人任务追踪'],
+  singleTaskTrackerLabel:['Single task tracker','单范围任务追踪'],
   teamTaskTrackerLabel:['Team task tracker','团队任务追踪'],
   resetTrackerPreferences:['Back up and reset task tracker settings','备份并重置任务追踪设置'],
   inlineCheck:['Check manually · Settings → Chat UI → Inline visuals. Open a new chat after setup.','手动确认 · 设置 → 聊天界面 → 内联可视化。接入后新建聊天。'],
@@ -163,11 +179,11 @@ const labels={
   importHelp:['Advanced → Import a template → Fill example → Save to Advanced. Then ask the agent to show 80% using project-progress.','切到「进阶」，打开「导入进阶组件 → 填入示例 → 存入进阶区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「进阶」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.6.1. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.6.1。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.8.0-rc.1. Check Inline visuals, then try the prompt in a new chat.','点「刷新」确认顶部显示 Skill 4.8.0-rc.1。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
-  caption:['Library','组件库'],examples:['Examples','示例'],temporary:['Preview','临时预览'],reload:['Refresh','刷新'],addTitle:['Import a template','导入进阶组件'],
+  caption:['Library','组件库'],examples:['Examples','示例'],temporary:['Preview','临时预览'],reload:['↻','↻'],addTitle:['Import a template','导入进阶组件'],
   hint:['Paste the complete JSX template with Param defaults. Review it first. No personal data or scripts.','粘贴从 <UI> 到 </UI> 的完整模板，须含 Param。不要粘贴调用 JSON、私有数据或脚本。'],
   idLabel:['ID · start with a lowercase letter, then a–z, 0–9 or -','组件名 · 小写字母开头，可含数字和连字符'],
   example:['Fill example','填入示例'],exportTitle:['Export template','导出组件'],
@@ -182,6 +198,10 @@ async function localize(){
   $('language').value=['zh','en'].includes(saved)?saved:'auto'
   zh=$('language').value==='auto'?orca.locale?.startsWith('zh'):$('language').value==='zh'
   document.documentElement.lang=t('en','zh')
+  $('reload').title=t('Reload saved data','重读已存数据')
+  $('reload').setAttribute('aria-label',$('reload').title)
+  $('scopePicker').setAttribute('aria-label',t('Scope','范围'))
+  $('projectPicker').setAttribute('aria-label',t('Project','项目'))
   $('gear').title=t('Settings','设置')
   $('gear').setAttribute('aria-label',$('gear').title)
   $('items').setAttribute('aria-label',t('Templates','组件与示例'))
@@ -328,6 +348,121 @@ async function preview(previous){
     $('download').hidden=!orca.files?.saveAs
   }
 }
+const isBoard=()=>['scopes','overview'].includes(group)
+let config,boardKey,project='',part=0,archived=false,cached=false,attention=false,lastBoard
+function boardSettings(state){
+  config=state
+  for(const key of ['save','kanso','orca']){
+    const box=$('opt'+key)
+    box.disabled=!state
+    box.checked=!!state?.[key]
+    box.onchange=run(async()=>{
+      box.disabled=true
+      try{await request('boards',{action:'settings',change:{key,value:box.checked,rev:config.rev}})}
+      finally{boardSettings(await request('boards',{action:'settings'}))}
+    })
+  }
+}
+async function showBoard(){
+  const team=group==='overview',n=++serial
+  const main=document.querySelector('main')
+  dispose?.()
+  dispose=active=null
+  main.replaceChildren()
+  $('board').hidden=false
+  $('boardInfo').textContent=t('Reading snapshots…','正在读取快照…')
+  for(const id of ['params','export','items','description','remove','boardPager','projectPicker','scopePicker','archiveScope','deleteScope'])$(id).hidden=true
+  $('boardTop').replaceChildren()
+  $('boardCopy').disabled=true
+  $('boardTitle').textContent=team?t('Overview','总览'):t('Scopes','分项')
+  $('boardCopy').textContent=t('Copy prompt','复制提问')
+  $('historyView').textContent=team?(cached?t('Last scan','最近扫描'):t('Saved only','汇总分项')):(archived?t('Active','当前'):t('Archive','已归档'))
+  $('historyView').setAttribute('aria-pressed',String(team?cached:archived))
+  $('attention').textContent=t('Needs you','需我处理')
+  $('attention').setAttribute('aria-pressed',String(attention))
+  lastBoard=null
+  let b
+  try{b=await request('boards',{team,archived,cached,attention,key:boardKey,project,part,en:!zh})}
+  catch(e){if(n===serial)$('boardInfo').textContent=e.message;return}
+  if(n!==serial)return
+  lastBoard=b
+  $('boardCopy').disabled=false
+  const select=$('scopePicker')
+  select.hidden=team||!b.scopes.length
+  select.replaceChildren()
+  for(const type of new Set(b.scopes.map(x=>x.kind))){
+    const g=document.createElement('optgroup')
+    g.label=t(type,({workspace:'工作区',project:'项目',module:'模块',bot:'机器人'})[type]||type)
+    for(const x of b.scopes.filter(x=>x.kind===type)){
+      const ago=Math.floor((Date.now()-x.at)/60000)
+      g.append(new Option(x.name+' · '+x.key.slice(0,5)+' · '+x.needs+t(' pending',' 待处理')+' · '+(ago<60?ago+'m':Math.floor(ago/60)+'h'),x.key))
+    }
+    select.append(g)
+  }
+  const notes=[]
+  if(!b.enabled)notes.push(t('Saving off · see Settings','未开启快照保存，请查看设置'))
+  if(b.errors)notes.push(t('Unreadable snapshots: ','无法读取的快照 ')+b.errors)
+  if(!b.page){
+    notes.push(archived?t('No archived scopes','暂无归档'):t('No snapshot yet. Copy the prompt into an Orca chat.','还没有快照。复制提问到 Orca 聊天，查询后这里会自动更新。'))
+    $('boardInfo').textContent=notes.join(' · ')
+    return
+  }
+  if(!team)select.value=boardKey=b.key
+  $('archiveScope').hidden=team
+  $('archiveScope').textContent=archived?t('Restore','恢复'):t('Archive','归档')
+  $('deleteScope').hidden=cached
+  $('deleteScope').textContent=t('Delete','删除')
+  const filter=$('projectPicker')
+  filter.hidden=!b.projects.length
+  filter.replaceChildren(new Option(t('All projects','所有项目'),''))
+  for(const p of b.projects)filter.add(new Option(p,p))
+  filter.value=project
+  if(project&&!b.projects.includes(project)){project='';return showBoard()}
+  if(b.newer)notes.push(t('Newer scopes available','分项有更新'))
+  if(Date.now()-b.at>86400000)notes.push(t('Over 24 h old','已超过 24 小时'))
+  if(b.partial)notes.push(t('Partial coverage','部分覆盖'))
+  notes.push(new Date(b.at).toLocaleString(),b.meta)
+  $('boardInfo').textContent=notes.join(' · ')+(b.top.length?t(' · Check first',' · 优先查看'):'')
+  for(const line of b.top){
+    const li=document.createElement('li')
+    li.textContent=line
+    $('boardTop').append(li)
+  }
+  part=b.index
+  $('boardPager').hidden=b.count<2
+  $('earlier').disabled=part===0
+  $('later').disabled=part>=b.count-1
+  $('part').textContent=t('Batch ','批次 ')+(part+1)+' / '+b.count
+  dispose=mount(b.page,evaluate,drawPlot,drawRelation,undefined,false,undefined,!zh)
+}
+for(const id of ['scopes','overview'])$(id).onclick=run(()=>{project='';part=0;attention=cached=archived=false;return show(id)})
+$('scopePicker').onchange=run(()=>{boardKey=$('scopePicker').value;part=0;project='';return showBoard()})
+$('projectPicker').onchange=run(()=>{project=$('projectPicker').value;part=0;return showBoard()})
+$('attention').onclick=run(()=>{attention=!attention;part=0;return showBoard()})
+$('historyView').onclick=run(()=>{if(group==='overview')cached=!cached;else archived=!archived;project='';part=0;return showBoard()})
+for(const id of ['earlier','later'])$(id).onclick=run(()=>{part+=id==='earlier'?-1:1;return showBoard()})
+for(const id of ['archiveScope','deleteScope'])$(id).onclick=run(async()=>{
+  if(!lastBoard?.rev)return
+  if(id==='deleteScope'&&$(id).textContent===t('Delete','删除')){
+    $(id).textContent=t('Confirm delete','确认删除')
+    setTimeout(()=>$(id).textContent=t('Delete','删除'),4000)
+    return
+  }
+  await request('boards',{action:id==='archiveScope'?'archive':'delete',key:lastBoard.key,rev:lastBoard.rev,archived:!archived})
+  if(isBoard())await showBoard()
+})
+$('boardCopy').onclick=run(async()=>{
+  const prompt=lastBoard?.prompt||(group==='overview'?t('Scan my local task overview','从全局来看，现在有哪些任务需要我处理？'):t('Check tasks in this workspace','当前工作区有哪些事需要我处理？'))
+  await navigator.clipboard.writeText(prompt+' · Intelligent UI')
+  $('boardCopy').textContent=t('Copied','已复制')
+})
+async function checkBoard(){
+  if(document.hidden||!isBoard()||!$('preferences').hidden||!lastBoard)return
+  const stamp=await request('boards',{action:'stamp'})
+  if(isBoard()&&lastBoard&&lastBoard.stamp!==stamp)await showBoard()
+}
+setInterval(run(checkBoard),5000)
+document.addEventListener('visibilitychange',run(checkBoard))
 async function show(next,target,previous){
   group=next
   const {samples,items}=catalog
@@ -337,8 +472,11 @@ async function show(next,target,previous){
   $('tiers').hidden=!library
   $('import').hidden=group!=='advanced'
   $('temporary').hidden=!temporary.length
-  for(const [id,on] of Object.entries({caption:library,examples:group==='demo',temporary:group==='draft',basic:group==='basic',advanced:group==='advanced'}))
+  for(const [id,on] of Object.entries({scopes:group==='scopes',overview:group==='overview',caption:library,examples:group==='demo',temporary:group==='draft',basic:group==='basic',advanced:group==='advanced'}))
     $(id).setAttribute('aria-pressed',String(on))
+  if(isBoard())return showBoard()
+  $('board').hidden=true
+  $('params').hidden=$('description').hidden=false
   for(const tier of ['basic','advanced']){
     const title=tier==='basic'?t('Basic','基础'):t('Advanced','进阶')
     $(tier).textContent=title+' · '+items.filter(i=>i.tier===tier).length
@@ -373,6 +511,7 @@ async function refresh(next=group,target=$('items').value,previous){
   const latest=await request('catalog',{lang:t('en','zh')})
   if(n!==serial)return
   catalog=latest
+  boardSettings(await request('boards',{action:'settings'}).catch(()=>null))
   showDownloads(catalog.downloads!==false)
   showTrackerPreferences(catalog.trackerPreferences)
   $('prefError').textContent=[catalog.downloadError,trackerPreferences?.error&&t(trackerPreferences.error,'任务追踪设置需要修复。')].filter(Boolean).join(' ')
@@ -381,7 +520,7 @@ async function refresh(next=group,target=$('items').value,previous){
   first=await orca.settings.get('sample')
   if(n!==serial)return
   const {version,node}=catalog
-  const ready=version==='4.6.1'
+  const ready=version==='4.8.0-rc.1'
   const nodeOK=Number(node?.match(/^v(\d+)/)?.[1])>=22
   $('readiness').textContent=(nodeOK?'✓ ':'⚠ ')+(node?'Node '+node:t('Node 22+ not found','未检测到 Node 22+'))+
     (!nodeOK && node?t(' (22+ required)','（需 22+）'):'')+(ready?' · ✓ Skill':' · ⚠ Skill')+t(' · Check inline visuals',' · 检查内联显示')
@@ -389,7 +528,7 @@ async function refresh(next=group,target=$('items').value,previous){
   status(version?'Skill '+version:t('Skill not installed','技能未安装'))
   if(catalog.retained)status(t('Skill upgrade failed. Review your local files.','共享技能升级失败，请检查本地文件。'))
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.6.1'
+  $('setup').open=version!=='4.8.0-rc.1'
   await show(next,target || (next==='basic'?'interval-relation':''),previous)
   $('language').disabled=false
 }
