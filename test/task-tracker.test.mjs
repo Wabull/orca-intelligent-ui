@@ -850,7 +850,11 @@ test('native Orca chatDownload preserves bot, language, search, status, paginati
   const multiLink=multiBar.querySelectorAll('a')[0]
   multiBar.dispatch('pointerdown')
   assert.equal(multiLink.href.length,2048)
-  const oversized=multiLink.href+'x'
+  const [url,fragment]=multiLink.href.split('#')
+  const payload=JSON.parse(decodeURIComponent(fragment))
+  payload[2][1][1].q+='x'
+  const oversized=url+'#'+encodeURIComponent(JSON.stringify(payload))
+  assert.equal(oversized.length,2049)
   queries[1].value+='x'
   multiBar.dispatch('pointerdown')
   assert(multiLink.href.endsWith('#manual'))

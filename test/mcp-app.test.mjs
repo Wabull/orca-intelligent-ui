@@ -49,6 +49,7 @@ test('Orca tracker preferences persist and reach CLI, an active MCP, and sidebar
   const {home,dir,run}=fixture(t,true)
   const env={...process.env,HOME:home,USERPROFILE:home,ORCA_CHAT_SCRATCH_DIR:dir,INTELLIGENT_UI_NATIVE_CARDS:'1'}
   const settings=join(home,'.agents','intelligent-ui')
+  mkdirSync(settings,{recursive:true})
   const config=join(settings,'orca-preferences.json')
   const execute=(script,args,input)=>spawnSync(process.execPath,[script,...args],{input,env,encoding:'utf8',windowsHide:true})
   const renderer='intelligent-ui/scripts/render.mjs'
