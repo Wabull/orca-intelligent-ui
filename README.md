@@ -21,9 +21,9 @@ Both hosts share [18 basic components](intelligent-ui/basic) and [10 separate de
 
 ## DeepSeek Harness chat example
 
-The original Chinese conversation is reformatted below. The model’s answer is unedited.
+This example uses six inline diagrams to explain arithmetic tensor geometry, from tensor slices to the cost of matrix multiplication.
 
-![A DeepSeek Harness reply on tensor geometry with six inline diagrams covering slices, rank, secant varieties, fields, multiplication counts and a summary.](docs/deepseek-harness-chat.png)
+![An English DeepSeek Harness conversation illustrating tensor slices, rank, secant varieties, number fields and multiplication counts.](docs/deepseek-harness-chat-en.png)
 
 ## Choose a visual by the question
 
