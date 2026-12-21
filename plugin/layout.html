@@ -1,7 +1,8 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><style>
+<html><head><meta charset="utf-8"><meta name="color-scheme" content="dark light"><style>
 /*theme*/
-body{--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
+body{color-scheme:dark;--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
+@media(prefers-color-scheme:light){body{color-scheme:light;--bg:var(--orca-background,#fff);--fg:var(--orca-foreground,#191d22)}}
 header,nav{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
 header{padding:4px 0 0}
 h1{font-size:18px;letter-spacing:-.5px;margin:0}

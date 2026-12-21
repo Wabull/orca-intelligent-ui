@@ -361,14 +361,15 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
 
       if(team){
         const allOpt=element(select,'option',(en?'All ':'全部 ')+p.roster.length+(en?(p.roster.length===1?' bot':' bots'):' 个成员'))
-        allOpt.value=''
-        for(const b of p.roster){
+        allOpt.value='-1'
+        p.roster.forEach((b,idx)=>{
           const cnt=p.tasks.filter(t=>t.b===b.name).length
           const opt=element(select,'option',b.name+(b.paused?(en?' · paused':' · 已暂停'):'')+' ('+cnt+')')
-          opt.value=b.name
-        }
+          opt.value=String(idx)
+        })
         select.onchange=()=>{
-          state[bk]=select.value
+          const idx=Number(select.value)
+          state[bk]=Number.isInteger(idx)&&idx>=0&&idx<p.roster.length?idx:-1
           state[sk]='all';state[qk]='';state[pk]=0
           search.value=''
           refresh()
@@ -552,18 +553,29 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
 
       updates.push(()=>{
         const rosterView=team && state[vk]==='bots'
-        const by=team?state[bk]:''
+        let botIdx=-1
+        if(team){
+          if(Number.isInteger(state[bk]) && state[bk]>=0 && state[bk]<p.roster.length){
+            botIdx=state[bk]
+          }else if(typeof state[bk]==='string' && state[bk]){
+            const found=p.roster.findIndex(b=>b.name.toLowerCase()===state[bk].toLowerCase())
+            botIdx=found>=0?found:-1
+          }
+          if(state[bk]!==botIdx)state[bk]=botIdx
+        }
+        const selectedBot=botIdx>=0?p.roster[botIdx]:null
+        const by=selectedBot?selectedBot.name:''
         const rawQ=state[qk]||''
         const q=rawQ.trim().toLowerCase().replace(/^#/,'')
         if(search.value!==rawQ)search.value=rawQ
-        if(team && select.value!==by)select.value=by
+        if(team && select.value!==String(botIdx))select.value=String(botIdx)
 
         const scoped=by?p.tasks.filter(t=>t.b===by):p.tasks
         const base=rosterView?p.tasks:scoped
         const matches=t=>!q||[t.id,t.t,t.b,t.o,t.r,t.n,t.e,statusLabel[t.s]].join(' ').toLowerCase().includes(q)
         const searched=base.filter(matches)
 
-        const needsCount=tally(scoped,'needs_you')
+        const needsCount=tally(base,'needs_you')
         flag.className=needsCount>0?'t-flag has-needs':'t-flag'
         flagText.textContent=en?(needsCount+(needsCount===1?' needs you':' need you')):(statusLabel.needs_you+' '+needsCount)
 
@@ -571,9 +583,8 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
         const workerCount=base.reduce((sum,t)=>sum+t.w,0)
         const botsWithItems=p.roster.filter(b=>p.tasks.some(t=>t.b===b.name)).length
         const pausedBots=p.roster.filter(b=>b.paused).length
-        const selectedBot=by?p.roster.find(b=>b.name===by):null
         metaLeft.textContent=team
-          ?(by?(selectedBot?.name+(selectedBot?.paused?(en?' · paused':' · 已暂停'):''))
+          ?((!rosterView && selectedBot)?(selectedBot.name+(selectedBot.paused?(en?' · paused':' · 已暂停'):''))
             :(en?(botsWithItems+' of '+p.roster.length+' bots with tasks'+(pausedBots?' · '+pausedBots+' paused':'')):(p.roster.length+' 个成员中 '+botsWithItems+' 个有任务'+(pausedBots?' · '+pausedBots+' 个已暂停':''))))
           :(en?(scoped.length+(scoped.length===1?' task':' tasks')):(scoped.length+' 项任务'))
         const taskTotalPrefix=team?(en?(base.length+(base.length===1?' task · ':' tasks · ')):(base.length+' 项任务 · ')):''
@@ -609,7 +620,7 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
         clear(list)
         if(rosterView){
           const entries=p.roster
-            .map(b=>({b,set:p.tasks.filter(t=>t.b===b.name)}))
+            .map((b,idx)=>({b,idx,set:p.tasks.filter(t=>t.b===b.name)}))
             .filter(x=>!q||x.b.name.toLowerCase().includes(q)||(x.b.paused && (en?'paused':'已暂停').includes(q)))
             .sort((a,b)=>tally(b.set,'needs_you')-tally(a.set,'needs_you')||b.set.length-a.set.length||a.b.name.localeCompare(b.b.name))
           const size=10
@@ -620,12 +631,13 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
           if(!part.length){
             element(list,'div',q?(en?'No matching bots. Press Esc or clear search.':'无匹配成员。按 Esc 或清空搜索框。'):(en?'No bots in this team.':'当前团队暂无成员。')).className='t-empty'
           }else{
-            for(const {b,set} of part){
+            for(const {b,idx,set} of part){
               const row=button(list,'',()=>{
-                state[bk]=b.name
+                state[bk]=idx
                 state[vk]='items';state[sk]='all';state[qk]='';state[pk]=0
                 search.value=''
                 refresh()
+                ;(list.querySelector('summary')||select).focus?.()
               })
               row.className='t-bot'
               const left=element(row,'span')

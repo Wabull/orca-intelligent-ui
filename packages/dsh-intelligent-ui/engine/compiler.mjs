@@ -263,7 +263,7 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
         if(!Number.isInteger(p.total)||p.total<p.tasks.length||p.total>100000)fail('Expected total integer >= listed tasks ('+p.tasks.length+') and <= 100000')
       }
       p.roster=[]
-      const botNames=new Set()
+      const botCanonical=new Map()
       if(p.bots!==undefined && p.bots.trim()!=='none'){
         const list=splitEsc(p.bots,';',false)
         if(list.length>64)fail('Expected up to 64 bots (got '+list.length+').')
@@ -273,16 +273,21 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
           if(parts.length>2||!parts[0])fail('Invalid bot entry')
           const [name,flag='']=parts
           if(flag && !['active','paused'].includes(flag))fail('Invalid bot state: '+flag)
-          if(botNames.has(name.toLowerCase()))fail('Duplicate bot: '+name)
-          botNames.add(name.toLowerCase())
+          const lower=name.toLowerCase()
+          if(botCanonical.has(lower))fail('Duplicate bot: '+name)
+          botCanonical.set(lower,name)
           p.roster.push({name,paused:flag==='paused'})
         }
       }
-      if(p.mode==='team'){
-        for(const task of p.tasks){
-          if(task.b && !botNames.has(task.b.toLowerCase())){
+      for(const task of p.tasks){
+        if(!task.b)continue
+        const lower=task.b.toLowerCase()
+        if(botCanonical.has(lower)){
+          task.b=botCanonical.get(lower)
+        }else{
+          botCanonical.set(lower,task.b)
+          if(p.mode==='team'){
             if(p.roster.length>=64)fail('Expected up to 64 bots including task owners.')
-            botNames.add(task.b.toLowerCase())
             p.roster.push({name:task.b,paused:false})
           }
         }
@@ -290,7 +295,7 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
       delete p.items
       delete p.bots
       initial[p.key+'s']='all'
-      initial[p.key+'b']=''
+      initial[p.key+'b']=-1
       initial[p.key+'q']=''
       initial[p.key+'p']=0
       initial[p.key+'v']='items'

@@ -38,7 +38,7 @@ The [agent use-case guide](intelligent-ui/references/use-cases/README.md) covers
 
 Thanks to [Wabull](https://github.com/Wabull) for the optional guide in [PR #2](https://github.com/lyh20073/orca-intelligent-ui/pull/2). Orca and DeepSeek Harness can draw directly when the design is clear or a guide is missing.
 
-Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test/fixtures/components.jsx). The bundled `task-tracker` and `team-tracker` templates (backed by `<TaskTracker>`) add compact single-bot and whole-team task snapshots with status filters, distribution bars, expandable next steps/evidence, and team search, roster, and paging. Checking items or filtering is local to the figure, counts each task once, and cannot submit approvals or modify live tasks.
+Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test/fixtures/components.jsx). In this source tree (pending the next release packages), the bundled `task-tracker` and `team-tracker` templates (backed by `<TaskTracker>`) add compact single-bot and whole-team task snapshots with status filters, distribution bars, expandable next steps/evidence, and team search, roster, and paging. Checking items or filtering is local to the figure, counts each task once, and cannot submit approvals or modify live tasks.
 
 ## Language
 

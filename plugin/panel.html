@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><style>
+<html><head><meta charset="utf-8"><meta name="color-scheme" content="dark light"><style>
 *{box-sizing:border-box}
 body{
   --bg:var(--background,light-dark(#fff,#191b20));--fg:var(--foreground,light-dark(#202631,#f1f2f4));--sub:var(--muted-foreground,light-dark(#596574,#b3b7c1));
@@ -204,9 +204,9 @@ main:has(>.tracker),section:has(>.tracker){gap:6px}
 .tracker details.t-row{border-top:0;border-bottom:1px solid var(--rule);margin:0}
 .tracker details.t-row:first-child{border-top:1px solid var(--rule)}
 .tracker details.t-row[open]>*+*{margin-top:0}
-.tracker summary.t-sum{list-style:none;display:grid;grid-template-columns:46px minmax(0,1fr) auto 14px;align-items:center;gap:8px;padding:9px 4px;border-radius:6px;font-weight:400}
+.tracker summary.t-sum{list-style:none;display:grid;grid-template-columns:minmax(44px,max-content) minmax(0,1fr) auto 14px;align-items:center;gap:8px;padding:9px 4px;border-radius:6px;font-weight:400}
 .tracker summary.t-sum::-webkit-details-marker{display:none}
-.t-id{font:500 12px var(--t-mono);color:var(--sub);text-align:center;white-space:nowrap}
+.t-id{font:500 12px/1.25 var(--t-mono);color:var(--sub);text-align:left;max-width:18ch;overflow-wrap:anywhere;word-break:break-word}
 .t-copy{display:grid;min-width:0;gap:2px}
 .t-top{gap:6px 8px;flex-wrap:wrap;min-width:0}
 .t-title{font-size:13.5px;font-weight:620;line-height:1.35;color:var(--fg);overflow-wrap:anywhere}
@@ -242,31 +242,32 @@ main:has(>.tracker),section:has(>.tracker){gap:6px}
 .tracker .t-foot button:hover:not(:disabled){background:var(--surface)}
 .t-note{font-size:11px;color:var(--sub)}
 @container (max-width:520px){
-  .tracker summary.t-sum{grid-template-columns:40px minmax(0,1fr) auto 13px;gap:6px;row-gap:3px;padding:8px 2px}
+  .tracker summary.t-sum{grid-template-columns:minmax(40px,min(36%,max-content)) minmax(0,1fr) auto 13px;gap:6px;row-gap:3px;padding:8px 2px}
   .t-copy{display:contents}
-  .t-id{grid-area:1/1;font-size:11.5px}
+  .t-id{grid-area:1/1;font-size:11.5px;max-width:100%}
   .t-top{grid-area:1/2}
   .t-pill{grid-area:1/3;padding:2px 6px;font-size:11px}
   .t-twist{grid-area:1/4}
   .t-hint{grid-area:2/2/3/5}
-  .t-detail{margin:0 6px 9px 44px}
+  .t-detail{margin:0 6px 9px 14px}
   .tracker button.t-chip{padding:3px 6px;font-size:11.5px;gap:4px}
 }
 @container (max-width:360px){
-  .tracker summary.t-sum{grid-template-columns:36px minmax(0,1fr) 13px;gap:5px;row-gap:3px}
-  .t-id{grid-area:1/1;font-size:11px}
+  .tracker summary.t-sum{grid-template-columns:minmax(36px,min(42%,max-content)) minmax(0,1fr) 13px;gap:5px;row-gap:3px}
+  .t-id{grid-area:1/1;font-size:11px;max-width:100%}
   .t-top{grid-area:1/2}
   .t-twist{grid-area:1/3}
   .t-pill{grid-area:2/2/3/4;justify-self:start;font-size:11px;padding:2px 6px}
   .t-hint{grid-area:3/2/4/4}
-  .t-detail{margin:0 4px 8px 39px}
+  .t-detail{margin:0 4px 8px 10px}
   .t-head-meta{margin-left:0}
   .tracker button.t-bot{grid-template-columns:minmax(0,1fr) 26px 14px;gap:6px}
   .t-minibar{display:none}
 }
 @media (prefers-reduced-motion:reduce){.tracker *{transition:none!important}}
 
-body{--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
+body{color-scheme:dark;--bg:var(--orca-background,#18191d);--fg:var(--orca-foreground,#eee);--rule:color-mix(in srgb,var(--fg) 16%,transparent);--sub:color-mix(in srgb,var(--fg) 75%,transparent);--surface:color-mix(in srgb,var(--fg) 6%,var(--bg));--chart-1:#269d8b;--chart-2:#d67d42;padding:16px;font-size:13px}
+@media(prefers-color-scheme:light){body{color-scheme:light;--bg:var(--orca-background,#fff);--fg:var(--orca-foreground,#191d22)}}
 header,nav{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
 header{padding:4px 0 0}
 h1{font-size:18px;letter-spacing:-.5px;margin:0}
@@ -878,14 +879,15 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
 
       if(team){
         const allOpt=element(select,'option',(en?'All ':'全部 ')+p.roster.length+(en?(p.roster.length===1?' bot':' bots'):' 个成员'))
-        allOpt.value=''
-        for(const b of p.roster){
+        allOpt.value='-1'
+        p.roster.forEach((b,idx)=>{
           const cnt=p.tasks.filter(t=>t.b===b.name).length
           const opt=element(select,'option',b.name+(b.paused?(en?' · paused':' · 已暂停'):'')+' ('+cnt+')')
-          opt.value=b.name
-        }
+          opt.value=String(idx)
+        })
         select.onchange=()=>{
-          state[bk]=select.value
+          const idx=Number(select.value)
+          state[bk]=Number.isInteger(idx)&&idx>=0&&idx<p.roster.length?idx:-1
           state[sk]='all';state[qk]='';state[pk]=0
           search.value=''
           refresh()
@@ -1069,18 +1071,29 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
 
       updates.push(()=>{
         const rosterView=team && state[vk]==='bots'
-        const by=team?state[bk]:''
+        let botIdx=-1
+        if(team){
+          if(Number.isInteger(state[bk]) && state[bk]>=0 && state[bk]<p.roster.length){
+            botIdx=state[bk]
+          }else if(typeof state[bk]==='string' && state[bk]){
+            const found=p.roster.findIndex(b=>b.name.toLowerCase()===state[bk].toLowerCase())
+            botIdx=found>=0?found:-1
+          }
+          if(state[bk]!==botIdx)state[bk]=botIdx
+        }
+        const selectedBot=botIdx>=0?p.roster[botIdx]:null
+        const by=selectedBot?selectedBot.name:''
         const rawQ=state[qk]||''
         const q=rawQ.trim().toLowerCase().replace(/^#/,'')
         if(search.value!==rawQ)search.value=rawQ
-        if(team && select.value!==by)select.value=by
+        if(team && select.value!==String(botIdx))select.value=String(botIdx)
 
         const scoped=by?p.tasks.filter(t=>t.b===by):p.tasks
         const base=rosterView?p.tasks:scoped
         const matches=t=>!q||[t.id,t.t,t.b,t.o,t.r,t.n,t.e,statusLabel[t.s]].join(' ').toLowerCase().includes(q)
         const searched=base.filter(matches)
 
-        const needsCount=tally(scoped,'needs_you')
+        const needsCount=tally(base,'needs_you')
         flag.className=needsCount>0?'t-flag has-needs':'t-flag'
         flagText.textContent=en?(needsCount+(needsCount===1?' needs you':' need you')):(statusLabel.needs_you+' '+needsCount)
 
@@ -1088,9 +1101,8 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
         const workerCount=base.reduce((sum,t)=>sum+t.w,0)
         const botsWithItems=p.roster.filter(b=>p.tasks.some(t=>t.b===b.name)).length
         const pausedBots=p.roster.filter(b=>b.paused).length
-        const selectedBot=by?p.roster.find(b=>b.name===by):null
         metaLeft.textContent=team
-          ?(by?(selectedBot?.name+(selectedBot?.paused?(en?' · paused':' · 已暂停'):''))
+          ?((!rosterView && selectedBot)?(selectedBot.name+(selectedBot.paused?(en?' · paused':' · 已暂停'):''))
             :(en?(botsWithItems+' of '+p.roster.length+' bots with tasks'+(pausedBots?' · '+pausedBots+' paused':'')):(p.roster.length+' 个成员中 '+botsWithItems+' 个有任务'+(pausedBots?' · '+pausedBots+' 个已暂停':''))))
           :(en?(scoped.length+(scoped.length===1?' task':' tasks')):(scoped.length+' 项任务'))
         const taskTotalPrefix=team?(en?(base.length+(base.length===1?' task · ':' tasks · ')):(base.length+' 项任务 · ')):''
@@ -1126,7 +1138,7 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
         clear(list)
         if(rosterView){
           const entries=p.roster
-            .map(b=>({b,set:p.tasks.filter(t=>t.b===b.name)}))
+            .map((b,idx)=>({b,idx,set:p.tasks.filter(t=>t.b===b.name)}))
             .filter(x=>!q||x.b.name.toLowerCase().includes(q)||(x.b.paused && (en?'paused':'已暂停').includes(q)))
             .sort((a,b)=>tally(b.set,'needs_you')-tally(a.set,'needs_you')||b.set.length-a.set.length||a.b.name.localeCompare(b.b.name))
           const size=10
@@ -1137,12 +1149,13 @@ function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelation,cont
           if(!part.length){
             element(list,'div',q?(en?'No matching bots. Press Esc or clear search.':'无匹配成员。按 Esc 或清空搜索框。'):(en?'No bots in this team.':'当前团队暂无成员。')).className='t-empty'
           }else{
-            for(const {b,set} of part){
+            for(const {b,idx,set} of part){
               const row=button(list,'',()=>{
-                state[bk]=b.name
+                state[bk]=idx
                 state[vk]='items';state[sk]='all';state[qk]='';state[pk]=0
                 search.value=''
                 refresh()
+                ;(list.querySelector('summary')||select).focus?.()
               })
               row.className='t-bot'
               const left=element(row,'span')

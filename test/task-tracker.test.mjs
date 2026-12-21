@@ -430,24 +430,44 @@ test('team-tracker supports filtering, bot selection, empty/paused bots, search,
   assert.equal(search.value,'')
   assert.equal(main.querySelectorAll('details').length,7)
 
-  // Select paused/empty bot
+  // Select paused/empty bot (Archive is index 5)
   const select=main.querySelector('.t-select')
-  select.value='Archive'
+  select.value='5'
   select.dispatch('change')
   assert.equal(main.querySelectorAll('details').length,0)
   assert.match(main.text,/Archive is paused/)
   assert.match(main.text,/0 need you/)
 
-  // Bots roster toggle and drill-down
+  // Bots roster toggle keeps whole-team totals consistent (not stale Archive filter),
+  // and returning to Tasks via Show tasks restores Archive selection
   const rosterBtn=main.querySelector('.t-roster-btn')
+  rosterBtn.dispatch('click')
+  assert.match(main.text,/1 needs you/)
+  assert.match(main.text,/5 of 6 bots with tasks · 1 paused/)
+  assert.match(main.text,/9 tasks · 6 open · 3 active workers/)
+  assert.doesNotMatch(main.text,/Archive · paused/)
+  rosterBtn.dispatch('click')
+  assert.equal(select.value,'5')
+  assert.match(main.text,/Archive is paused/)
+  assert.match(main.text,/0 need you/)
+
+  // Bots roster drill-down moves focus cleanly for both non-empty and empty bots
   rosterBtn.dispatch('click')
   const botRows=main.querySelectorAll('.t-bot')
   assert.equal(botRows.length,6)
   assert.match(botRows[0].text,/Studio/)
   assert(botRows.some(r=>/Archive/.test(r.text) && /Paused/.test(r.text)))
-  botRows[0].dispatch('click')
-  assert.equal(select.value,'Studio')
+  // Empty/paused bot drill-down focuses the persistent bot <select>
+  const archiveRow=botRows.find(r=>/Archive/.test(r.text))
+  archiveRow.dispatch('click')
+  assert.equal(select.value,'5')
+  assert.equal(select.focused,true)
+  // Non-empty bot drill-down focuses the first task row <summary>
+  rosterBtn.dispatch('click')
+  main.querySelectorAll('.t-bot')[0].dispatch('click')
+  assert.equal(select.value,'0')
   assert.equal(main.querySelectorAll('details').length,2)
+  assert.equal(main.querySelector('summary').focused,true)
 
   // Reset restores filters, bot selection, search and expanded state
   const resetHtml=render(`<UI title="Reset test">
@@ -457,12 +477,12 @@ test('team-tracker supports filtering, bot selection, empty/paused bots, search,
   </UI>`)
   const {main:rm}=mountHtml(resetHtml)
   assert.match(rm.text,/Action 1/)
-  rm.querySelector('.t-select').value='Beta'
+  rm.querySelector('.t-select').value='1'
   rm.querySelector('.t-select').dispatch('change')
   assert.equal(rm.querySelectorAll('details').length,1)
   const resetBtn=rm.querySelectorAll('button').find(b=>b.textContent==='Restore')
   resetBtn.dispatch('click')
-  assert.equal(rm.querySelector('.t-select').value,'')
+  assert.equal(rm.querySelector('.t-select').value,'-1')
   assert.equal(rm.querySelectorAll('details').length,2)
 
   // Default Chinese template renders localized Chinese labels
@@ -472,6 +492,89 @@ test('team-tracker supports filtering, bot selection, empty/paused bots, search,
   assert.match(zm.text,/需你处理 1/)
   assert.match(zm.text,/6 项未完成 · 2 个活跃进程/)
   assert.match(zm.text,/7 项任务/)
+})
+
+test('canonical owner casing, locale switches and 16-char IDs stay consistent',async()=>{
+  // 1. Declared roster casing: bots="Studio" + task owned by "studio"
+  const declared=compile(`<UI title="Case declared">
+    <TaskTracker scope="Ops" updated="09:00" bots="Studio;Archive|paused"
+      items="1|needs_you|Poster|Draft ready|studio||Choose|Proof|0;2|done|Receipt|Filed|STUDIO"/>
+  </UI>`)
+  assert.deepEqual(declared.ui.children[0].p.tasks.map(t=>t.b),['Studio','Studio'])
+  assert.deepEqual(declared.ui.children[0].p.roster.map(b=>b.name),['Studio','Archive'])
+  const {main:dm}=mountHtml(render(`<UI title="Case declared">
+    <TaskTracker scope="Ops" updated="09:00" bots="Studio;Archive|paused"
+      items="1|needs_you|Poster|Draft ready|studio||Choose|Proof|0;2|done|Receipt|Filed|STUDIO"/>
+  </UI>`))
+  const dSel=dm.querySelector('.t-select')
+  assert.match(dSel.children[1].textContent,/Studio \(2\)/)
+  dSel.value='0'
+  dSel.dispatch('change')
+  assert.equal(dm.querySelectorAll('details').length,2)
+  assert.match(dm.text,/1 needs you/)
+
+  // 2. Inferred roster casing: no bots attribute, tasks use "Events" and "events"
+  const inferred=compile(`<UI title="Case inferred">
+    <TaskTracker scope="Ops" updated="09:00" mode="team"
+      items="1|in_progress|Room|Checking|Events;2|waiting|Audio|Pending|events"/>
+  </UI>`)
+  assert.deepEqual(inferred.ui.children[0].p.roster.map(b=>b.name),['Events'])
+  assert.deepEqual(inferred.ui.children[0].p.tasks.map(t=>t.b),['Events','Events'])
+
+  // 3. Sidebar locale switches (EN -> ZH -> EN) preserve filtered bot without "undefined"
+  const {mount}=await import('../intelligent-ui/engine/runtime.mjs')
+  const {evaluate}=await import('../intelligent-ui/engine/expressions.mjs')
+  const {drawPlot}=await import('../intelligent-ui/engine/plot.mjs')
+  const {drawRelation}=await import('../intelligent-ui/engine/relations.mjs')
+  const {english}=await import('../plugin/english.mjs')
+  const translate=node=>{
+    if((node.type==='Literal'||node.type==='JSXText') && typeof node.value==='string' && Object.hasOwn(english,node.value))
+      node.value=english[node.value]
+    for(const child of Object.values(node))if(child && typeof child==='object')translate(child)
+  }
+  const teamSrc=load('team-tracker')
+  const enPage=compile(teamSrc,{},false,translate)
+  const zhPage=compile(teamSrc,{},false)
+  const enDom=makeDom()
+  globalThis.document=enDom.doc; globalThis.window={addEventListener(){},removeEventListener(){}}
+  const enMount=mount(enPage,evaluate,drawPlot,drawRelation,enDom.main,false,undefined,true)
+  // Select Studio (index 0) in English
+  enDom.main.querySelector('.t-select').value='0'
+  enDom.main.querySelector('.t-select').dispatch('change')
+  assert.equal(enDom.main.querySelectorAll('details').length,2)
+  assert.match(enDom.main.text,/Studio/)
+  // Switch EN -> ZH keeping previous state
+  const zhDom=makeDom()
+  globalThis.document=zhDom.doc
+  const zhMount=mount(zhPage,evaluate,drawPlot,drawRelation,zhDom.main,false,enMount,false)
+  assert.equal(zhDom.main.querySelector('.t-select').value,'0')
+  assert.equal(zhDom.main.querySelectorAll('details').length,2)
+  assert.match(zhDom.main.text,/工坊/)
+  assert.doesNotMatch(zhDom.main.text,/undefined/)
+  // Switch ZH -> EN keeping previous state (select paused 归档 index 5 first)
+  zhDom.main.querySelector('.t-select').value='5'
+  zhDom.main.querySelector('.t-select').dispatch('change')
+  assert.match(zhDom.main.text,/归档 已暂停/)
+  const backEnDom=makeDom()
+  globalThis.document=backEnDom.doc
+  mount(enPage,evaluate,drawPlot,drawRelation,backEnDom.main,false,zhMount,true)
+  assert.equal(backEnDom.main.querySelector('.t-select').value,'5')
+  assert.match(backEnDom.main.text,/Archive is paused/)
+  assert.doesNotMatch(backEnDom.main.text,/undefined/)
+  // Stale invalid selection resets safely to All bots (-1)
+  const staleDom=makeDom()
+  globalThis.document=staleDom.doc
+  const bk=enPage.ui.children[0].p.key+'b'
+  mount(enPage,evaluate,drawPlot,drawRelation,staleDom.main,false,{state:{[bk]:'MissingBot'},nested:[]},true)
+  assert.equal(staleDom.main.querySelector('.t-select').value,'-1')
+  assert.equal(staleDom.main.querySelectorAll('details').length,7)
+  assert.doesNotMatch(staleDom.main.text,/undefined/)
+  delete globalThis.document; delete globalThis.window
+
+  // 4. Max-length 16-char ID compiles and renders full ID
+  const longIdHtml=render(`<UI title="Long IDs"><TaskTracker scope="Ops" updated="09:00" items="1234567890123456|needs_you|Long identifier check|Outcome text"/></UI>`)
+  const {main:lm}=mountHtml(longIdHtml)
+  assert.equal(lm.querySelector('.t-id').textContent,'#1234567890123456')
 })
 
 test('both templates render cleanly through render.mjs --reply in an isolated scratch dir',t=>{

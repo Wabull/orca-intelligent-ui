@@ -38,7 +38,7 @@
 
 感谢 [Wabull](https://github.com/Wabull) 在 [PR #2](https://github.com/lyh20073/orca-intelligent-ui/pull/2) 中贡献用途指南。两端均可按需查阅，画法明确时直接绘制，指南缺失时仍可自由组合。
 
-4.5 新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。新增的 `task-tracker` 与 `team-tracker` 基础模板（基于 `<TaskTracker>`）提供单机器人与全团队任务进度快照，支持状态筛选、分布条、展开查看下一步与依据，以及团队成员筛选、总览、搜索与分页。图内操作只在当前页面生效，每项任务仅计一次，不能提交审批或修改外部任务。
+4.5 新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。当前源码树（尚未打包进上述已发布版本）新增的 `task-tracker` 与 `team-tracker` 基础模板（基于 `<TaskTracker>`）提供单机器人与全团队任务进度快照，支持状态筛选、分布条、展开查看下一步与依据，以及团队成员筛选、总览、搜索与分页。图内操作只在当前页面生效，每项任务仅计一次，不能提交审批或修改外部任务。
 
 ## 切换语言
 
