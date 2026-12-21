@@ -14,7 +14,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex')
 const states=['needs_you','in_progress','waiting','planned','done','canceled']
 const clean=(x,n=90)=>String(x??'').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,n)
 const uniq=xs=>[...new Set(xs.filter(Boolean))]
-const missing={save:false,kanso:false,orca:false}
+const defaults={save:false,kanso:false,orca:false}
 function path(key){
   assert(/^(overview|settings|completed|[0-9a-f]{64})$/.test(key),'Invalid board key')
   return join(root,key+'.json')
@@ -44,10 +44,10 @@ function commit(key,data,rev){
   }
 }
 export function settings(change){
-  const old=read('settings')??{...missing,rev:null}
+  const old={...defaults,rev:null,...read('settings')}
   if(!change)return old
   const {key,value,rev}=change
-  assert(Object.hasOwn(missing,key)&&typeof value==='boolean')
+  assert(Object.hasOwn(defaults,key)&&typeof value==='boolean')
   commit('settings',{...old,[key]:value},rev)
   return settings()
 }
@@ -312,6 +312,14 @@ async function main(){
   const flag={type:'boolean'},str={type:'string'}
   const {positionals:[mode,...rest],values:opts}=parseArgs({allowPositionals:true,options:{
     project:str,workspace:str,module:str,bot:str,en:flag,attention:flag,stdin:flag,'no-save':flag}})
+  if(mode==='configure'){
+    const [key,value]=rest
+    assert(rest.length===2&&!Object.keys(opts).length&&Object.hasOwn(defaults,key)&&['on','off'].includes(value),
+      'Use configure <save|kanso|orca> <on|off>')
+    const result=settings({key,value:value==='on',rev:settings().rev})
+    console.log(key+'='+result[key])
+    return
+  }
   assert(['scope','overview','cached'].includes(mode)&&!rest.length,'Use scope | overview | cached')
   assert([opts.project,opts.workspace,opts.module,opts.bot].filter(Boolean).length<=(mode==='scope'?1:0))
   const config=settings()

@@ -1,12 +1,24 @@
 # Intelligent UI · Orca · DeepSeek Harness · Antigravity
 
-[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.6.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.6.1) · [JSX reference](intelligent-ui/references/jsx.en.md)
+[简体中文](README.zh-CN.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.8.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.8.0) · [JSX reference](intelligent-ui/references/jsx.en.md)
 
 Put interactive diagrams next to the explanation in chat. Drag a slider to compare three outcomes at once, or follow a task as it branches across a network.
 
-**Local trial 4.8.0-rc.3** adds Scopes and Overview. The Tasks tab uses existing local permissions. Check a task to mark it complete locally across scans and views. Uncheck to restore its latest source status. Ask about current workspace tasks or local priorities in a new chat. Reopening the panel reads saved data. Copy the prompt into chat to scan again. Titles and brief evidence live under `~/.agents/intelligent-ui/boards`. You can archive or delete snapshots, or ask for a preview without saving. Bot ownership requires explicit evidence.
+**Orca 4.8.0 · Task boards**　Open **Tasks → Overview** for local projects. In **Scopes**, copy either the current workspace or current bot prompt into the relevant Orca chat to request a fresh scan. Local completion marks follow the same task across views and scans. Uncheck to restore the latest source status.
 
-**Orca 4.6.1** puts diagrams in the final reply by default. Codex and Claude can generate 1–8 independent figures in one batch and place each beside the paragraph it explains.
+**Library** holds built-in and personal components. **Help** contains demos and preview recovery. **Settings** controls theme, language, downloads, setup and updates. Thanks to [@Wabull for PR #3](https://github.com/lyh20073/orca-intelligent-ui/pull/3), which contributed the single-agent and team trackers.
+
+**Local data**　A fresh shared skill installation enables snapshot saving, read-only Todo Kanso queries and Orca activity queries. Upgrades preserve existing choices. On upgrades without prior settings, these options stay off. Opening the sidebar reads saved snapshots. A task query checks available local sources and returns a summary to the current chat. Kanso requires access to `todos.list`. If a source is unavailable, you can supply verified tasks. Snapshots under `~/.agents/intelligent-ui/boards` include titles, status, next steps and brief evidence. You can archive or delete snapshots. Completion marks are stored separately and never written back to the source. Ask for a preview without saving to skip a single snapshot.
+
+After installing the shared skill, use individual commands in PowerShell or bash to disable features. Replace `off` with `on` to re-enable one. Disabling a feature keeps existing data.
+
+```sh
+node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure save off
+node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure kanso off
+node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure orca off
+```
+
+**Orca 4.8.0** puts diagrams in the final reply by default. Codex and Claude can generate 1–8 independent figures in one batch and place each beside the paragraph it explains.
 
 - Upgrade the shared skill, enable **Inline visuals** and start a new chat. Orca keeps the title bar above each figure.
 - Native MCP Apps cards are off by default. For testing, set `INTELLIGENT_UI_NATIVE_CARDS=1` in the MCP server environment and restart the server. A compatible client is required.
@@ -18,11 +30,11 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-All three hosts support [20 built-in components](intelligent-ui/basic) in this source tree (18 in the linked 4.6.1 / 4.5.0 / 0.1.1 release packages, plus `task-tracker` and `team-tracker` pending the next release). Orca and DeepSeek Harness also offer [10 demos](examples) and a personal template library.
+Orca 4.8.0 includes [20 components](intelligent-ui/basic). The published DeepSeek Harness 4.5.0 and Antigravity 0.1.1 packages include 18. Orca and DeepSeek Harness also offer [10 demos](examples) and personal templates.
 
 | Host | Current version | Download / Index | Host range |
 | --- | --- | --- | --- |
-| Orca | **4.6.1** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/Intelligent-UI-4.6.1.zip) | Orca 1.4.314+ |
+| Orca | **4.8.0** | [Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.0/Intelligent-UI-4.8.0.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [Index](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 | Antigravity | **0.1.1** | [Plugin ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/intelligent-ui-antigravity-0.1.1.zip) · [Setup](#antigravity) | Antigravity App 2.34+ |
 
@@ -46,14 +58,14 @@ Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test
 
 Use **Auto / 中文 / English** in Settings at the bottom of the Orca sidebar. Auto follows Orca. The selection updates the panel UI, help text, controls, available basic previews, and **10 bundled demos**.
 
-This local candidate has separate **Single task tracker** and **Team task tracker** switches in Settings. Both start enabled. The candidate offers 20 basic components with both on, 19 with either off, and 18 with both off. The released 4.6.1 package has 18. The sidebar and newer shared Skill, CLI, and MCP tools running as the same local user apply these settings to new figures and recompilation. Existing self-contained figures keep their controls and the existing download rules. Check the live catalog before choosing a tracker, and use a plain list if the needed mode is off.
+Orca has separate **Single task tracker** and **Team task tracker** switches in Settings. Both start enabled. You get 20 basic components with both on, 19 with either off, and 18 with both off. The sidebar and newer shared Skill, CLI, and MCP tools running as the same local user apply these settings to new figures and recompilation. Existing self-contained figures keep their controls and the existing download rules. Check the live catalog before choosing a tracker, and use a plain list if the needed mode is off.
 
 All three plugins include English instructions and an [English JSX guide](intelligent-ui/references/jsx.en.md). The longer Chinese reference, reply examples, DSH developer notes and raw bundled template labels remain in Chinese. For English chat labels, request custom JSX in English.
 
 ## Previews and image exports
 
 - Plot snaps to nearby samples and reuses unchanged paths when the cursor moves. Try [Graph, Sequence, Bar, Area, Table, Toggle and linked Use inputs](test/fixtures/interactive.jsx). Dynamic numeric display inputs are read-only. Initial values and ranges remain static.
-- In Orca, expand the setup check at the top of the sidebar. It checks Node and the installed skill, points you to the Inline visuals setting and lets you copy a test prompt. The Inline visuals setting must be checked manually.
+- In Orca, open Settings → Setup & maintenance. It checks Node and the installed skill, points you to the Inline visuals setting and lets you copy a test prompt. The Inline visuals setting must be checked manually.
 - **PNG / SVG** exports the current view. Native cards show buttons when downloads are enabled and the host supports saving files. Orca HTML figures use a signed local link in your browser. Keep this link private. If buttons are missing or a link expires, open the Intelligent UI sidebar to start the download service and regenerate the figure.
 - **Show PNG / SVG download buttons** is on by default. In Orca settings it controls the sidebar preview and new chat figures. Turning it off stops the download service. In DSH, use the switch in the installed plugin details.
 
@@ -99,20 +111,20 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 
 ## Orca
 
-Windows users on 4.4.0 or 4.5.0 who see “Orca CLI unavailable” can install `lyh20073/orca-intelligent-ui@v4.6.1` from Git in Orca settings, then upgrade the shared skill.
+Windows users on 4.4.0 or 4.5.0 who see “Orca CLI unavailable” can install `lyh20073/orca-intelligent-ui@v4.8.0` from Git in Orca settings, then upgrade the shared skill.
 
-[Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/Intelligent-UI-4.6.1.zip)
+[Orca directory](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [Download Orca ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.0/Intelligent-UI-4.8.0.zip)
 
-> After installing or updating, choose **Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.6.1. New chat figures have responsive padding on all sides. Existing HTML stays unchanged. Sidebar previews work without the skill.
+> After installing or updating, choose **Settings → Set up chat → Install / upgrade skill** in the sidebar. Check for Skill 4.8.0. New chat figures have responsive padding on all sides. Existing HTML stays unchanged. Sidebar previews work without the skill.
 
-1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.6.1`. Review the publisher and full-access worker before approving. CLI alternative:
+1. Use Orca 1.4.314+ and Node.js 22+ on the same machine. Enable plugins. In Settings → Plugins, install a published version from Git, e.g. `lyh20073/orca-intelligent-ui@v4.8.0`. Review the publisher and full-access worker before approving. CLI alternative:
 
    ```sh
-   orca plugin install lyh20073/orca-intelligent-ui@v4.6.1
+   orca plugin install lyh20073/orca-intelligent-ui@v4.8.0
    ```
 
-2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
-3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 20 basic components (18 in 4.6.1), and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
+2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Settings → Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
+3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 20 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
 4. Optionally enable Intelligent UI in **Settings → Skills & MCP → From plugins**. Inline batch rendering works without MCP.
 
 <a id="recovery"></a>
@@ -159,7 +171,7 @@ In a writable Orca chat, pass the draft to `node intelligent-ui/scripts/render.m
 ## Local files and trust
 
 - The plugin runs a trusted worker with your OS account's access. It reads the bundled samples, checks the installed skill version and reads local templates. It writes templates or installs the shared skill on request. The MCP launcher imports the installed script from your home directory. Only use trusted installations.
-- Basic components ship offline from `intelligent-ui/basic/`. Advanced contains personal templates shared across local agents. Examples have their own view and stay out of both catalogs.
+- Basic components ship offline from `intelligent-ui/basic/`. Personal contains personal templates shared across local agents. Examples have their own view and stay out of both catalogs.
 - Installed files live under `~/.agents/skills/intelligent-ui`. Backups are in `~/.agents/.orca-skill-backups`. Local templates in `~/.agents/intelligent-ui/components` are shared across chats under your OS account. Archive keeps a .bak copy. Uninstalling the plugin leaves these files and any separately installed skill links in place. Remove only your own links and copies if desired.
 - Import only reviewed, generic JSX with Param defaults. Never include personal data, chat history, keys or private examples. Validation cannot identify every sensitive string. The renderer only interprets supported expressions. Generated pages run locally and may travel with shared conversations. Interacting with them does not send messages or grant approval.
 

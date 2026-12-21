@@ -1,3 +1,4 @@
+import {deploy} from '../deploy.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
@@ -32,13 +33,16 @@ test('large reports split before tracker limits and retain all rows',()=>{
 test('settings, independent saves, stale writes, preview, archive and tombstones',t=>{
   const home=mkdtempSync(join(tmpdir(),'boards-test-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
   const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home}
   const script='./intelligent-ui/scripts/orca-boards.mjs'
   execFileSync(process.execPath,['--input-type=module','-e',[
     "import {save,settings,panel,boards} from '"+script+"'",
     "import assert from 'node:assert/strict'",
     'const b='+JSON.stringify(sample),
-    "assert.throws(()=>save(b,null));settings({key:'save',value:true,rev:null})",
+    "const fresh=settings();assert(fresh.save&&fresh.kanso&&fresh.orca)",
+    "settings({key:'save',value:false,rev:fresh.rev});assert.throws(()=>save(b,null))",
+    "settings({key:'save',value:true,rev:settings().rev})",
     "save(b,null);save({...b,key:'overview'},null);assert.equal(boards().list.length,2)",
     "const {key,rev}=panel({});assert.throws(()=>save(b,null))",
     "assert.throws(()=>save({...b,failed:['Kanso']},rev))",
@@ -55,6 +59,16 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
     "panel({action:'delete',key,rev:next.rev});assert.throws(()=>save(b,rev))",
     "assert.equal(boards().list.length,1);assert.throws(()=>panel({action:'delete',key:'../x'}))"
   ].join('\n')],{env})
+  const configure=(...args)=>execFileSync(process.execPath,[script,'configure',...args],{env,encoding:'utf8',stdio:'pipe'}).trim()
+  assert.throws(()=>configure('kanso','yes'))
+  assert.throws(()=>configure('other','on'))
+  assert.equal(configure('orca','off'),'orca=false')
+  assert.equal(configure('kanso','on'),'kanso=true')
+  assert.equal(configure('kanso','off'),'kanso=false')
+  assert.equal(JSON.parse(readFileSync(join(home,'.agents/intelligent-ui/boards/settings.json'))).save,true)
+  deploy(home,'--upgrade')
+  const preserved=JSON.parse(readFileSync(join(home,'.agents/intelligent-ui/boards/settings.json')))
+  assert(!preserved.orca&&!preserved.kanso)
   const run=flags=>execFileSync(process.execPath,[script,'scope','--module','demo','--stdin',...flags],
     {env,encoding:'utf8',input:JSON.stringify([one]),stdio:'pipe'})
   assert.match(run(['--no-save']),/^::orca-visual/)

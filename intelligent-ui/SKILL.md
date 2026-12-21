@@ -5,6 +5,8 @@ description: Orca 交互图解与任务看板。查询当前模块、工作区�
 
 ## Orca 任务看板 / Task boards
 
+新装默认开启本机快照保存、Todo Kanso 与 Orca 状态只读查询。仅在请求任务查询时采集。不要为普通查询更改用户设置。用户明确要求配置时，按 README 逐项使用 orca-boards.mjs configure <save|kanso|orca> <on|off>。
+
 询问真实工作进度、阻塞、待用户处理、全局优先行动或刷新上次任务时，优先用下列入口。每次重新核对，不能把历史助手的结论当作新数据。询问设计、举例、演示、模板预览或其他领域的问题不触发。用户禁止查询待办时不调用。仅展示不保存加 --no-save。不要为同一快照另生成一张图。
 - 当前工作区用 node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" scope 。查询本机全局进度或“从全局看现在我该做什么”用 overview，包含尚未在分项出现的 Kanso 项目。只汇总已保存分项才用 cached。English replies add --en. Only for the local Orca host.
 - 指定目标时在 scope 后加一个选项：--project "Kanso 项目全名"、--workspace "工作树 identity.key 或 folder:ID"、--bot "Bot 名称或 ID"。Bot 中问自己时明确用 --bot。当前工作区与项目、Bot 不能混淆。追问沿用上一轮目标。只看需本人决策可加 --attention。总览若只返回已存分项必须标注为历史缓存。用户指明整个模块而该模块不对应工作区，使用稳定的 --module "项目/模块" 和 --stdin。
