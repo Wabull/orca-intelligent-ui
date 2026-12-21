@@ -21,7 +21,10 @@ export function exportTools(main,en){
     const targets=[copy,...copy.querySelectorAll('*')]
     for(const [i,el] of targets.entries()){
       const src=sources[i],style=getComputedStyle(src)
-      if(src.localName==='input')el.setAttribute('value',src.value)
+      if(src.localName==='input'){
+        el.setAttribute('value',src.value)
+        if(src.type==='checkbox')el.toggleAttribute('checked',src.checked)
+      }
       for(const key of keys){
         const value=style.getPropertyValue(key)
         if(!value || value.includes('url('))continue

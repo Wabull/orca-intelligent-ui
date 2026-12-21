@@ -114,7 +114,7 @@ function blocks(items, depth = 0) {
 
 if (process.argv[2]==='--list' || process.argv[2]==='--save') {
   const {list,save}=await import('../engine/library.mjs')
-  if (process.argv[2]==='--list') console.log(JSON.stringify(list(process.argv[3],16,process.argv[4])))
+  if (process.argv[2]==='--list') console.log(JSON.stringify(list(process.argv[3],undefined,process.argv[4])))
   else {
     assert(process.argv[3] && process.argv.length<=5,'Use --save id [generic.jsx]')
     console.log(JSON.stringify(save(process.argv[3],readFileSync(process.argv[4]??0,'utf8'))))

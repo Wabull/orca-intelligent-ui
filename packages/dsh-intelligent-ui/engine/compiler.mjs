@@ -13,6 +13,7 @@ const parser = acorn.Parser.extend(jsx())
 const textTags=['Text','Heading','Note','Badge']
 const icons=['desktop','terminal','server','cloud','phone','message','memory','check','clock','layers']
 const tags = {
+  Checklist:'label items checked',Tabs:'label options panels initial',Comparison:'label columns rows delta',
   Graph:'label nodes edges active',Sequence:'label nodes edges active',Table:'label columns rows active filter',
   Toggle:'bind label',Bar:'label points color stack when',Area:'label points y color when',
   Plane:'bindX bindY label color',Use:'',Row:'',Stack:'',Heading:'',Note:'',Badge:'color',Divider:'',Icon:'name color',Image:'src label',
@@ -29,10 +30,11 @@ const tags = {
   Arc:'from to rise color opacity stroke'
 }
 const shapes = ['Line','Dot','Rect','Label','Trace','Arc']
-const leaves = ['Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
+const leaves = ['Checklist','Comparison','Graph','Sequence','Table','Toggle','Area','Bar','Plane','Divider','Icon','Image','Stars','Node','Matrix','Slider','Choice','Button','Reset','Metric','Band','Flow','Key',...shapes,'Curve','Series','State','Let']
 const special = {Area:['Plot'],Bar:['Plot'],Layer:['Network'],Node:['Network','Layer'],State:['UI'],Let:['UI'],Curve:['Plot'],Series:['Plot'],Term:['Frac','Sup'],Key:['Legend']}
 const mathTags = ['Math','Term','Sup','Frac']
 const required = {
+  Checklist:'label items',Tabs:'label options',Comparison:'label columns rows',
   Graph:'nodes edges label',Sequence:'nodes edges label',Table:'label columns rows',Toggle:'bind label',Bar:'label points',Area:'label',
   Plane:'bindX bindY label',Image:'src label',Icon:'name',Stars:'label value',Network:'layout label',Node:'label',Matrix:'label pattern',
   UI:'title', State:'name initial',Let:'name value',Show:'when',Fold:'label',Metric:'label value',
@@ -139,11 +141,11 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
             return value
           })
         })
-      } else if (['nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
+      } else if (['items','checked','panels','nodes','edges','columns','rows','pattern','src','layout','note','detail','rating','title','source','name','bind','bindX','bindY','label','unit','options','xLabel','yLabel','from','to','via','steps','mark'].includes(key)) {
         const text=ast?.type==='Literal'?ast.value:ast?.type==='Identifier' && values[ast.name]
         if (typeof text!=='string' || !text.trim()) fail('Expected text for '+key)
         p[key] = text
-      } else if (['stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
+      } else if (['delta','stack','filter','inline','slim','fraction','ticks','play','logY','percent'].includes(key)) {
         if (ast) fail('Use bare '+key)
         p[key] = true
       } else {
@@ -162,14 +164,29 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
     }
     for (const key of required[tag]?.split(' ') ?? []) if (!Object.hasOwn(p,key)) fail('Missing '+key)
     if(tag==='Area' && (p.points!==undefined)===(p.y!==undefined))fail('Provide either points or y for Area')
-    if(tag==='Graph' || tag==='Sequence' || tag==='Table'){
+    if(['Graph','Sequence','Table','Comparison','Tabs','Checklist'].includes(tag)){
       const split=(text,sep,min,max)=>{
         const items=text.split(sep).map(v=>v.trim())
         if(items.length<min || items.length>max || items.some(v=>!v))fail('Expected '+min+'–'+max+' nonempty items separated by '+sep)
         return items
       }
-      if(tag==='Table'){
-        p.columns=split(p.columns,'|',1,10)
+      if(['Checklist','Tabs','Comparison'].includes(tag)) p.key='$'+count
+      if(tag==='Checklist'){
+        p.items=split(p.items,'|',1,80)
+        const bits=p.checked && p.checked!=='none'?p.checked:'0'.repeat(p.items.length)
+        if(bits.length!==p.items.length || /[^01]/.test(bits))fail('Use one 0 or 1 per item')
+        initial[p.key+'pending']=false
+        initial[p.key]=bits
+        points+=bits.length
+      }else if(tag==='Tabs'){
+        p.options=split(p.options,'|',2,12)
+        p.initial??=0
+        if(!Number.isInteger(p.initial)||p.initial<0||p.initial>=p.options.length)fail('Invalid initial tab index')
+        if(p.panels)p.panels=split(p.panels,';',p.options.length,p.options.length)
+        initial[p.key]=p.initial
+      }else if(tag==='Table' || tag==='Comparison'){
+        if(tag==='Comparison')initial[p.key]=false
+        p.columns=tag==='Comparison'?split(p.columns,'|',3,3):split(p.columns,'|',1,10)
         p.rows=split(p.rows,';',1,80).map(row=>split(row,'|',p.columns.length,p.columns.length))
         points+=p.rows.length*p.columns.length
       }else{
@@ -284,6 +301,14 @@ export function compile(source,params={},embedded=false,localize,inputs={}) {
         else if (child.type==='JSXExpressionContainer') children.push(expr(child.expression))
         else fail('Invalid child')
       }
+    }
+    if(tag==='Tabs'){
+      if(p.panels){
+        if(children.length)fail('Use either panels or child elements')
+        for(const text of p.panels)children.push({tag:'Text',p:{},children:[text]})
+        delete p.panels
+      }
+      if(children.length!==p.options.length)fail('Provide one panel per option')
     }
     if (!leaves.includes(tag) && !children.length) fail('Empty container')
     if(tag==='Network'){

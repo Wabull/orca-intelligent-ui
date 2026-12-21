@@ -30,3 +30,21 @@ Use one UI root with a title. JSX here is data. Never include JS statements, pro
 - For custom geometry use Diagram with width, height and label. Children may be Dot, Line, Label, Rect, Trace or Arc. Color numbers 1–5 match Legend / Key swatches. Use consistent units and define the arrows.
 - Use references bundled components only, up to 16 per figure, without recursion. A numeric display input can read outer state or a derived expression. Text, ranges and initial values stay static. Child state is isolated. Keep personal template references out of shared messages.
 - Use PNG for slides or SVG for browser viewing. Both export the current view. SVG uses foreignObject and requires a compatible viewer.
+
+## Local checks, browsing and differences
+
+- Checklist accepts 1–80 pipe-separated items. Optional checked gives one 0 or 1 per item. Omit it or use "none" to start empty. Pending-only filtering and list reset affect this list alone. A check is never an external approval.
+- Tabs accepts 2–12 pipe-separated options and one element per option. Wrap groups in Stack. Alternatively use panels with semicolon-separated text. The optional initial index starts at 0. Keep essential comparisons visible outside panels.
+- Comparison takes three column names and up to 80 rows. Use | for cells and ; for rows. Differences compare trimmed text. Add delta for comparable decimal quantities only, with units in the row name. Δ is right minus left, rounded for display. Use the raw values for exact readings. The comparison template enables delta. Omit delta in direct JSX for identifiers and categories.
+- Each control has a visible label. Use direct JSX with localized labels or supply parameters to checklist, tabs and comparison. This example is illustrative.
+
+```jsx
+<UI title="Release rehearsal">
+  <Checklist label="Local rehearsal" items="Copy|Layout|Links" checked="101"/>
+  <Tabs label="Help" options="Layout|Links">
+    <Text>Try a narrow screen.</Text>
+    <Text>Check each destination.</Text>
+  </Tabs>
+  <Comparison label="Two builds" columns="Metric|Previous|Current" rows="Time (s)|7|5;Checks|12|12" delta/>
+</UI>
+```

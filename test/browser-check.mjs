@@ -35,7 +35,26 @@ async function runChecks(name) {
     el.value=value
     el.dispatchEvent(new Event('input'))
   }
-  if(name==='interactive'){
+  if(name==='components'){
+    const count=()=>text('已完成 2 / 4')
+    all('.checklist button')[1].click()
+    count()
+    all('.checklist input')[3].click()
+    text('已完成 3 / 4')
+    all('.checklist button')[0].click()
+    if(all('.checklist label:not([hidden])').length!==1)throw Error('Pending filter')
+    all('.categories button')[2].click()
+    text('返程提醒')
+    text('Δ -15')
+    text('Δ +7')
+    all('.pairs button')[0].click()
+    if(all('.pair:not([hidden])').length!==3)throw Error('Comparison filter')
+    await checkExport(document)
+    all('main>button')[0].click()
+    count()
+    text('请提前核对')
+    if(all('.pair[hidden],.checklist label[hidden]').length)throw Error('Reset')
+  } else if(name==='interactive'){
     const one=sel=>document.querySelector(sel)
     const wait=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     if(one('[role=switch]').matches('[aria-checked=false]'))button(0)
@@ -281,6 +300,11 @@ async function checkDsh(){
     const start=net.querySelector('path').getPointAtLength(0)
     if(Math.abs(start.x-net.clientWidth/2)>1)throw Error('Detached DSH edge')
   }
+  root.querySelector('.checklist input').click()
+  root.querySelectorAll('.categories button')[1].click()
+  root.querySelector('.pairs button').click()
+  if(!root.querySelector('.checklist input:checked') || !root.querySelector('.pair[hidden]') ||
+     !root.querySelector('.categories button:nth-child(2)[aria-pressed=true]'))throw Error('DSH controls')
   await checkExport(root)
   return 'passed'
 }
@@ -298,7 +322,7 @@ try {
     <script>
     const react={useRef:()=>({current:document.querySelector('article')}),useLayoutEffect:f=>f(),createElement:()=>null}
     entry.factory(()=>react).apply({slots:{inject:(_,f)=>f(),register:(_,Figure)=>Figure({code:
-      '<UI title="Layout"><Flow steps="One|Two|Three|Four"/><Network layout="layers" label="Graph"><Layer><Node label="Top"/></Layer><Layer><Node label="A"/><Node label="B"/></Layer></Network><Diagram width={360} height={100} label="Line"><Line x1={10} y1={10} x2={350} y2={90}/></Diagram></UI>'
+      '<UI title="Layout"><Flow steps="One|Two|Three|Four"/><Network layout="layers" label="Graph"><Layer><Node label="Top"/></Layer><Layer><Node label="A"/><Node label="B"/></Layer></Network><Diagram width={360} height={100} label="Line"><Line x1={10} y1={10} x2={350} y2={90}/></Diagram><Use id="checklist"/><Use id="tabs"/><Use id="comparison"/></UI>'
     })}})
     </script>`)
   orca('goto','--page',page,'--url',pathToFileURL(dsh).href)
@@ -319,7 +343,7 @@ try {
       <Label repeat={8} x={0} y={i*21} size={14} text={n?"测试链 "+(i+1):"链"+(i+1)}/>
       <Label x={360} y={200} size={14} text={n?"右端参考位置 (t≈493)":"结束"}/>
     </Diagram></UI>`
-  for(const [name,input] of Object.entries({interactive:readFileSync('test/fixtures/interactive.jsx','utf8'),area,edges})) {
+  for(const [name,input] of Object.entries({components:readFileSync('test/fixtures/components.jsx','utf8'),interactive:readFileSync('test/fixtures/interactive.jsx','utf8'),area,edges})) {
     const markup=execFileSync(process.execPath,[renderer],{input,encoding:'utf8',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:dir}})
     pages[name]=markup.match(/file="(ui-[\w-]+\.html)"/)[1]
   }

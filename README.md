@@ -10,7 +10,7 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.4.0 · DeepSeek Harness 4.4.0** — Both hosts share [15 basic components](intelligent-ui/basic) and [10 separate demos](examples). Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
+**Development snapshot (unreleased)** — Both hosts share [18 basic components](intelligent-ui/basic) and [10 separate demos](examples). Combine components with `Use` and link multiple views with `State`. Advanced templates live under your local OS account and survive upgrades.
 
 | Host | Current version | Download / Index | Host range |
 | --- | --- | --- | --- |
@@ -29,9 +29,13 @@ The original Chinese conversation is reformatted below. The model’s answer is 
 
 The [agent use-case guide](intelligent-ui/references/use-cases/README.md) covers comparisons, processes, changes, status, plans, diagnosis, scenarios and evidence. Each entry shows what information you need, when a visual helps and a small example.
 
+Thanks to [Wabull](https://github.com/Wabull) for the optional guide in [PR #2](https://github.com/lyh20073/orca-intelligent-ui/pull/2). Both hosts can draw directly when the design is clear or a guide is missing.
+
+This development build adds Checklist, Tabs and Comparison. See the [combined example](test/fixtures/components.jsx). Checking items is local to the figure and cannot submit approvals or change tasks.
+
 ## Language
 
-Use **Auto / 中文 / English** at the top of the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **15 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.
+Use **Auto / 中文 / English** at the top of the Orca sidebar. Auto follows Orca. The selection is saved in plugin settings and updates the panel UI, help text, controls, and previews for all **18 basic components** and **10 bundled demos**. It does not change chat figures or personal templates.
 
 Both skills include English instructions and an [English JSX guide](intelligent-ui/references/jsx.en.md). The longer Chinese reference, reply examples, DSH developer notes and raw bundled template labels remain in Chinese. For English chat labels, request custom JSX in English.
 
@@ -79,7 +83,7 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.4.0.tgz
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
-3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 15 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
+3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 18 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
 4. **Optional MCP.** After installing the v4 skill, enable intelligent-ui in Settings → MCP servers → From plugins for the desired agent and workspace. The local stdio server requires Node on PATH. It exposes `visual_list` and `visual_render`. Rendering needs a per-chat process with the current chat's inherited `ORCA_CHAT_SCRATCH_DIR`. For clients that filter environment variables or share a server across chats, use the skill's renderer in the current shell instead. Never supply another chat's directory.
 
 <a id="recovery"></a>

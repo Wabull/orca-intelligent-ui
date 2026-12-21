@@ -274,6 +274,81 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       }
       return
     }
+    if(tag==='Checklist'){
+      const box=element(parent,'div')
+      box.className='stack checklist'
+      box.setAttribute('role','group')
+      box.setAttribute('aria-label',p.label)
+      const header=element(box,'div')
+      header.className='row'
+      element(header,'b',p.label)
+      const count=element(header,'span')
+      count.setAttribute('role','status')
+      const rows=p.items.map((text,i)=>{
+        const row=element(box,'label')
+        const check=element(row,'input')
+        check.type='checkbox'
+        element(row,'span',text)
+        check.onchange=()=>{
+          const bits=state[p.key]
+          state[p.key]=bits.slice(0,i)+Number(check.checked)+bits.slice(i+1)
+          refresh()
+        }
+        return {row,check}
+      })
+      const only=p.key+'pending'
+      const tools=element(box,'div')
+      tools.className='row'
+      const filter=button(tools,en?'Pending only':'只看未完成',()=>{state[only]=!state[only];refresh()})
+      button(tools,en?'Reset list':'重置清单',()=>{state[p.key]=initial[p.key];state[only]=false;refresh()})
+      updates.push(()=>{
+        const bits=state[p.key],done=bits.replaceAll('0','').length
+        count.textContent=(en?'Done ':'已完成 ')+done+' / '+bits.length+' · '+Math.round(100*done/bits.length)+'%'
+        filter.setAttribute('aria-pressed',String(!!state[only]))
+        rows.forEach(({row,check},i)=>{
+          check.checked=bits[i]==='1'
+          row.hidden=state[only] && check.checked
+        })
+      })
+      return
+    }
+    if(tag==='Comparison'){
+      const box=element(parent,'div')
+      box.className='stack pairs'
+      const header=element(box,'div')
+      header.className='row'
+      element(header,'b',p.label)
+      const changed=p.rows.filter(([,a,b])=>a!==b).length
+      element(header,'small',(en?'Changed ':'差异 ')+changed+' / '+p.rows.length)
+      if(changed && changed<p.rows.length){
+        const filter=button(header,en?'Differences only':'只看差异',()=>{state[p.key]=!state[p.key];refresh()})
+        updates.push(()=>filter.setAttribute('aria-pressed',String(!!state[p.key])))
+      }
+      for(const [label,a,b] of p.rows){
+        const row=element(box,'div')
+        row.className=a===b?'pair':'pair changed'
+        const title=element(row,'div')
+        title.className='row'
+        element(title,'b',p.columns[0]+' · '+label)
+        let note=a===b?(en?'Same':'相同'):(en?'Different':'不同')
+        const decimal=/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/
+        if(p.delta && a!==b && decimal.test(a) && decimal.test(b)){
+          const diff=Number(b)-Number(a)
+          if(diff && Math.max(Math.abs(a),Math.abs(b),Math.abs(diff))<=Number.MAX_SAFE_INTEGER)
+            note='Δ '+(diff>0?'+':'')+format(diff)
+        }
+        element(title,'small',note)
+        const cells=element(row,'div')
+        cells.className='grid'
+        for(const [i,value] of [a,b].entries()){
+          const cell=element(cells,'div')
+          element(cell,'small',p.columns[i+1])
+          element(cell,'p',value)
+        }
+        if(a===b)updates.push(()=>row.hidden=!!state[p.key])
+      }
+      return
+    }
     if(tag==='Table'){
       const box=element(parent,'div')
       box.className='comparison'
@@ -338,14 +413,29 @@ export function mount({ui,initial,derived,controls},evaluate,drawPlot,drawRelati
       if (p.play) playback(row,p)
       return
     }
-    if (tag==='Choice') {
+    if (tag==='Choice' || tag==='Tabs') {
+      const tabs=tag==='Tabs'
+      const key=tabs?p.key:p.bind
+      if(tabs)element(parent,'b',p.label)
       const nav=element(parent,'div')
-      nav.className='options'
+      nav.className=tabs?'grid categories':'options'
       nav.setAttribute('role','group')
       nav.setAttribute('aria-label',p.label)
       p.options.forEach((label,i)=>{
-        const btn=button(nav,label,()=>set(p.bind,i))
-        updates.push(()=>btn.setAttribute('aria-pressed',String(state[p.bind]===i)))
+        const btn=button(nav,label,()=>{
+          if(!tabs)return set(key,i)
+          state[key]=i
+          refresh()
+        })
+        updates.push(()=>btn.setAttribute('aria-pressed',String(state[key]===i)))
+        if(tabs){
+          const panel=element(parent,'div')
+          panel.className='show'
+          panel.setAttribute('role','group')
+          panel.setAttribute('aria-label',label)
+          build(panel,children[i])
+          updates.push(()=>panel.hidden=state[key]!==i)
+        }
       })
       return
     }

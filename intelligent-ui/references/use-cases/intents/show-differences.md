@@ -4,7 +4,7 @@
 
 **Needs** Stable option names and the same fields, definitions and units for each option. Identify which fields matter to the decision.
 
-**Build** Align short Basic `entry` summaries or labeled `metric` values. Surface decision criteria, units and exact differences. Use a lookup table if there are many fields.
+**Build** Use `Comparison` for paired fields. Omit `delta` for identifiers or incompatible scales. Align short Basic `entry` summaries or labeled `metric` values. Surface decision criteria, units and exact differences. Use a lookup table if there are many fields.
 
 **Missing data or simpler answer** Keep unsupported cells unknown. If the user is comparing before and after versions, use revision comparison. State a lone difference in text.
 

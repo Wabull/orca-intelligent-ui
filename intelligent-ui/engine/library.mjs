@@ -14,6 +14,7 @@ const normalize=s=>s.trim().replaceAll('\r\n','\n')
 export const aliases={'window-overlap':'interval-relation','area-ratio':'ratio-product'}
 const originals={'area-ratio':'7ef547cd8df1968623a4fd6f7153d3d6a13832101672664ee540d87d58fb23db','window-overlap':'20560679866125851b267d77e454e49b325cfcd095ea2041c5f48e19e858f87f'}
 const keywords={
+  checklist:'清单 勾选 待办 核对 进度 tasks',tabs:'分类 标签页 切换 browse categories',comparison:'对照 对比 比较 差异 变化 差值 compare diff',
   progress:'进度 评分 量表 条形图 分段 连续 占比',entry:'列表 详情 说明 卡片',hub:'节点 关系图 中心 辐射',layers:'拓扑 层级 分支 汇集 树形',
   stars:'推荐 评分 星级',steps:'阶段 时间线 顺序 流程',matrix:'矩阵 叠层 张量 网格',plane:'坐标 拖动 二维 选取',interval:'位置 偏移 单段',
   'interval-relation':'滑窗 重叠 步长 间隙 覆盖 window overlap','ratio-product':'面积 占比 矩形 area'}
@@ -57,7 +58,7 @@ export function load(id) {
 export function reuse(id,params) {
   return render(load(id),params)
 }
-export function list(query='',limit=16,tier) {
+export function list(query='',limit=32,tier) {
   assert(!tier || tier==='basic' || tier==='advanced','Unknown tier')
   const matches=[]
   const personal=new Set(entries())

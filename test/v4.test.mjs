@@ -5,6 +5,7 @@ import {mkdtempSync,readFileSync,mkdirSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {deploy} from '../deploy.mjs'
+import {compile} from '../intelligent-ui/engine/compiler.mjs'
 
 const manifest=JSON.parse(readFileSync('orca-plugin.json','utf8'))
 function fixture(t) {
@@ -31,7 +32,7 @@ test('worker can install, preview, import and archive, preserving a backup',t=>{
     for(const id of catalog.samples) assert((await methods.preview({id,sample:true})).ok)
     assert(!(await methods.preview({id:'../deploy',sample:true})).ok)
     const en=(await methods.catalog({lang:'en'})).value
-    assert.equal(en.items.length,15)
+    assert.equal(en.items.length,18)
     for(const item of en.items){
       const {page}=(await methods.preview({id:item.example.use,basic:true,lang:'en'})).value
       assert.equal(item.title,page.ui.p.title)
@@ -113,7 +114,6 @@ test('sidebar recovers only restricted JSX, without installing or saving',async 
 })
 
 test('basic references are bounded, scoped and available in an offline install',async t=>{
-  const {compile}=await import('../intelligent-ui/engine/compiler.mjs')
   const ui=body=>'<UI title="Test">'+body+'</UI>'
   const source=ui('<Param name="n" value={4}/><Grid><Use id="ratio-product" start={n}/><Use id="ratio-product" start={32}/></Grid>')
   const [a,b]=compile(source,{n:17}).ui.children[0].children
@@ -139,7 +139,6 @@ test('basic references are bounded, scoped and available in an offline install',
 })
 
 test('4.4 visual vocabulary enforces geometry, parameter types and bounded data',async()=>{
-  const {compile}=await import('../intelligent-ui/engine/compiler.mjs')
   const ui=body=>'<UI title="Test">'+body+'</UI>'
   const plot=body=>'<Plot xMin={0} xMax={3} yMin={0} yMax={10}>'+body+'</Plot>'
   const state='<State name="k" initial={1}/><Toggle label="K" bind="k"/>'
@@ -161,4 +160,23 @@ test('4.4 visual vocabulary enforces geometry, parameter types and bounded data'
   ])assert.throws(()=>compile(ui(body)),body)
   const english=readFileSync('intelligent-ui/references/jsx.en.md','utf8')
   assert(english.includes(readFileSync('test/fixtures/interactive.jsx','utf8').trim()))
+})
+
+test('interactive components validate data and keep local state independent',()=>{
+  const figure=body=>compile('<UI title="Preview">'+body+'</UI>')
+  const listTag='<Checklist label="Pack" items="A|B|C" checked="101"/>'
+  const tabs='<Tabs label="Details" options="Items|Result" initial={1}>'+listTag+'<Text>Done</Text></Tabs>'
+  const page=figure(listTag+tabs+'<Comparison label="Cost" columns="Item|A|B" rows="Fee|4|3" delta/>')
+  const keys=page.ui.children.map(item=>item.p.key)
+  assert.deepEqual(keys.map(key=>page.initial[key]),['101',1,false])
+  assert(!keys.includes(page.ui.children[1].children[0].p.key))
+  const child=figure('<Use id="checklist" items="A|B"/>').ui.children[0].page
+  assert.equal(child.initial[child.ui.children[0].p.key],'00')
+  for(const invalid of [
+    listTag.replace('101','10'),listTag.replace('101','1x1'),listTag.replace('A|B','A|'),
+    tabs.replace('{1}','{2}'),tabs.replace('Items|Result','A|B|C'),
+    '<Tabs label="T" options="A|B" panels="a;b"><Text>C</Text></Tabs>',
+    '<Comparison label="C" columns="Item|A|B" rows="Cost|4"/>',
+    '<Comparison label="C" columns="A|B" rows="a|b"/>'
+  ])assert.throws(()=>figure(invalid))
 })

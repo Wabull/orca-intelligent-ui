@@ -4,7 +4,7 @@ import {compile} from './engine/compiler.mjs'
 
 const [action,id,file]=process.argv.slice(2)
 let result
-if(action==='--list') result=list(id,16,file)
+if(action==='--list') result=list(id,undefined,file)
 else if(action==='--save') result=save(id,readFileSync(file??0,'utf8'))
 else if(action==='--use') {
   // Snapshot the declaration so reopened messages need no filesystem access.

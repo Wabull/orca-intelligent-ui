@@ -82,6 +82,10 @@ test('registered DSH fence renders with no Node globals',()=>{
   assert.equal(shown().textContent,undefined)
   Figure({code:'<UI title="T"><Row><Use id="heading" caption="Demo"/><Use id="metric" amount={3}/></Row></UI>'})
   assert.equal(shown().textContent,undefined)
+  for(const use of ['checklist','tabs','comparison']){
+    Figure({code:JSON.stringify({use})})
+    assert.equal(shown().textContent,undefined)
+  }
   for(const code of ['<UI title="T"><Use id="../files"/></UI>','{"jsx":"<script/>"}','<UI title="T"><Text>{process.exit()}</Text></UI>','{"use":"../secret"}','{"use":"constructor"}','x'.repeat(131073)]){
     Figure({code})
     assert.match(shown().textContent,/图解未能显示/)
@@ -173,6 +177,8 @@ test('offline basic pack, legacy aliases and shared personal templates stay sepa
   const run=(script,args,input)=>JSON.parse(execFileSync(process.execPath,[script,...args],{env,input,encoding:'utf8',stdio:'pipe'}))
   const basic=run(orca,['--list'])
   assert.deepEqual(run(dsh,['--list']),basic)
+  assert.equal(basic.length,18)
+  for(const id of ['checklist','tabs','comparison'])assert(basic.some(item=>item.example.use===id))
   assert(basic.every(x=>x.tier==='basic'&&Object.keys(x.example.params).length))
   assert(basic.some(x=>x.example.use==='interval-relation'))
   assert(basic.some(x=>x.example.use==='ratio-product'))

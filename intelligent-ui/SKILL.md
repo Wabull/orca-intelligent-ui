@@ -35,6 +35,10 @@ Design for the reader first. If the visual is clear, draw it directly. Consult t
 - **没有合适的组件时主动现场设计。** 可用 Diagram、repeat、公式、直接拖动或多个状态联动，参考 [自定义与复用](references/jsx.md#自定义与复用)。需要特殊手势、自由连线、布局或其他绘制方式时，按 orca-chat-visuals 现场编写独立 HTML、SVG 或 Canvas，用本地脚本处理交互。不要因缺少模板而退回字符图、强套柱状图或等待用户点名。手写页面单独生成，在正文对应位置插入真实指令，不能送进 JSX 编译器。和其他图片合计最多 8 幅。
 - **新画法值得再次使用时主动存入进阶区。** 原创且非平凡、换参数就能用于其他问题、可与本次数据彻底分离的图，先提炼成带 Param 和虚构示例值的通用 JSX。检查初态、边界和另一组参数，确认无重复后用 `--save` 保存。一次性图、私人内容、未经核实的模型和任意 HTML/JS 不入库。不能确认已去除私有内容时只在当前对话展示。用户禁止保存时不写库。入库失败不影响本次回答。
 
+Use Checklist for independent local checks, Tabs for browsing and Comparison for two aligned alternatives. Keep the central comparison visible. Local clicks never submit a decision.
+
+独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison。需要同时对照的结论保持同屏。图内操作不会提交任务或授权。
+
 ## 组件组合
 
 信息卡、列表、星级、分段量表、步骤、图标、点阵、二维选取和节点关系可以混用。先读 [组合基础组件](references/jsx.md#组合基础组件)。用 Row、Stack 或 Grid 排列，Use 只引用基础组件。需要联动就让原生元素共用 State。保持示例独立，按实际数据写标签。

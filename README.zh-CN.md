@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-**Orca 4.4.0 · DeepSeek Harness 4.4.0** 两端共用 [15 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
+**本地开发版（尚未发布）** 两端共用 [18 个基础组件](intelligent-ui/basic) 和 [10 个独立演示](examples)。用 `Use` 组合已有组件，用 `State` 让多个数值和图表联动。进阶区保存同一系统账户下的个人模板，升级时保留。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
@@ -29,9 +29,13 @@
 
 [Agent 用途索引](intelligent-ui/references/use-cases/README.md)涵盖比较、解释、变化、状态、计划、诊断、假设和核验。每个条目说明需要的数据、适用场景和一个简短示例。
 
+感谢 [Wabull](https://github.com/Wabull) 在 [PR #2](https://github.com/lyh20073/orca-intelligent-ui/pull/2) 中贡献用途指南。两端均可按需查阅，画法明确时直接绘制，指南缺失时仍可自由组合。
+
+开发版新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。勾选状态只在当前图内生效，不能提交审批或修改外部任务。
+
 ## 切换语言
 
-在 Orca 侧边栏顶部选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **15 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
+在 Orca 侧边栏顶部选择 **自动 / 中文 / English**。「自动」跟随 Orca，手动选择保存在插件设置中，会同步更新面板界面、使用帮助、控件以及 **18 个基础组件**与 **10 个内置示例**的预览，不改变对话图解和个人组件原文。
 
 两端技能均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
 

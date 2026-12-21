@@ -24,6 +24,10 @@ When useful, open the [index](references/use-cases/README.md) from this skill's 
 
 按需从技能资源目录读取[用途索引](references/use-cases/README.md)，条目相对索引定位。可自由组合、改写或跳过示例，没有匹配时自主设计。
 
+Use Checklist for independent local checks, Tabs for browsing and Comparison for two aligned alternatives. Keep the central comparison visible. Local clicks never submit a decision.
+
+独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison。需要同时对照的结论保持同屏。图内操作不会提交任务或授权。
+
 ## 自定义图
 
 例子中的数字为示意。把图放在相关解释处，默认状态即可读。状态仅在本图内生效，不能作为用户确认。图例与形状使用相同的 color 和 opacity，说明单位、参考线、横轴、每条边的含义。不要从图形猜测数据。
@@ -41,6 +45,8 @@ When useful, open the [index](references/use-cases/README.md) from this skill's 
 ## 基础组件
 
 - 标记 {"use":"badge","params":{"caption":"已完成","tone":1}}
+- 独立清单 {"use":"checklist","params":{"caption":"出发前核对","items":"车票|行李|证件","checked":"none"}}
+- 前后对照 {"use":"comparison","params":{"caption":"两个版本的差异","columns":"项目|原版|新版","rows":"交付时间（天）|7|5;退换期限（天）|14|14;包装|纸盒|纸袋"}}
 - 条目 {"use":"entry","params":{"caption":"标题","body":"主要内容","hint":"附加说明"}}
 - 标题 {"use":"heading","params":{"caption":"项目概览"}}
 - 中心关系 {"use":"hub","params":{"center":"中心","left":"输入","right":"输出","caption":"虚线表示外围节点与中心的关联，无方向。"}}
@@ -55,6 +61,7 @@ When useful, open the [index](references/use-cases/README.md) from this skill's 
 - 比例乘积 {"use":"ratio-product","params":{"start":60}}
 - 星级 {"use":"stars","params":{"caption":"评分","score":4.5}}
 - 有序步骤 {"use":"steps","params":{"first":"准备","second":"执行","third":"复核","done":1}}
+- 分类切换 {"use":"tabs","params":{"caption":"按主题浏览","options":"入门|进阶|实践","panels":"了解基本概念;比较常用方法;完成练习并复盘","start":0}}
 
 省略 params 即用默认值。interval-relation 共 12 格，width 为 1–11 的整数，step 为 0 到 12-width 的整数，unit 为单位。ratio-product 的 start 为 0–100 的整数。数据或语义不匹配时再查进阶区或画新图。
 
@@ -98,6 +105,24 @@ Use one UI root with a title. JSX here is data. Never include JS statements, pro
 - For custom geometry use Diagram with width, height and label. Children may be Dot, Line, Label, Rect, Trace or Arc. Color numbers 1–5 match Legend / Key swatches. Use consistent units and define the arrows.
 - Use references bundled components only, up to 16 per figure, without recursion. A numeric display input can read outer state or a derived expression. Text, ranges and initial values stay static. Child state is isolated. Keep personal template references out of shared messages.
 - Use PNG for slides or SVG for browser viewing. Both export the current view. SVG uses foreignObject and requires a compatible viewer.
+
+## Local checks, browsing and differences
+
+- Checklist accepts 1–80 pipe-separated items. Optional checked gives one 0 or 1 per item. Omit it or use "none" to start empty. Pending-only filtering and list reset affect this list alone. A check is never an external approval.
+- Tabs accepts 2–12 pipe-separated options and one element per option. Wrap groups in Stack. Alternatively use panels with semicolon-separated text. The optional initial index starts at 0. Keep essential comparisons visible outside panels.
+- Comparison takes three column names and up to 80 rows. Use | for cells and ; for rows. Differences compare trimmed text. Add delta for comparable decimal quantities only, with units in the row name. Δ is right minus left, rounded for display. Use the raw values for exact readings. The comparison template enables delta. Omit delta in direct JSX for identifiers and categories.
+- Each control has a visible label. Use direct JSX with localized labels or supply parameters to checklist, tabs and comparison. This example is illustrative.
+
+```jsx
+<UI title="Release rehearsal">
+  <Checklist label="Local rehearsal" items="Copy|Layout|Links" checked="101"/>
+  <Tabs label="Help" options="Layout|Links">
+    <Text>Try a narrow screen.</Text>
+    <Text>Check each destination.</Text>
+  </Tabs>
+  <Comparison label="Two builds" columns="Metric|Previous|Current" rows="Time (s)|7|5;Checks|12|12" delta/>
+</UI>
+```
 
 - Diagram 中的图形可用 `repeat={n}`，n 为 1–128 的常量或数字参数。表达式内 i 从 0 到 n−1。展开后仍受复杂度限制。若要在交互中改变个数，用固定上限和 opacity 切换显示。Diagram 上的 bindX 和 bindY 各自可选，映射整个绘图区到两个不同状态的控件范围，向右、向上数值增大。保留可键盘操作的 Slider 或 Choice。
 - Param 必须是 UI 的直接子节点，最多 24 个。value 是无敏感信息的演示值，使用有限数字或 1–512 字符的字符串。参数名避开 i、x、内置常数和函数名。数字参与常数计算或状态初始化，字符串可用于 `label={caption}`、`unit={unitName}`、`<Text>{caption}</Text>` 等。每次调用重新校验，未知参数、类型不符或非法范围会报错。图表数据、科研记录、个人信息、路径、链接、凭证、注释和对话原文勿写入模板。
@@ -219,5 +244,23 @@ Plot 中 Bar 使用严格递增的采样点，多组横坐标需对齐，默认�
   <Graph nodes="Start|A|B|End" edges="1>2;1>3;2>4;3>4" label="Pipeline" active={round(step)}/>
   <Sequence nodes="Client|Queue|Server" edges="1>2:send;2>3:read;3>1:reply" label="Messages"/>
   <Table label="State" columns="Job|Status" rows="A|Done;B|Pending" active={2} filter/>
+</UI>
+```
+
+## 独立清单、分类切换与前后对照
+
+- Checklist 的 items 用 | 分隔 1–80 项。checked 每项对应一位 0 或 1，省略或填 "none" 时全部未勾选。筛选和重置清单只影响本清单。真实审批状态要有外部依据。
+- Tabs 的 options 用 | 分隔 2–12 个分类，initial 从 0 开始。每类一个直接子元素，可用 Stack 组合多个元素。纯文字也可以用 panels 属性，以分号隔开各页。关键对照留在页外。
+- Comparison 的 columns 为维度名、左列名、右列名，rows 最多 80 行。竖线分列，分号分行。按去掉首尾空格后的文字判断差异。delta 用于同单位十进制数字，单位写在行名，Δ 显示右值减左值的近似结果，精确读数以两列为准。基础模板 comparison 默认开启差值，比较编号时用不带 delta 的原生元素。
+- 三者均需可见 label。可引用 checklist、tabs、comparison，按回答语言提供各项文字。以下为虚构示例。
+
+```jsx
+<UI title="发布演练">
+  <Checklist label="本地自查" items="文案|布局|链接" checked="101"/>
+  <Tabs label="帮助" options="布局|链接">
+    <Text>检查窄屏。</Text>
+    <Text>核对链接目标。</Text>
+  </Tabs>
+  <Comparison label="版本对照" columns="指标|旧版|新版" rows="耗时（秒）|7|5;检查项数|12|12" delta/>
 </UI>
 ```

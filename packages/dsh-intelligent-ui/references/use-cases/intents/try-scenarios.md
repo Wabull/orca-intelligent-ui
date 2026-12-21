@@ -4,7 +4,7 @@
 
 **Needs** Named scenarios, assumptions for each, a common outcome measure and calculation, and a verified baseline if available.
 
-**Build** Show all comparable outcomes together in the initial view. Label the baseline and hypothetical outputs. Add `Choice` and `Show` only if switching reveals optional detail without hiding the comparison.
+**Build** Show all comparable outcomes together in the initial view. Label the baseline and hypothetical outputs. Use `Tabs` for optional details, for example `<Tabs label="Fee details" options="Baseline|Rush" panels="30 USD per trip;45 USD per trip"/>`. Keep the comparable totals together outside the tabs.
 
 **Missing data or simpler answer** Use conditional prose when key inputs are unknown. Use a small table when the user needs to look up precise outcomes and assumptions.
 

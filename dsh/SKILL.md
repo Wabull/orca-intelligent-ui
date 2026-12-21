@@ -24,6 +24,10 @@ When useful, open the [index](references/use-cases/README.md) from this skill's 
 
 按需从技能资源目录读取[用途索引](references/use-cases/README.md)，条目相对索引定位。可自由组合、改写或跳过示例，没有匹配时自主设计。
 
+Use Checklist for independent local checks, Tabs for browsing and Comparison for two aligned alternatives. Keep the central comparison visible. Local clicks never submit a decision.
+
+独立勾选用 Checklist，分类浏览用 Tabs，两组同口径数据用 Comparison。需要同时对照的结论保持同屏。图内操作不会提交任务或授权。
+
 ## 自定义图
 
 例子中的数字为示意。把图放在相关解释处，默认状态即可读。状态仅在本图内生效，不能作为用户确认。图例与形状使用相同的 color 和 opacity，说明单位、参考线、横轴、每条边的含义。不要从图形猜测数据。

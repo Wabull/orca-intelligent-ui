@@ -172,3 +172,21 @@ Plot 中 Bar 使用严格递增的采样点，多组横坐标需对齐，默认�
   <Table label="State" columns="Job|Status" rows="A|Done;B|Pending" active={2} filter/>
 </UI>
 ```
+
+## 独立清单、分类切换与前后对照
+
+- Checklist 的 items 用 | 分隔 1–80 项。checked 每项对应一位 0 或 1，省略或填 "none" 时全部未勾选。筛选和重置清单只影响本清单。真实审批状态要有外部依据。
+- Tabs 的 options 用 | 分隔 2–12 个分类，initial 从 0 开始。每类一个直接子元素，可用 Stack 组合多个元素。纯文字也可以用 panels 属性，以分号隔开各页。关键对照留在页外。
+- Comparison 的 columns 为维度名、左列名、右列名，rows 最多 80 行。竖线分列，分号分行。按去掉首尾空格后的文字判断差异。delta 用于同单位十进制数字，单位写在行名，Δ 显示右值减左值的近似结果，精确读数以两列为准。基础模板 comparison 默认开启差值，比较编号时用不带 delta 的原生元素。
+- 三者均需可见 label。可引用 checklist、tabs、comparison，按回答语言提供各项文字。以下为虚构示例。
+
+```jsx
+<UI title="发布演练">
+  <Checklist label="本地自查" items="文案|布局|链接" checked="101"/>
+  <Tabs label="帮助" options="布局|链接">
+    <Text>检查窄屏。</Text>
+    <Text>核对链接目标。</Text>
+  </Tabs>
+  <Comparison label="版本对照" columns="指标|旧版|新版" rows="耗时（秒）|7|5;检查项数|12|12" delta/>
+</UI>
+```
