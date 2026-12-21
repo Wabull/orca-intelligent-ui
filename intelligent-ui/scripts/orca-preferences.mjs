@@ -26,7 +26,7 @@ export function readPreferences(){
       error=Object.keys(parsed).some(key=>!keys.includes(key)||typeof parsed[key]!=='boolean')
       for(const key of keys){
         if(typeof parsed[key]==='boolean')values[key]=parsed[key]
-        else if(!error)values[key]=true
+        else if(!Object.hasOwn(parsed,key))values[key]=true
       }
     }
   }catch{error=true}

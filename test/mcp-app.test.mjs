@@ -79,6 +79,9 @@ test('Orca tracker preferences persist and reach CLI, an active MCP, and sidebar
     activate({panels:{handle:(name,fn)=>{handlers[name]=fn}}})
     const path=process.env.TEST_PREFERENCES
     assert.deepEqual(read().values,{singleTaskTracker:true,teamTaskTracker:true})
+    writeFileSync(path,'{"singleTaskTracker":false}')
+    assert.deepEqual(read().values,{singleTaskTracker:false,teamTaskTracker:true})
+    write({key:'singleTaskTracker',value:true,revision:read().revision})
     const first=read().revision
     write({key:'singleTaskTracker',value:false,revision:first})
     assert.equal((await handlers.preview({id:'task-tracker',basic:true})).ok,false)
@@ -97,6 +100,8 @@ test('Orca tracker preferences persist and reach CLI, an active MCP, and sidebar
     assert.equal((await handlers.catalog({})).value.items.length,18)
     writeFileSync(path,'{"singleTaskTracker":false,"teamTaskTracker":42}')
     assert.deepEqual(read().values,{singleTaskTracker:false,teamTaskTracker:false})
+    writeFileSync(path,'{"teamTaskTracker":42}')
+    assert.deepEqual(read().values,{singleTaskTracker:true,teamTaskTracker:false})
     assert.throws(()=>write({key:'teamTaskTracker',value:true,revision:read().revision}),/repair/)
     write({reset:true,revision:read().revision})
     assert(readdirSync(path.replace(/[\\\\/][^\\\\/]+$/,'')).some(n=>n.endsWith('.bak')))
