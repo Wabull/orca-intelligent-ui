@@ -146,51 +146,53 @@ const boardKansoEligible=b=>{
   return true
 }
 export function aggregate(list){
-  const scopes=list.filter(b=>b.key!=='overview'&&!b.archived).sort((a,b)=>a.at-b.at||String(a.key).localeCompare(String(b.key)))
+  const scopes=list.filter(b=>b.key!=='overview'&&!b.archived)
+    .sort((a,b)=>a.at-b.at||(a.saved??0)-(b.saved??0)||String(a.key).localeCompare(String(b.key)))
   const byId=new Map()
   const clearedAt=new Map()
-  const lastSourceAt=new Map()
   const inputClaims=new Map()
   const bump=(map,id,val)=>{if(Number.isFinite(val))map.set(id,Math.max(map.get(id)??-1,val))}
+  const isSourceClosed=r=>!r.local&&(r.status==='done'||r.status==='canceled')
+  const projectKind=(r,proj)=>r.projectSource==='input'?'input':r.projectSource==='source'?'source':(proj?(r.annotated?'input':'source'):'none')
   for(const board of scopes){
     const eligible=boardKansoEligible(board)
+    const boardSaved=Number.isFinite(board.saved)?board.saved:0
     for(const w of board.withdrawnProjects??[]){
       if(w&&typeof w.id==='string'&&Number.isFinite(w.at))bump(clearedAt,w.id,w.at)
     }
     for(const r of board.rows){
-      byId.set(r.id,{row:r,boardAt:board.at})
-      if(r.source!=='kanso'&&!r.id?.startsWith('kanso:'))continue
+      const isKanso=r.source==='kanso'||r.id?.startsWith('kanso:')
+      const proj=isKanso?clean(r.project,60):''
+      const projSrc=isKanso?projectKind(r,proj):'none'
+      const prev=byId.get(r.id)
+      const sameStamp=Boolean(prev&&prev.boardAt===board.at&&prev.boardSaved===boardSaved)
+      const keepPrevSource=Boolean(sameStamp&&isKanso&&prev.projSrc==='source'&&prev.proj&&projSrc==='input')
+      if(!keepPrevSource)byId.set(r.id,{row:r,boardAt:board.at,boardSaved,eligible,proj,projSrc})
+      if(!isKanso)continue
       if(Number.isFinite(r.projectWithdrawnAt))bump(clearedAt,r.id,r.projectWithdrawnAt)
-      const proj=clean(r.project,60)
-      const projSrc=r.projectSource==='input'?'input':r.projectSource==='source'?'source':(proj?(r.annotated?'input':'source'):'none')
       const projAt=Number.isFinite(r.projectAt)?r.projectAt:board.at
       if(projSrc==='source'&&proj){
         bump(clearedAt,r.id,board.at)
-        bump(lastSourceAt,r.id,board.at)
       }else if(projSrc==='input'&&proj){
-        if(eligible&&r.status!=='done'&&r.status!=='canceled'){
+        if(eligible&&!isSourceClosed(r)){
           let arr=inputClaims.get(r.id)
           if(!arr){arr=[];inputClaims.set(r.id,arr)}
           arr.push({project:proj,at:projAt})
         }
-      }else if(projSrc==='none'&&(lastSourceAt.get(r.id)??-1)>=0){
-        bump(clearedAt,r.id,board.at)
       }
     }
   }
   const merged=[]
-  for(const [id,{row,boardAt}] of byId){
+  for(const [id,{row,boardAt,eligible:rowEligible,proj,projSrc}] of byId){
     if(row.source!=='kanso'&&!row.id?.startsWith('kanso:')){merged.push(row);continue}
     const cAt=clearedAt.get(id)??-1
-    const proj=clean(row.project,60)
-    const projSrc=row.projectSource==='input'?'input':row.projectSource==='source'?'source':(proj?(row.annotated?'input':'source'):'none')
     const projAt=Number.isFinite(row.projectAt)?row.projectAt:boardAt
-    const active=(inputClaims.get(id)??[]).filter(c=>c.at>cAt&&boardAt-c.at<=86400000)
+    const active=(inputClaims.get(id)??[]).filter(c=>c.at>cAt&&boardAt-c.at>=0&&boardAt-c.at<=86400000)
     const distinct=uniq(active.map(c=>c.project))
     if(projSrc==='source'&&proj){
       merged.push(row)
     }else if(projSrc==='input'&&proj){
-      if(cAt>=projAt||distinct.length>1){
+      if(!rowEligible||isSourceClosed(row)||cAt>=projAt||boardAt-projAt<0||boardAt-projAt>86400000||distinct.length!==1||distinct[0]!==proj){
         const copy={...row,project:''}
         delete copy.projectSource
         delete copy.projectAt
@@ -198,7 +200,7 @@ export function aggregate(list){
       }else{
         merged.push(row)
       }
-    }else if(!proj&&row.status!=='done'&&row.status!=='canceled'&&distinct.length===1){
+    }else if(!proj&&!isSourceClosed(row)&&distinct.length===1){
       merged.push({...row,project:distinct[0],projectSource:'input',annotated:true})
     }else{
       merged.push(row)
@@ -1119,10 +1121,13 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       const old=matched.length===1?matched[0]:null
       const oldInScope=Boolean(old&&rows.has(old.id))
       const srcProj=old?sourceProjectByRow.get(old.id)||'':''
-      if(old?.source==='kanso'&&!srcProj&&projField.ok&&projField.value){
-        let set=kansoProjectClaims.get(old.id)
-        if(!set){set=new Set();kansoProjectClaims.set(old.id,set)}
-        set.add(projField.value)
+      if(old?.source==='kanso'&&!srcProj&&projField.ok&&old.status!=='done'&&old.status!=='canceled'){
+        const claimVal=projField.value||(projExplicit?'':scopeProject)
+        if(projField.value||projExplicit||scopeProject){
+          let set=kansoProjectClaims.get(old.id)
+          if(!set){set=new Set();kansoProjectClaims.set(old.id,set)}
+          set.add(claimVal)
+        }
       }
       const outOfScopeKansoConflict=Boolean(
         old?.source==='kanso'&&!oldInScope&&(
@@ -1158,7 +1163,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     }
     const conflictingKansoProjectRows=new Set([...kansoProjectClaims.entries()].filter(([,s])=>s.size>1).map(([id])=>id))
     for(const {item,old,ref,suppliedProject,projExplicit,withdrawOnly} of pending){
-      if(old?.source==='kanso'&&conflictingKansoProjectRows.has(old.id)&&(suppliedProject||!rows.has(old.id))){
+      if(old?.source==='kanso'&&conflictingKansoProjectRows.has(old.id)&&(suppliedProject||withdrawOnly||projExplicit||!rows.has(old.id))){
         inputConflicts++
         continue
       }
@@ -1285,8 +1290,13 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   if(priorBoard&&!priorBoard.deleted){
     const carryWithdrawal=(id,wAt)=>{
       if(typeof id!=='string'||!Number.isFinite(wAt))return
-      const live=rows.get(id)||allKansoById.get(id)?.row
-      if(live&&live.project)return
+      const inRows=rows.get(id)
+      if(inRows){
+        const inProj=clean(inRows.project,60)
+        const inSrc=inRows.projectSource==='input'?'input':inRows.projectSource==='source'?'source':(inProj?(inRows.annotated?'input':'source'):'none')
+        if(inSrc==='source'&&inProj&&at>=wAt)return
+        if(inSrc==='input'&&inProj&&wAt>=(Number.isFinite(inRows.projectAt)?inRows.projectAt:at))return
+      }
       withdrawnProjects.set(id,Math.max(withdrawnProjects.get(id)??-1,wAt))
     }
     for(const w of priorBoard.withdrawnProjects??[])if(w)carryWithdrawal(w.id,w.at)
@@ -1294,8 +1304,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       if(!pr||(pr.source!=='kanso'&&!pr.id?.startsWith('kanso:')))continue
       if(Number.isFinite(pr.projectWithdrawnAt))carryWithdrawal(pr.id,pr.projectWithdrawnAt)
       else if(pr.project&&(pr.projectSource==='source'||(!pr.projectSource&&!pr.annotated))){
-        const live=rows.get(pr.id)||allKansoById.get(pr.id)?.row
-        if(live&&!live.project)carryWithdrawal(pr.id,priorBoard.at)
+        carryWithdrawal(pr.id,priorBoard.at)
       }
     }
   }

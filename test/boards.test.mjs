@@ -2927,6 +2927,323 @@ test('Blocker 2: saved-only aggregate preserves verified Ops project attribution
   `)
 })
 
+test('Blocker 2 follow-up: older Finance source snapshot must not retire newer Ops assignment on subsequent unannotated bot saves, across overwrites, withdrawals, competing claims, timestamp ties, partial/expired/closed states and local checkbox undo',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-b2-seq-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readFresh=(opts,code)=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel(${JSON.stringify(opts)});const tasks=p.page?p.page.ui.children[0].p.tasks:[];${code}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+  const runScript=code=>execFileSync(process.execPath,['--input-type=module','-e',`
+    import assert from 'node:assert/strict'
+    import {main,panel,aggregate} from '${mod}'
+    const now=1700050000000
+    ${code}
+  `],{env,encoding:'utf8',stdio:'pipe'})
+
+  // 1. Exact sequence.mjs withPrevious reproduction + second unannotated save + cross-view parity + local checkbox check/undo
+  runScript(`
+    const task={id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'doing',ref:'SV-1',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1',agent:'codex'}],updatedAt:now+10,priority:'high'}
+    let extraTasks=[]
+    let stdinData=[{id:'n1',ref:'SV-1',title:'Ignored',status:'in_progress',project:'Ops',next:'Ship check'}]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return [task,...extraTasks]
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'c-ops',workspaceId:'bot:b-1',state:'working'}]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[],nextCursor:null}
+        throw Error('unhandled fixture: '+args.join(' '))
+      },
+      readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}
+    }
+    const tick=()=>new Promise(r=>setTimeout(r,20))
+
+    // Step 1: Finance saved source project snapshot
+    task.project='Finance'
+    const rFin=await main(['scope','--project','Finance','--en'],io)
+    assert.equal(rFin.saved,true)
+    assert.equal(rFin.board.rows[0].project,'Finance')
+    delete task.project
+
+    // Step 2: Kanso has no project; newer verified Ops assignment appears cleanly
+    await tick()
+    task.updatedAt=now+20
+    const rOps=await main(['scope','--project','Ops','--stdin','--en'],io)
+    assert.equal(rOps.saved,true)
+    assert.equal(rOps.board.rows[0].project,'Ops')
+
+    // Step 3: Unannotated bot refresh changes status to needs_you — Ops MUST remain count 1 with updated status!
+    await tick()
+    task.status='review'
+    task.description='- [ ] Your approval needed'
+    task.updatedAt=now+30
+    const rBot1=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rBot1.saved,true)
+    assert.equal(rBot1.board.rows[0].project,'')
+    assert.equal(rBot1.board.rows[0].status,'needs_you')
+
+    // Step 4: At least one more unannotated save — Ops MUST still remain count 1 with updated status!
+    await tick()
+    task.updatedAt=now+40
+    const rBot2=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rBot2.saved,true)
+
+    // Compare all affected views right away: Finance scope, Ops scope, Bot scope, Saved only (all, Ops, Finance, attention)
+    const pFinScope=panel({team:false,key:rFin.board.key,en:true})
+    const pOpsScope=panel({team:false,key:rOps.board.key,en:true})
+    const pBotScope=panel({team:false,key:rBot2.board.key,en:true})
+    assert.deepEqual(pFinScope.projects,['Finance'])
+    assert.deepEqual(pOpsScope.projects,['Ops'])
+    assert.deepEqual(pBotScope.projects,[])
+    assert.equal(pBotScope.page.ui.children[0].p.tasks[0].s,'needs_you')
+
+    const pSaved=panel({team:true,cached:true,en:true})
+    assert.deepEqual(pSaved.projects,['Ops'])
+    assert.equal(pSaved.total,1)
+    assert.equal(pSaved.page.ui.children[0].p.tasks[0].s,'needs_you')
+    assert.equal(panel({team:true,cached:true,project:'Ops',en:true}).total,1)
+    assert.equal(panel({team:true,cached:true,project:'Finance',en:true}).total,0)
+    assert.equal(panel({team:true,cached:true,attention:true,en:true}).total,1)
+    assert.equal(panel({team:true,cached:true,project:'Ops',attention:true,en:true}).total,1)
+
+    // Local completion checkbox + undo in Saved only must preserve Ops picker & filter so undo stays reachable!
+    const chk=pSaved.checks['1']
+    assert(chk&&!chk.checked&&!chk.disabled)
+    panel({team:true,cached:true,action:'complete',task:chk.task,value:true,rev:pSaved.completionRev})
+    const pChecked=panel({team:true,cached:true,en:true})
+    const pCheckedOps=panel({team:true,cached:true,project:'Ops',en:true})
+    assert.deepEqual(pChecked.projects,['Ops'],'Local checkbox completion must not drop Ops from Saved only picker')
+    assert.equal(pCheckedOps.total,1,'Locally checked row remains visible under Ops filter for undo')
+    assert.equal(pCheckedOps.checks['1'].checked,true)
+    assert.equal(pCheckedOps.checks['1'].disabled,false)
+    panel({team:true,cached:true,action:'complete',task:chk.task,value:false,rev:pChecked.completionRev})
+    assert.equal(panel({team:true,cached:true,project:'Ops',en:true}).page.ui.children[0].p.tasks[0].s,'needs_you')
+
+    // Step 5: Overwrite the old Finance scope (now 0 rows, carries priorBoard.at <= t1) + another unannotated bot refresh -> Ops STILL remains!
+    await tick()
+    const rFinCleared=await main(['scope','--project','Finance','--en'],io)
+    assert.equal(rFinCleared.saved,true)
+    assert.equal(rFinCleared.board.rows.length,0)
+    await tick()
+    const rBot3=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rBot3.saved,true)
+  `)
+  // Reopen in fresh process after Finance overwrite + third unannotated bot save
+  readFresh({team:true,cached:true,en:true},`
+    assert.deepEqual(p.projects,['Ops'],'Fresh reopen keeps Ops after Finance overwrite + unannotated bot saves')
+    assert.equal(p.total,1)
+    assert.equal(tasks[0].t,'B2_VERIFIED_OPS_TASK')
+    assert.equal(tasks[0].s,'needs_you')
+  `)
+  readFresh({team:true,cached:true,project:'Ops',en:true},`
+    assert.equal(p.total,1)
+    assert.equal(tasks[0].s,'needs_you')
+  `)
+  readFresh({team:true,cached:true,project:'Ops',attention:true,en:true},`
+    assert.equal(p.total,1)
+    assert.equal(tasks[0].s,'needs_you')
+  `)
+
+  // 2. Explicit withdrawal -> unannotated save (stays cleared) -> newer verified reassignment -> unannotated saves (stays Ops)
+  //    AND reverse refresh order (Finance -> unannotated Bot -> Ops --stdin -> unannotated Bot -> unannotated Bot)
+  runScript(`
+    const task={id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'review',ref:'SV-1',description:'- [ ] Your approval needed',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1',agent:'codex'}],updatedAt:now+100,priority:'high'}
+    let stdinData=[{id:'w1',ref:'SV-1',title:'Withdraw',status:'in_progress',project:null}]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return [task]
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'c-ops',workspaceId:'bot:b-1',state:'working'}]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[],nextCursor:null}
+        throw Error(args.join(' '))
+      },
+      readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}
+    }
+    const tick=()=>new Promise(r=>setTimeout(r,20))
+
+    // Explicit withdrawal on Bot scope
+    await tick()
+    assert.equal((await main(['scope','--bot','b-1','--stdin','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,[])
+    // Unannotated bot refresh after withdrawal must keep Ops suppressed
+    await tick()
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,[])
+
+    // Reassign Beta -> withdraw on Bot -> reassign Ops directly on Bot (overwriting Bot's withdrawal!) -> Beta must stay retired, Ops must win!
+    await tick()
+    stdinData=[{id:'b1',ref:'SV-1',title:'Beta',status:'in_progress',project:'Beta'}]
+    assert.equal((await main(['scope','--project','Beta','--stdin','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,['Beta'])
+    await tick()
+    stdinData=[{id:'w2',ref:'SV-1',title:'Withdraw',status:'in_progress',project:null}]
+    assert.equal((await main(['scope','--bot','b-1','--stdin','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,[])
+    await tick()
+    stdinData=[{id:'ops-re',ref:'SV-1',title:'Ops',status:'in_progress',project:'Ops'}]
+    assert.equal((await main(['scope','--bot','b-1','--stdin','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,['Ops'],'Overwriting Bot withdrawal with newer Ops must preserve earlier withdrawal against stale Beta')
+    await tick()
+    assert.equal((await main(['scope','--project','Ops','--stdin','--en'],io)).saved,true)
+    await tick()
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,['Ops'])
+    await tick()
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,['Ops'])
+
+    // Reverse order with authoritative Finance removal:
+    // Finance@tA -> Kanso clears -> unannotated Bot@tB (must suppress older Ops!) -> newer Ops --stdin@tC -> unannotated Bot@tD -> unannotated Bot@tE
+    await tick()
+    task.project='Finance'
+    assert.equal((await main(['scope','--project','Finance','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,['Finance'])
+    delete task.project
+    await tick()
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,[],'Removing authoritative Finance suppresses older Ops')
+    // Also overwrite Finance scope (0 rows, carries Finance@tA cutoff) -> still suppressed!
+    await tick()
+    assert.equal((await main(['scope','--project','Finance','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,[],'Overwriting Finance scope preserves suppression of older Ops')
+    // Now newer verified Ops assignment after Finance removal + TWO unannotated bot refreshes
+    await tick()
+    stdinData=[{id:'ops-after-fin',ref:'SV-1',title:'Ops',status:'in_progress',project:'Ops'}]
+    assert.equal((await main(['scope','--project','Ops','--stdin','--en'],io)).saved,true)
+    await tick()
+    task.status='doing'
+    delete task.description
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    await tick()
+    task.status='review'
+    task.description='- [ ] Your approval needed'
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+
+    // Same-stdin conflict between assignment and explicit withdrawal must reject BOTH orders
+    for(const pair of [
+      [{id:'p1',ref:'SV-1',title:'T',status:'in_progress',project:'Ops'},{id:'p2',ref:'SV-1',title:'T',status:'in_progress',project:null}],
+      [{id:'p2',ref:'SV-1',title:'T',status:'in_progress',project:null},{id:'p1',ref:'SV-1',title:'T',status:'in_progress',project:'Ops'}]
+    ]){
+      stdinData=pair
+      const rMix=await main(['scope','--bot','b-1','--stdin','--no-save','--en'],io)
+      assert(rMix.board.failed.includes('Input (conflict × 2)'),'Conflicting Ops + null in same stdin must fail closed in both orders')
+      assert.equal(rMix.board.rows[0].project,'')
+    }
+  `)
+  readFresh({team:true,cached:true,en:true},`
+    assert.deepEqual(p.projects,['Ops'],'Fresh reopen after reverse order + Finance overwrite + 2 unannotated saves preserves Ops')
+    assert.equal(p.total,1)
+    assert.equal(tasks[0].s,'needs_you')
+  `)
+
+  // 3. Kanso opt-out overwrite of a Bot board that held authoritative Finance must NOT resurrect older Ops when Kanso is re-enabled
+  runScript(`
+    const task={id:'k-opt-1',title:'OPT_OUT_BOUNDARY',status:'doing',ref:'OPT-1',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+300,priority:'high'}
+    let stdinData=[{id:'o1',ref:'OPT-1',title:'Ops',status:'in_progress',project:'Ops'}]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return [task]
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'c-ops',workspaceId:'bot:b-1',state:'working'}]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[{uid:'u-opt',number:501,title:'Native #501',status:'in_progress',owner:{botId:'b-1',name:'OpsBot'},updatedAt:now+310}],nextCursor:null}
+        throw Error(args.join(' '))
+      },
+      readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}
+    }
+    const tick=()=>new Promise(r=>setTimeout(r,20))
+    await tick()
+    assert.equal((await main(['scope','--project','Ops','--stdin','--en'],io)).saved,true)
+    await tick()
+    task.project='Finance'
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    await main(['configure','kanso','off'],{log:()=>{}})
+    await tick()
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    assert.equal(panel({team:true,cached:true,en:true}).projects.length,0,'Kanso off hides Kanso projects')
+    await main(['configure','kanso','on'],{log:()=>{}})
+    const afterReEnable=panel({team:true,cached:true,project:'Ops',en:true})
+    assert(!afterReEnable.page.ui.children[0].p.tasks.some(x=>x.t==='OPT_OUT_BOUNDARY'),'Overwriting Bot while Kanso was off must not resurrect stale Ops superseded by Finance')
+  `)
+
+  // 4. Direct aggregate() unit tests: timestamp equality (both key orders), partial latest input, expired latest input, boundary 86400000 vs 86400001, source-closed latest input, competing latest input
+  runScript(`
+    const baseRow={id:'kanso:k-eq',source:'kanso',status:'in_progress',title:'Eq Task',ref:'EQ-1',project:'',outcome:'进行中 · Doing',owner:'OpsBot',next:'',evidence:'Kanso · EQ-1',at:now,priority:2}
+
+    // 4a. Timestamp equality: authoritative source@T vs input@T must ALWAYS yield Finance regardless of SHA-256 key order
+    for(const [finKey,opsKey] of [['0'.repeat(64),'f'.repeat(64)],['f'.repeat(64),'0'.repeat(64)]]){
+      const res=aggregate([
+        {key:finKey,at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Finance',projectSource:'source'}]},
+        {key:opsKey,at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]}
+      ])
+      assert.equal(res[0].project,'Finance','Equal-timestamp source must beat input in key order '+finKey[0]+'/'+opsKey[0])
+    }
+
+    // 4b. Timestamp equality: input@T vs withdrawal@T -> fail-closed ''
+    const tieWithdraw=aggregate([
+      {key:'a'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]},
+      {key:'b'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},withdrawnProjects:[{id:'kanso:k-eq',at:now+1000}],rows:[{...baseRow,project:''}]}
+    ])
+    assert.equal(tieWithdraw[0].project,'','Equal-timestamp withdrawal must fail closed')
+
+    // 4c. Timestamp equality: source@T + input@T + unannotated none@(T+1) -> fail-closed '' (input@T was NOT strictly newer than source@T)
+    const tieSrcThenNone=aggregate([
+      {key:'a'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Finance',projectSource:'source'}]},
+      {key:'b'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]},
+      {key:'c'.repeat(64),at:now+1001,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:''}]}
+    ])
+    assert.equal(tieSrcThenNone[0].project,'','Input at same timestamp as source must stay suppressed after unannotated refresh')
+
+    // 4d. Timestamp equality: input@T + unannotated none@T (no prior source/withdrawal) in both key orders -> preserves Ops
+    for(const [opsKey,botKey] of [['0'.repeat(64),'f'.repeat(64)],['f'.repeat(64),'0'.repeat(64)]]){
+      const tieNone=aggregate([
+        {key:opsKey,at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]},
+        {key:botKey,at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:''}]}
+      ])
+      assert.equal(tieNone[0].project,'Ops','Equal-timestamp input + none preserves Ops in key order '+opsKey[0]+'/'+botKey[0])
+    }
+
+    // 4e. Latest board is partial/ineligible with input project -> MUST NOT leak Ops!
+    const partialLatest=aggregate([
+      {key:'a'.repeat(64),at:now+1000,failed:['Todo Kanso (invalid links × 1)'],sources:{kanso:'partial'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]}
+    ])
+    assert.equal(partialLatest[0].project,'','Partial latest board must not leak ineligible input project')
+
+    // 4f. Latest board is source-closed (done/canceled) with input project -> MUST NOT leak Ops!
+    for(const closedStatus of ['done','canceled']){
+      const closedLatest=aggregate([
+        {key:'a'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,status:closedStatus,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]}
+      ])
+      assert.equal(closedLatest[0].project,'','Source-closed ('+closedStatus+') latest board must not retain input project')
+    }
+
+    // 4g. Expiry boundary: exactly 86400000ms survives; 86400001ms expires (both on unannotated latest AND on input latest)
+    const atBoundary=aggregate([
+      {key:'a'.repeat(64),at:now,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now,annotated:true}]},
+      {key:'b'.repeat(64),at:now+86400000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:''}]}
+    ])
+    assert.equal(atBoundary[0].project,'Ops','Input claim at exact 24h boundary survives')
+    const pastBoundary=aggregate([
+      {key:'a'.repeat(64),at:now+86400001,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now,annotated:true}]}
+    ])
+    assert.equal(pastBoundary[0].project,'','Expired projectAt on latest input row is stripped')
+
+    // 4h. Competing values when Beta is latest (no trailing unannotated board) -> neither wins
+    const competingLatest=aggregate([
+      {key:'a'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]},
+      {key:'b'.repeat(64),at:now+2000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Beta',projectSource:'input',projectAt:now+2000,annotated:true}]}
+    ])
+    assert.equal(competingLatest[0].project,'','Competing saved input claims must not let latest arbitrary value win')
+  `)
+})
+
 test('upgrade contract: stable 4.8.0, 4.8.1, 4.9.0 and previous candidates -> 4.9.1-rc.1 -> next release recognition, automatic upgrade ordering, backups, autoSkill opt-out preservation and tamper refusal',async t=>{
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
