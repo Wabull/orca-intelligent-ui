@@ -125,9 +125,9 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure all off
 ```
 
-将 `all` 换成 `save`、`kanso` 或 `orca` 即可单独关闭对应功能。将 `off` 换成 `on` 可重新开启。日常打开面板会保留选择，关闭不会删除已有快照。
+将 `all` 换成 `save`、`kanso` 或 `orca` 即可单独关闭对应功能。将 `off` 换成 `on` 可重新开启。自动升级共享技能与打开面板都会保留你的选择，关闭不会删除已有快照，也不会把已关闭来源的数据作为兜底回传。
 
-**Todo Kanso 为可选依赖。** 没有可用的 `todos.list` 接口时，不能读取实时 Kanso 任务。总览仍可汇总已保存的分项，Agent 也可提供已核实的任务。两者都没有时会提示缺少数据。普通图解不受影响。
+**Todo Kanso 为可选依赖。** 没有可用的 `todos.list` 接口时，不能读取实时 Kanso 任务。只要开启 `orca` 读取，**总览**和**当前 Bot** 仍可读取本机未关闭的原生 Orca Bot 事项。关闭 `orca` 会同时停止 Orca 状态、Bot 会话 ID 匹配与原生 Bot 事项读取。无 Kanso 时的工作区或项目分项仍可由 Agent 提供已核实的任务（`--stdin`），总览也可汇总已保存的分项（`cached`）。所有来源都不可用时会提示缺少数据。普通图解不受影响。
 
 <a id="recovery"></a>
 

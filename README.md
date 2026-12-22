@@ -130,9 +130,9 @@ Every manual install, upgrade or reinstall of the shared skill enables local sna
 node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure all off
 ```
 
-Replace `all` with `save`, `kanso` or `orca` to disable one feature. Use `on` to enable it again. Opening the panel keeps your choices. Disabling features leaves existing snapshots intact.
+Replace `all` with `save`, `kanso` or `orca` to disable one feature. Use `on` to enable it again. Automatic skill upgrades and opening the panel keep your choices. Disabling features leaves existing snapshots intact without exposing disabled source rows as a fallback.
 
-**Todo Kanso is optional.** Without its `todos.list` endpoint, live Kanso tasks are unavailable. The overview can summarize saved scopes, and agents can supply verified tasks. With neither, the query reports missing data. Diagrams work independently.
+**Todo Kanso is optional.** Without its `todos.list` endpoint, live Kanso tasks are unavailable. **Overview** and **Current bot** queries still read open native Orca bot items when `orca` queries are enabled. Turning `orca` off disables Orca activity, bot chat ID matching, and native bot item queries. Workspace and project scopes without Kanso can still use supplied verified tasks (`--stdin`), and **Overview** can summarize saved scopes (`cached`). With no available source, the query reports missing data. Diagrams work independently.
 
 <a id="recovery"></a>
 

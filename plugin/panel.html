@@ -332,14 +332,14 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help ol{padding-left:20px;margin:0 0 10px}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
-#board{margin:8px 0 12px;overflow-wrap:anywhere}#question{background:var(--surface);border-radius:10px;padding:10px 12px;margin:10px 0}
+#board{margin:4px 0 8px;overflow-wrap:anywhere}#board:not([hidden])~main{margin-top:8px}#questionBox{background:var(--surface);border-radius:10px;padding:0 12px;margin:4px 0}#questionBox[open]{padding-bottom:10px}#questionBox>summary{padding:7px 0;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}#question{padding-top:2px}
 #question .row{justify-content:space-between;align-items:center}
-#question p{margin:6px 0 0;line-height:1.6;user-select:text;cursor:text}
+#question p{margin:6px 0 0;line-height:1.5;user-select:text;cursor:text}
 #question button{color:var(--accent)}
 #question small{display:block;margin-top:5px}
-#botQuestion{border-top:1px solid var(--rule);padding-top:10px;margin-top:10px}
+#botQuestion{border-top:1px solid var(--rule);padding-top:8px;margin-top:8px}
 #question small:empty{display:none}
-#boardBar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#board button{font-size:12px;padding:5px 9px}#boardBar [aria-pressed=true]{background:var(--chart-1);color:white}#boardInfo{font-size:12px;color:var(--sub);line-height:1.65}#boardTop{padding-left:20px}#board select{margin-bottom:6px}#board select[hidden],#board[hidden],[hidden]{display:none!important}#boardPager{text-align:center}#boardTop li{margin-bottom:6px}#boardTop:empty{display:none}nav{gap:3px}nav button{font-size:12px}
+#boardBar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#board button{font-size:12px;padding:4px 8px}#boardBar [aria-pressed=true]{background:var(--chart-1);color:white}#boardInfo{font-size:11.5px;color:var(--sub);line-height:1.45;margin:4px 0}#boardTop{padding-left:20px}#board select{margin-bottom:5px}#board select[hidden],#board[hidden],[hidden]{display:none!important}#boardPager{text-align:center}#boardTop li{margin-bottom:3px;line-height:1.35}#boardTop:empty{display:none}nav{gap:3px}nav button{font-size:12px}
 html,body{height:100%}
 body{display:flex;flex-direction:column;padding:0;--accent:color-mix(in srgb,var(--fg) 35%,#13aa91);--wash:color-mix(in srgb,var(--accent) 13%,var(--bg))}
 body[data-theme=dark]{color-scheme:dark;--bg:#15181e;--fg:#f0f4f8;--accent:#60dec5}
@@ -363,8 +363,8 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 #help,#recovery,#backHelp{margin:14px 0}
 #status:empty{display:none}
 #status,#warning{margin:6px 14px}
-#boardTop{background:var(--surface);border-radius:12px;padding:10px 12px 6px}
-#boardTop li{display:flex;align-items:flex-start;gap:9px}#boardTop input{width:17px;height:17px;flex:none;margin:2px 0;accent-color:var(--chart-1)}
+#boardTopBox{background:var(--surface);border-radius:10px;padding:0 10px;margin:4px 0;font-size:11.5px}#boardTopBox[open]{padding-bottom:6px}#boardTopBox>summary{padding:6px 0;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}#boardTop{padding:0;margin:0;list-style:none}
+#boardTop li{display:flex;align-items:center;gap:7px;margin-bottom:3px;line-height:1.35}#boardTop li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#boardTop input{width:15px;height:15px;flex:none;margin:0;accent-color:var(--chart-1)}
 #boardBar{align-items:center}
 #deleteScope{margin-left:auto;color:var(--sub)}
 .t-id input[type=checkbox]{display:block;width:17px;height:17px;margin:0 0 4px;accent-color:var(--chart-1);cursor:pointer}
@@ -423,6 +423,8 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <button id="backHelp" hidden></button>
 <div class="switch" id="views"><button id="overview"></button><button id="scopes"></button></div>
 <section id="board" hidden>
+<details id="questionBox" open>
+<summary id="questionSummary"></summary>
 <div id="question">
 <div class="row"><strong id="questionTitle"></strong><button id="boardCopy"></button></div>
 <p id="boardPrompt" tabindex="0"></p><small id="copyResult" role="status"></small>
@@ -431,11 +433,12 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <p id="botPrompt" tabindex="0"></p><small id="botResult" role="status"></small>
 </div>
 </div>
+</details>
 <div id="boardBar"><button id="historyView"></button><button id="attention"></button><button id="archiveScope"></button><button id="deleteScope"></button></div>
 <select id="scopePicker"></select>
 <select id="projectPicker"></select>
 <p role="status" id="boardInfo"></p>
-<ol id="boardTop"></ol>
+<details id="boardTopBox" hidden><summary id="boardTopSummary"></summary><ol id="boardTop"></ol></details>
 <div id="boardPager"><button id="earlier">‹</button> <span id="part"></span> <button id="later">›</button></div>
 </section>
 <div class="switch" id="tiers" role="group" aria-labelledby="caption">
@@ -2307,8 +2310,10 @@ async function showBoard(previous){
   main.replaceChildren()
   $('board').hidden=false
   $('boardInfo').textContent=t('Reading snapshots…','正在读取快照…')
-  for(const id of ['usage','export','items','description','remove','boardPager','projectPicker','scopePicker','archiveScope','deleteScope'])$(id).hidden=true
+  for(const id of ['usage','export','items','description','remove','boardPager','projectPicker','scopePicker','archiveScope','deleteScope','boardTopBox'])$(id).hidden=true
   $('boardTop').replaceChildren()
+  $('questionSummary').textContent=team?t('Update prompt · Overview','更新提问 · 总览'):t('Update prompts · Workspace / Bot','更新提问 · 工作区 / Bot')
+  $('questionBox').open=true
   $('questionTitle').textContent=team?t('Overview prompt','总览提问'):t('Current workspace','当前工作区')
   $('copyResult').textContent=$('botResult').textContent=''
   $('botQuestion').hidden=team
@@ -2349,10 +2354,12 @@ async function showBoard(previous){
   if(!b.enabled)notes.push(t('Saving off · see README for setup','快照保存未开启，配置方法见 README'))
   if(b.errors)notes.push(t('Unreadable snapshots: ','无法读取的快照 ')+b.errors)
   if(!b.page){
+    $('questionBox').open=true
     notes.push(archived?t('No archived scopes','暂无归档'):t('No snapshot yet. Copy the prompt into an Orca chat.','还没有快照。复制提问到 Orca 聊天，查询后这里会自动更新。'))
     $('boardInfo').textContent=notes.join(' · ')
     return
   }
+  $('questionBox').open=false
   if(!team)select.value=boardKey=b.key
   $('archiveScope').hidden=team
   $('archiveScope').textContent=archived?t('Restore','恢复'):t('Archive','归档')
@@ -2369,10 +2376,18 @@ async function showBoard(previous){
   if(b.partial)notes.push(t('Partial coverage','部分覆盖'))
   $('time').textContent=t('Updated ','更新 ')+new Date(b.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})
   notes.push(t('Checks are local only','勾选仅在本机生效'))
-  $('boardInfo').textContent=notes.join(' · ')+(b.top.length?t(' · Check first',' · 优先查看'):'')
+  $('boardInfo').textContent=notes.join(' · ')
+  $('boardTopBox').hidden=!b.top.length
+  if(b.top.length){
+    $('boardTopSummary').textContent=t('Check first · ','优先查看 · ')+b.top.length
+    $('boardTopBox').open=!matchMedia('(max-width:520px)').matches
+  }
   for(const [i,line] of b.top.entries()){
     const li=document.createElement('li')
-    li.textContent=line
+    const txt=document.createElement('span')
+    txt.textContent=line
+    txt.title=line
+    li.append(txt)
     if(b.topTasks?.[i])attachCheck(li,b,{task:b.topTasks[i]},line)
     $('boardTop').append(li)
   }
@@ -2406,7 +2421,7 @@ for(const id of ['archiveScope','deleteScope'])$(id).onclick=run(async()=>{
 function overviewPrompt(){
   return cached?
     t('Use Intelligent UI to summarize saved scopes only. What needs my attention?','请用 Intelligent UI 只汇总已保存的分项，哪些任务需要我处理？'):
-    t('Use Intelligent UI to scan all local projects and update the overview. What should I handle first?','请用 Intelligent UI 重新扫描本机所有项目并更新总览。哪些任务需要我优先处理？')
+    t('Use Intelligent UI to scan all local bots and projects and update the overview. What should I handle first?','请用 Intelligent UI 重新扫描本机所有项目与 Bot 并更新总览。哪些任务需要我优先处理？')
 }
 function scopePrompt(bot){
   return t('Use Intelligent UI to update the task board for the current '+(bot?'bot':'workspace')+'. What needs my attention, and what should I do next?',
