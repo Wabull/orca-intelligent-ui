@@ -230,6 +230,7 @@ function localizeMetaEntry(text,en){
   if(s==='Bot chats')return en?s:'Bot 会话'
   if((m=/^Snapshots × (\d+)$/.exec(s)))return en?`Saved scopes × ${m[1]}`:`已存分项 × ${m[1]}`
   if((m=/^Input × (\d+)$/.exec(s)))return en?`Supplied × ${m[1]}`:`补充输入 × ${m[1]}`
+  if((m=/^Input \(conflict × (\d+)\)$/.exec(s)))return en?`Supplied (${m[1]} conflict)`:`补充输入（${m[1]} 项冲突）`
   if((m=/^Todo Kanso \(skipped (\d+)\)$/.exec(s)))return en?`Todo Kanso (${m[1]} skipped)`:`Todo Kanso（跳过 ${m[1]} 项）`
   if(s==='Worktrees')return en?s:'工作树'
   if(s==='Worktrees (limit)')return en?s:'工作树（已达上限）'
@@ -243,29 +244,49 @@ export function view(b,{en=false,project='',part=0,attention=false}={}){
   const {rows:normalizedRows}=markDuplicateOrcaRefs(b.rows)
   const {byRow:numbers}=assignDisplayIds(normalizedRows)
   const rows=normalizedRows.filter(r=>(!project||r.project===project)&&(!attention||r.status==='needs_you'))
+  const rosterByLower=new Map()
+  const rosterList=[]
+  for(const entry of b.bots??[]){
+    const rawName=clean(entry?.name,26)
+    if(!rawName)continue
+    let label=rawName
+    if(rosterByLower.has(label.toLowerCase())){
+      let n=2
+      while(rosterByLower.has((rawName.slice(0,Math.max(1,26-String(n).length-3)).trimEnd()+' · '+n).toLowerCase()))n++
+      label=rawName.slice(0,Math.max(1,26-String(n).length-3)).trimEnd()+' · '+n
+    }
+    const lower=label.toLowerCase()
+    const item={name:label,paused:entry.paused===true}
+    rosterByLower.set(lower,item)
+    rosterList.push(item)
+  }
   const batches=[]
-  let names,lines,bytes
-  function start(){names=new Set();lines=[];bytes=0;batches.push({names,lines})}
+  let names,nameKeys,lines,bytes
+  function start(){names=[];nameKeys=new Set();lines=[];bytes=0;batches.push({names,nameKeys,lines})}
   start()
   for(const r of rows){
     const id=numbers.get(r)
     const outcome=localizeOutcome(r,en)
     const ref=localizeRef(r,en)
     const evidence=localizeEvidence(r,en)
-    const line=[id,r.status,r.title,outcome,r.owner,[ref,r.project].filter(Boolean).join(' · '),r.next,evidence,r.workers||''].map(esc).join('|')
-    if(lines.length>=200||bytes+line.length>35500||(!names.has(r.owner)&&names.size>=64))start()
+    const rawOwner=r.owner||''
+    const ownerEntry=rawOwner&&rosterByLower.get(rawOwner.toLowerCase())
+    const owner=ownerEntry?ownerEntry.name:rawOwner
+    const ownerKey=owner.toLowerCase()
+    const line=[id,r.status,r.title,outcome,owner,[ref,r.project].filter(Boolean).join(' · '),r.next,evidence,r.workers||''].map(esc).join('|')
+    if(lines.length>=200||bytes+line.length>35500||(ownerKey&&!nameKeys.has(ownerKey)&&names.length>=64))start()
     lines.push(line);bytes+=line.length+1
-    if(r.owner)names.add(r.owner)
+    if(ownerKey&&!nameKeys.has(ownerKey)){nameKeys.add(ownerKey);names.push(owner)}
   }
   const index=Math.max(0,Math.min(part,batches.length-1))
   const batch=batches[index]
-  const roster=new Map((b.bots??[]).map(x=>[x.name,x.paused]))
-  if(team&&!project&&!attention)for(const bot of roster.keys()){
-    if(batches.some(g=>g.names.has(bot)))continue
-    if(names.size>=64)start()
-    names.add(bot)
+  if(team&&!project&&!attention)for(const bot of rosterList){
+    const lower=bot.name.toLowerCase()
+    if(batches.some(g=>g.nameKeys.has(lower)))continue
+    if(names.length>=64)start()
+    nameKeys.add(lower);names.push(bot.name)
   }
-  const bots=[...batch.names].map(n=>esc(n)+(roster.get(n)?'|paused':'')).join(';')
+  const bots=batch.names.map(n=>esc(n)+(rosterByLower.get(n.toLowerCase())?.paused?'|paused':'')).join(';')
   const incomplete=b.failed.length>0
   const label=(b.cached?t('Saved only','仅已保存'):team?t('Local overview','本机总览'):b.name)+(attention?t(' · Needs you',' · 需我处理'):'')
   const meta=[...b.coverage.map(x=>localizeMetaEntry(x,en)),...b.failed.map(x=>t('Unavailable ','未核实 ')+localizeMetaEntry(x,en))].join(' · ')
@@ -387,7 +408,7 @@ const cliErrorText=err=>[err?.message,err?.stderr,err?.stdout].filter(Boolean).j
 const cliUnavailableError=err=>{
   if(!err)return false
   if(err.code==='ENOENT')return true
-  return /unknown command|unknown subcommand|unknown_command|command not found|not recognized|cannot find/i.test(cliErrorText(err))
+  return /\bunknown_command\b|unknown command|unknown subcommand|is not recognized as an internal or external command/i.test(cliErrorText(err))
 }
 const limitFlagUnsupported=err=>/unknown flag.*--?limit|invalid_argument.*--?limit/i.test(cliErrorText(err))
 const aliases=w=>uniq([w?.id,w?.identity?.key,w?.identity?.key&&'identity:'+w.identity.key])
@@ -415,20 +436,40 @@ export function itemLink(title,number){
   return '['+(words||'#'+number)+'](item:'+number+')'
 }
 function botDisplayNames(bots){
+  const ordered=[...bots].sort((a,b)=>String(a.id).localeCompare(String(b.id)))
+  const baseOf=b=>clean(b.name||b.id,26)
   const counts=new Map()
-  for(const b of bots){
-    const key=clean(b.name||b.id,26).toLowerCase()
+  for(const b of ordered){
+    const key=baseOf(b).toLowerCase()
     counts.set(key,(counts.get(key)||0)+1)
   }
-  const map=new Map()
-  for(const b of bots){
-    const base=clean(b.name||b.id,26)
-    if((counts.get(base.toLowerCase())||0)>1){
-      const suffix=' ('+clean(b.id,10)+')'
-      map.set(b.id,base.slice(0,Math.max(1,26-suffix.length))+suffix)
-    }else{
+  const map=new Map(),used=new Set()
+  const fit=(base,suffix)=>base.slice(0,Math.max(1,26-suffix.length)).trimEnd()+suffix
+  for(const b of ordered){
+    const base=baseOf(b)
+    if((counts.get(base.toLowerCase())||0)===1&&!used.has(base.toLowerCase())){
       map.set(b.id,base)
+      used.add(base.toLowerCase())
     }
+  }
+  for(const b of ordered){
+    if(map.has(b.id))continue
+    const base=baseOf(b)
+    const idClean=clean(b.id,64)
+    const digest=hash(String(b.id))
+    const candidates=[
+      ...(idClean.length<=8?[fit(base,' ('+idClean+')')]:[]),
+      fit(base,' ('+digest.slice(0,6)+')'),
+      fit(base,' ('+digest.slice(0,8)+')')
+    ]
+    let chosen=candidates.find(c=>!used.has(c.toLowerCase()))
+    let n=2
+    while(!chosen){
+      const next=fit(base,' ('+digest.slice(0,4)+'-'+n+++')')
+      if(!used.has(next.toLowerCase()))chosen=next
+    }
+    map.set(b.id,chosen)
+    used.add(chosen.toLowerCase())
   }
   return map
 }
@@ -583,8 +624,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     if(byId){
       bot=byId
     }else{
-      const exactName=bots.filter(x=>x.name===opts.bot)
-      const ciName=exactName.length?exactName:bots.filter(x=>x.name?.toLowerCase()===opts.bot.toLowerCase())
+      const ciName=bots.filter(x=>x.name?.toLowerCase()===opts.bot.toLowerCase())
       assert(ciName.length<=1,'Ambiguous bot name. Specify the bot ID.')
       bot=ciName[0]
     }
@@ -653,51 +693,50 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   if(config.orca&&((kind==='bot'&&bot)||(team&&botListValid))){
     const targets=kind==='bot'?[bot]:bots
     const results=new Array(targets.length)
-    let cliDown=false,nextIndex=0
+    let cliDown=false,anyOk=false,nextIndex=0
     const worker=async()=>{
       while(true){
         const idx=nextIndex++
         if(idx>=targets.length||cliDown)return
         const res=await fetchBotItems(targets[idx],runCli)
         results[idx]=res
-        if(res.unavailable)cliDown=true
+        if(res.ok||res.partial)anyOk=true
+        else if(res.unavailable&&!anyOk)cliDown=true
       }
     }
     if(targets.length)await Promise.all(Array.from({length:Math.min(MAX_BOT_CONCURRENCY,targets.length)},worker))
     else orcaItemsSource=true
-    let orcaLoaded=0,orcaSkipped=0,orcaMismatched=0
-    if(cliDown){
-      failed.push('Orca items')
-    }else{
-      for(let i=0;i<targets.length;i++){
-        const b=targets[i],res=results[i]
-        if(!res)continue
-        const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
-        const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
-        if(res.ok||res.partial){
-          orcaItemsSource=true
-          for(const rawItem of res.items){
-            let row
-            try{
-              const check=authoritativeOwnerMatches(rawItem,b,botById)
-              if(!check.ok){
-                if(check.reason==='mismatch')orcaMismatched++
-                else orcaSkipped++
-                continue
-              }
-              row=orcaItem(rawItem,b,botById,displayNames)
-            }catch{orcaSkipped++;continue}
-            const prev=rows.get(row.id)
-            if(!prev||row.at>=prev.at){
-              if(!prev)orcaLoaded++
-              rows.set(row.id,row)
+    let orcaLoaded=0,orcaSkipped=0,orcaMismatched=0,unfetched=0
+    for(let i=0;i<targets.length;i++){
+      const b=targets[i],res=results[i]
+      if(!res){unfetched++;continue}
+      const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
+      const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
+      if(res.ok||res.partial){
+        orcaItemsSource=true
+        for(const rawItem of res.items){
+          let row
+          try{
+            const check=authoritativeOwnerMatches(rawItem,b,botById)
+            if(!check.ok){
+              if(check.reason==='mismatch')orcaMismatched++
+              else orcaSkipped++
+              continue
             }
+            row=orcaItem(rawItem,b,botById,displayNames)
+          }catch{orcaSkipped++;continue}
+          const prev=rows.get(row.id)
+          if(!prev||row.at>=prev.at){
+            if(!prev)orcaLoaded++
+            rows.set(row.id,row)
           }
         }
-        if(!res.ok)failed.push(label)
-        else if(res.truncated)failed.push(label+' (limit)')
       }
+      if(!res.ok){
+        if(!(cliDown&&!orcaItemsSource))failed.push(label)
+      }else if(res.truncated)failed.push(label+' (limit)')
     }
+    if((cliDown&&!orcaItemsSource)||unfetched>0)failed.push('Orca items')
     if(orcaItemsSource)coverage.push('Orca items × '+orcaLoaded)
     if(orcaMismatched)failed.push('Orca items (owner mismatch × '+orcaMismatched+')')
     if(orcaSkipped)failed.push('Orca items (skipped '+orcaSkipped+')')
@@ -737,18 +776,43 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         orcaByNumber.set(row.itemNumber,orcaByNumber.has(row.itemNumber)?null:row)
       }
     }
+    const kansoByRef=new Map()
+    for(const t of selected){
+      const kRow=rows.get('kanso:'+t.id)
+      const kRef=clean(t.ref,32)
+      if(kRow&&kRef)kansoByRef.set(kRef,kansoByRef.has(kRef)?null:kRow)
+    }
+    let inputConflicts=0,inputApplied=0
     for(const item of input){
       assert(item&&typeof item==='object'&&typeof item.id==='string'&&item.id.trim()&&item.id.length<=128&&!seen.has(item.id)&&
         states.includes(item.status)&&clean(item.title),'Invalid or duplicate supplied task')
       seen.add(item.id)
       const ref=clean(item.ref,32)
-      const kansoMatch=ref&&selected.find(t=>t.ref===ref&&rows.has('kanso:'+t.id))
-      const itemRefNum=/^item:([1-9]\d{0,9})$/i.exec(ref)?.[1]
-      const orcaMatch=(rows.has(item.id)&&rows.get(item.id).source==='orca'?rows.get(item.id):null)??
-        (itemRefNum?orcaByNumber.get(Number(itemRefNum))??null:null)
-      const refConflict=Boolean(kansoMatch&&orcaMatch)
-      const id=refConflict?'input:'+key+':'+item.id:kansoMatch?'kanso:'+kansoMatch.id:orcaMatch?orcaMatch.id:'input:'+key+':'+item.id
-      const old=rows.get(id)
+      const itemSource=typeof item.source==='string'&&item.source.trim()?item.source.trim().toLowerCase():null
+      const itemRefMatch=/^item:([1-9]\d{0,9})$/i.exec(ref)
+      const itemRefNum=itemRefMatch?Number(itemRefMatch[1]):null
+      const idRow=rows.has(item.id)?rows.get(item.id):null
+      const kansoRefAmbiguous=Boolean(ref&&kansoByRef.has(ref)&&kansoByRef.get(ref)===null)
+      const kansoRefRow=ref&&!kansoRefAmbiguous?kansoByRef.get(ref)??null:null
+      const orcaRefAmbiguous=Boolean(itemRefNum&&(dupOrcaNums.has(itemRefNum)||(orcaByNumber.has(itemRefNum)&&orcaByNumber.get(itemRefNum)===null)))
+      const orcaRefRow=itemRefNum&&!orcaRefAmbiguous?orcaByNumber.get(itemRefNum)??null:null
+      const matched=uniq([idRow,kansoRefRow,orcaRefRow])
+      const contradiction=
+        kansoRefAmbiguous||orcaRefAmbiguous||
+        matched.length>1||
+        Boolean(idRow?.source==='orca'&&idRow.ambiguousRef)||
+        Boolean(idRow?.source==='orca'&&ref&&ref.toLowerCase()!==(idRow.ref||'').toLowerCase())||
+        Boolean(idRow?.source==='kanso'&&ref&&idRow.ref&&idRow.ref!==ref)||
+        Boolean(itemSource&&!['orca','kanso','input'].includes(itemSource))||
+        Boolean(itemSource&&matched.length===1&&matched[0].source!==itemSource)||
+        Boolean(!matched.length&&(itemSource==='orca'||/^orca-item:/i.test(item.id)))
+      if(contradiction){
+        inputConflicts++
+        continue
+      }
+      inputApplied++
+      const old=matched[0]??null
+      const id=old?old.id:'input:'+key+':'+item.id
       if(old&&old.status==='done')continue
       const suppliedNext=clean(item.next,120)
       const suppliedEvidence=clean(item.evidence,60)
@@ -773,8 +837,6 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         })
       }else{
         const baseEv=clean(item.evidence,90)
-        const conflictNote=refConflict?'(ref conflict: '+ref+')':''
-        const ev=[baseEv,conflictNote].filter(Boolean).join(' · ')
         rows.set(id,{
           source:'input',
           id,
@@ -784,7 +846,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
           project:clean(item.project||opts.project,60),
           status:item.status,
           next:suppliedNext,
-          evidence:ev?clean('Input · '+ev,100):'Input',
+          evidence:baseEv?clean('Input · '+baseEv,100):'Input',
           outcome:suppliedOutcome,
           at,
           priority:0,
@@ -792,7 +854,8 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         })
       }
     }
-    coverage.push('Input × '+input.length)
+    coverage.push('Input × '+inputApplied)
+    if(inputConflicts)failed.push('Input (conflict × '+inputConflicts+')')
   }
   const hasLiveSource=Boolean(todos||orcaItemsSource||opts.stdin)
   if(!hasLiveSource){
@@ -834,7 +897,7 @@ export async function main(argv=process.argv.slice(2),io={}){
   const b=raw.cached?raw:marked(raw,completion().ids)
   const {source,total,count,meta,top,topLinks}=view(b,opts)
   const {byRow}=assignDisplayIds(b.rows)
-  const output=execFileSync(process.execPath,[fileURLToPath(new URL('./render.mjs',import.meta.url)),'--reply','--compact'],
+  const output=execFileSync(process.execPath,[fileURLToPath(new URL('./render.mjs',import.meta.url)),'--reply','--compact','--lang',opts.en?'en':'zh'],
     {input:'~~~ui\n'+source+'\n~~~',encoding:'utf8',windowsHide:true})
   const counts=Object.fromEntries(states.map(s=>[s,b.rows.filter(r=>r.status===s).length]))
   const en=Boolean(opts.en)

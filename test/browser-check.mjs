@@ -366,7 +366,7 @@ async function checkTrackerSettings(page,dir){
     window.orca={locale:'en',settings:{get:async key=>key==='language'?language:key==='theme'?theme:false,
       set:async(key,value)=>{if(key==='language')language=value;if(key==='theme')theme=value}},plugin:{request:async(name,data)=>{
       let value
-      if(name==='catalog')value={node:'v22.0.0',version:'4.8.1-rc.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
+      if(name==='catalog')value={node:'v22.0.0',version:'4.8.1-rc.2',samples:[],enumLabels:[],trackerPreferences:snapshot(),
         items:items.filter(item=>item.example.use==='team-tracker'?values.teamTaskTracker:item.example.use==='task-tracker'?values.singleTaskTracker:true)}
       if(name==='boards'&&Object.values(data).includes(undefined))throw Error('input: Invalid input')
       if(name==='boards')value={stamp:'a',scopes:[],errors:0,enabled:true}

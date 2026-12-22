@@ -114,12 +114,23 @@ function blocks(items, depth = 0) {
 
 const {values:trackerPreferences,error:trackerPreferencesError}=(await import('./orca-preferences.mjs')).readPreferences()
 if (trackerPreferencesError)console.error(trackerPreferencesError)
-if (process.argv[2]==='--list' || process.argv[2]==='--save') {
+const cliArgs=[]
+let langOverride=null
+for(let i=2;i<process.argv.length;i++){
+  if(process.argv[i]==='--lang'){
+    const next=process.argv[++i]
+    assert(next==='en'||next==='zh','Expected --lang en or zh')
+    langOverride=next==='en'
+    continue
+  }
+  cliArgs.push(process.argv[i])
+}
+if (cliArgs[0]==='--list' || cliArgs[0]==='--save') {
   const {list,save}=await import('../engine/library.mjs')
-  if (process.argv[2]==='--list') console.log(JSON.stringify(list(process.argv[3],undefined,process.argv[4],trackerPreferences)))
+  if (cliArgs[0]==='--list') console.log(JSON.stringify(list(cliArgs[1],undefined,cliArgs[2],trackerPreferences)))
   else {
-    assert(process.argv[3] && process.argv.length<=5,'Use --save id [generic.jsx]')
-    console.log(JSON.stringify(save(process.argv[3],readFileSync(process.argv[4]??0,'utf8'),trackerPreferences)))
+    assert(cliArgs[1] && cliArgs.length<=3,'Use --save id [generic.jsx]')
+    console.log(JSON.stringify(save(cliArgs[1],readFileSync(cliArgs[2]??0,'utf8'),trackerPreferences)))
   }
 } else await generate()
 
@@ -131,12 +142,12 @@ function visualTitle(title) {
 }
 
 async function generate() {
-  const standalone = process.argv[2] === '--standalone'
-  const reply = process.argv[2] === '--reply'
-  const compact = reply && process.argv[3] === '--compact'
+  const standalone = cliArgs[0] === '--standalone'
+  const reply = cliArgs[0] === '--reply'
+  const compact = reply && cliArgs[1] === '--compact'
   const scratch = process.env.ORCA_CHAT_SCRATCH_DIR
   if (!standalone) assert(scratch && isAbsolute(scratch), 'No Orca chat scratch directory. Reply in plain text.')
-  const raw = readFileSync(process.argv[compact ? 4 : standalone || reply ? 3 : 2] ?? 0,'utf8')
+  const raw = readFileSync(cliArgs[compact ? 2 : standalone || reply ? 1 : 0] ?? 0,'utf8')
   assert(Buffer.byteLength(raw) < 512*1024, 'Input too large')
   function legacy(spec) {
     fields(spec,['title','body','source'])
@@ -158,6 +169,11 @@ async function generate() {
       const page=compile(source,spec?.params,false,undefined,undefined,trackerPreferences)
       title=page.ui.p.title
       html=renderCompiled(page)
+      if(langOverride!==null){
+        html=html
+          .replace(/^<!doctype html><html lang="(?:en|zh-CN)">/,`<!doctype html><html lang="${langOverride?'en':'zh-CN'}">`)
+          .replace(/,undefined,false,undefined,(?:true|false)\)\n<\/script><\/html>$/,`,undefined,false,undefined,${langOverride})\n</script></html>`)
+      }
     }
     const inline=!standalone ? `
       main:not(.download)>.iui-export{position:static;justify-self:end;opacity:.65}

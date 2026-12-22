@@ -313,8 +313,12 @@ test('pagination beyond 100, duplicate numbers/identities with link suppression,
       throw Error('Unexpected: '+args.join(' '))
     }
     const stdinRows=[
-      {id:'enrich-orca',ref:'item:10',title:'Ignored overwrite',status:'waiting',outcome:'Fake outcome',workers:9,evidence:'Manual note',next:'Verify item 10 next step'},
-      {id:'conflict-ref',ref:'item:20',title:'Supplied note on contested ref',status:'planned',next:'Check both sources'},
+      {id:'orca-item:uid-10',source:'orca',ref:'item:10',title:'Ignored overwrite',status:'waiting',outcome:'Fake outcome',workers:9,evidence:'Manual note',next:'Verify item 10 next step'},
+      {id:'orca-item:uid-11',ref:'item:12',title:'Conflicting native ID and ref',status:'planned',next:'MUST_NOT_LAND_ON_11_OR_12',evidence:'BAD_EVIDENCE'},
+      {id:'orca-item:uid-12',ref:'item:999',title:'Native ID with missing mismatched ref',status:'planned',next:'MUST_NOT_LAND_ON_12'},
+      {id:'orca-item:uid-13',source:'kanso',title:'Conflicting source for native ID',status:'planned',next:'MUST_NOT_LAND_ON_13'},
+      {id:'orca-item:uid-missing',ref:'item:999',title:'Unmatched native ID',status:'planned',next:'MUST_NOT_CREATE_NATIVE'},
+      {id:'conflict-ref',ref:'item:20',title:'Supplied note on contested ref',status:'planned',next:'MUST_NOT_LAND_ON_20'},
       {id:'no-collide',ref:'PR-10',title:'Separate PR ref 10',status:'planned'},
       {id:'no-ref',title:'Independent stdin task without Kanso ref',status:'waiting'},
       {id:'enrich-kanso',ref:'K-1',title:'Ignored',status:'in_progress',evidence:'Extra Kanso note',next:'Kanso follow-up'}
@@ -322,8 +326,16 @@ test('pagination beyond 100, duplicate numbers/identities with link suppression,
     const io={runCli:fakeCli,readStdin:()=>JSON.stringify(stdinRows),log:()=>{},err:()=>{},write:()=>{}}
     const res=await main(['overview','--stdin','--en'],io)
     assert.deepEqual(seenCursors,[null,'cur-2','cur-3'])
-    // 126 Orca + 3 Kanso + 3 standalone stdin (conflict-ref, no-collide, no-ref) = 132
-    assert.equal(res.board.rows.length,132)
+    // 126 Orca + 3 Kanso + 2 standalone stdin (no-collide, no-ref) = 131; 5 contradictory rows rejected
+    assert.equal(res.board.rows.length,131)
+    assert(res.board.failed.includes('Input (conflict × 5)'),'All 5 contradictory stdin rows explicitly reported')
+    // Contradictory native ID vs ref (#11 vs item:12) must NOT touch either row
+    for(const uid of ['orca-item:uid-11','orca-item:uid-12','orca-item:uid-13']){
+      const row=res.board.rows.find(r=>r.id===uid)
+      assert.equal(row.annotated,undefined)
+      assert.equal(row.next,'')
+      assert.equal(row.inputEvidence,undefined)
+    }
     // Duplicate item #42 triggers integrity warning and suppresses links on BOTH rows
     assert(res.board.failed.includes('Orca items (duplicate #42)'))
     const dupRows=res.board.rows.filter(r=>r.itemNumber===42)
@@ -338,7 +350,7 @@ test('pagination beyond 100, duplicate numbers/identities with link suppression,
     assert.notEqual(p.checks['42'].task,p.checks['42-2'].task)
     // Duplicate uid-42 kept fresher version once
     assert.equal(res.board.rows.find(r=>r.id==='orca-item:uid-42').title,'Open item #42 fresher')
-    // Attribution: enriching native Orca #10 preserves authoritative status, outcome, workers, owner and source
+    // Attribution: enriching native Orca #10 (agreed id + ref + source) preserves authoritative status, outcome, workers, owner and source
     const item10=res.board.rows.find(r=>r.id==='orca-item:uid-10')
     assert.equal(item10.owner,'PageBot')
     assert.equal(item10.source,'orca')
@@ -347,11 +359,13 @@ test('pagination beyond 100, duplicate numbers/identities with link suppression,
     assert.equal(item10.annotated,true)
     assert.equal(item10.inputEvidence,'Manual note')
     assert.equal(item10.next,'Verify item 10 next step')
-    // Contested ref item:20 (claimed by both Kanso and Orca) stays a distinct supplied row without clobbering either
-    const conflictRow=res.board.rows.find(r=>r.source==='input'&&r.ref==='item:20')
-    assert(conflictRow&&conflictRow.evidence.includes('ref conflict: item:20'))
-    assert(res.board.rows.some(r=>r.id==='orca-item:uid-20'&&r.source==='orca'))
-    assert(res.board.rows.some(r=>r.id==='kanso:k-conflict'&&r.source==='kanso'))
+    // Contested ref item:20 (claimed by both Kanso and Orca) rejected without touching either provider row
+    const orca20=res.board.rows.find(r=>r.id==='orca-item:uid-20')
+    const kanso20=res.board.rows.find(r=>r.id==='kanso:k-conflict')
+    assert.equal(orca20.annotated,undefined)
+    assert.equal(orca20.next,'')
+    assert.equal(kanso20.annotated,undefined)
+    assert.equal(kanso20.next,'')
     // PR-10 and ref-less stdin stay distinct
     assert(res.board.rows.some(r=>r.ref==='PR-10'&&r.source==='input'))
     assert(res.board.rows.some(r=>r.title==='Independent stdin task without Kanso ref'&&r.source==='input'))
@@ -381,10 +395,13 @@ test('authoritative ownership, colliding bot names, invalid envelopes, null rows
     await assert.rejects(()=>main(['overview'],{runCli:noopCli,log:()=>{},err:()=>{},write:()=>{}}),/Only local boards/)
     process.env.ORCA_ENVIRONMENT='local'
 
-    // 2. Colliding bot names (two local bots both named SharedBot with distinct IDs) + contradictory/missing owners + null row
+    // 2. Colliding bot names: long shared 26-char prefix + shared 10-char ID prefix + case-only collision + generated-suffix collision
     const collidingBots=[
-      {id:'bot-1',name:'SharedBot',paused:false},
-      {id:'bot-2',name:'SharedBot',paused:true}
+      {id:'bot-prefix-0001',name:'VeryLongCollidingBotNamePrefix-One',paused:false},
+      {id:'bot-prefix-0002',name:'VeryLongCollidingBotNamePrefix-Two',paused:true},
+      {id:'b1',name:'SharedBot',paused:false},
+      {id:'b2',name:'sharedbot',paused:true},
+      {id:'e1',name:'SharedBot (b1)',paused:false}
     ]
     const collisionCli=async(...args)=>{
       if(args[0]==='plugin')return {notAnArray:true}
@@ -394,16 +411,23 @@ test('authoritative ownership, colliding bot names, invalid envelopes, null rows
       if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
       if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
         const id=args[args.indexOf('--bot')+1]
-        if(id==='bot-1')return {items:[
+        if(id==='b1')return {items:[
           null,
-          {uid:'u-ok-1',number:101,title:'Real bot-1 item',status:'in_progress',owner:{botId:'bot-1',name:'SharedBot'},updatedAt:200},
-          {uid:'u-wrong-id',number:102,title:'Same name wrong botId',status:'needs_you',owner:{botId:'bot-2',name:'SharedBot'},updatedAt:300},
+          {uid:'u-ok-1',number:101,title:'Real b1 item',status:'in_progress',owner:{botId:'b1',name:'SharedBot'},updatedAt:200},
+          {uid:'u-wrong-id',number:102,title:'Same name wrong botId',status:'needs_you',owner:{botId:'b2',name:'SharedBot'},updatedAt:300},
           {uid:'u-missing-id',number:103,title:'Missing owner botId',status:'planned',owner:{name:'SharedBot'},updatedAt:100},
           {uid:'u-rogue',number:104,title:'Out-of-roster owner',status:'planned',owner:{botId:'bot-rogue',name:'Rogue'},updatedAt:100}
         ]}
-        if(id==='bot-2')return {items:[
-          {uid:'u-ok-2',number:201,title:'Real bot-2 item',status:'waiting',owner:{botId:'bot-2',name:'SharedBot'},updatedAt:250}
+        if(id==='b2')return {items:[
+          {uid:'u-ok-2',number:201,title:'Real b2 item',status:'waiting',owner:{botId:'b2',name:'sharedbot'},updatedAt:250}
         ]}
+        if(id==='bot-prefix-0001')return {items:[
+          {uid:'u-long-1',number:301,title:'Long prefix bot 1 item',status:'needs_you',owner:{botId:'bot-prefix-0001',name:'VeryLongCollidingBotNamePrefix-One'},updatedAt:400}
+        ]}
+        if(id==='bot-prefix-0002')return {items:[
+          {uid:'u-long-2',number:302,title:'Long prefix bot 2 item',status:'planned',owner:{botId:'bot-prefix-0002',name:'VeryLongCollidingBotNamePrefix-Two'},updatedAt:350}
+        ]}
+        if(id==='e1')return {items:[]}
       }
       throw Error('Unexpected: '+args.join(' '))
     }
@@ -411,16 +435,27 @@ test('authoritative ownership, colliding bot names, invalid envelopes, null rows
     // Ambiguous name rejected for --bot
     await assert.rejects(()=>main(['scope','--bot','SharedBot'],io),/Ambiguous bot name/)
     // Authoritative ID works, isolates null row, rejects same-name/wrong-ID + missing-ID + rogue rows
-    const bot1Res=await main(['scope','--bot','bot-1','--no-save','--en'],io)
+    const bot1Res=await main(['scope','--bot','b1','--no-save','--en'],io)
     assert.deepEqual(bot1Res.board.rows.map(r=>r.itemNumber),[101])
     assert(bot1Res.board.failed.includes('Orca items (owner mismatch × 3)'))
     assert(bot1Res.board.failed.includes('Orca items (skipped 1)'))
     assert(bot1Res.board.failed.includes('Todo Kanso'),'Non-array Kanso payload isolated without aborting valid Orca rows')
     assert(bot1Res.board.failed.includes('Agents'),'Non-array agents payload isolated cleanly')
-    // Overview queries both colliding-name bots by ID, disambiguates roster names, and compiles cleanly
+    // Overview allocates 5 globally unique case-insensitive labels, preserves pause states, compiles cleanly, and stays stable when bot order reverses
     const ovCollision=await main(['overview','--no-save','--en'],io)
-    assert.deepEqual(ovCollision.board.rows.map(r=>r.itemNumber).sort((a,b)=>a-b),[101,201])
-    assert.equal(new Set(ovCollision.board.bots.map(b=>b.name)).size,2,'Colliding local bot names disambiguated')
+    assert.deepEqual(ovCollision.board.rows.map(r=>r.itemNumber).sort((a,b)=>a-b),[101,201,301,302])
+    const lowerNames=ovCollision.board.bots.map(b=>b.name.toLowerCase())
+    assert.equal(new Set(lowerNames).size,5,'All 5 colliding/truncated/case/suffix bots get unique case-insensitive labels')
+    assert.equal(ovCollision.board.bots.filter(b=>b.paused).length,2,'Exact paused states preserved for both paused bots')
+    const reversedRes=await main(['overview','--no-save','--en'],{
+      runCli:async(...a)=>a[0]==='bot'&&a[1]==='list'?{bots:[...collidingBots].reverse()}:collisionCli(...a),
+      log:()=>{},err:()=>{},write:()=>{}
+    })
+    assert.deepEqual(
+      new Map(ovCollision.board.rows.map(r=>[r.id,r.owner])),
+      new Map(reversedRes.board.rows.map(r=>[r.id,r.owner])),
+      'Disambiguated owner labels remain stable across refreshes regardless of bot list order'
+    )
 
     // 3. Incompatible bot list envelope (missing bots array) must NOT overwrite a populated snapshot with 0 items
     await main(['configure','kanso','off'],{log:()=>{}})
@@ -447,11 +482,12 @@ test('authoritative ownership, colliding bot names, invalid envelopes, null rows
 
 test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty states and no scan on panel open',t=>{
   runIsolated(t,`
-    // 1. Partial failure (permission denied on RestrictedBot, timeout on SlowBot, success on GoodBot)
+    // 1. Partial failure (permission denied, timeout, misleading generic "cannot find", and unknown-command on one bot while GoodBot succeeds)
     const bots=[
       {id:'bot-g',name:'GoodBot',paused:false},
       {id:'bot-r',name:'RestrictedBot',paused:false},
-      {id:'bot-s',name:'SlowBot',paused:false}
+      {id:'bot-s',name:'SlowBot',paused:false},
+      {id:'bot-m',name:'MissingStoreBot',paused:false}
     ]
     const partialCli=async(...args)=>{
       if(args[0]==='plugin')throw Error('no kanso')
@@ -462,6 +498,7 @@ test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty state
         const botId=args[args.indexOf('--bot')+1]
         if(botId==='bot-r')throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
         if(botId==='bot-s')throw Object.assign(Error('timed out'),{killed:true,code:'ETIMEDOUT'})
+        if(botId==='bot-m')throw Object.assign(Error('Cannot find store file for bot'),{stderr:'Cannot find store file'})
         return {items:[
           {uid:'u-good',number:5,title:'Good item',status:'in_progress',owner:{botId:'bot-g',name:'GoodBot'},updatedAt:100},
           {uid:'u-bad',number:6,title:'',status:'bogus_state',owner:{botId:'bot-g',name:'GoodBot'}}
@@ -473,9 +510,10 @@ test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty state
     const partial=await main(['overview','--no-save','--en'],io)
     assert.equal(partial.saved,false,'--no-save must not write snapshot')
     assert.equal(existsSync(join(home,'.agents','intelligent-ui','boards','overview.json')),false)
-    assert.equal(partial.board.rows.length,1)
+    assert.equal(partial.board.rows.length,1,'GoodBot row preserved despite misleading cannot find failure on another bot')
     assert(partial.board.failed.some(f=>f.includes('RestrictedBot')))
     assert(partial.board.failed.some(f=>f.includes('SlowBot')))
+    assert(partial.board.failed.some(f=>f.includes('MissingStoreBot')))
     assert(partial.board.failed.some(f=>f.includes('skipped 1')))
 
     // 2. Older CLI rejecting --limit retries without --limit; repeated cursor stops with (limit)
@@ -571,12 +609,57 @@ test('real subprocess CLI binds --environment local, strips pairing env, handles
   )
 })
 
-test('upgrade contract: stable 4.8.0 -> 4.8.1-rc.1 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',t=>{
+test('inline board figure pins requested locale regardless of bot name while preserving non-board render.mjs defaults',t=>{
+  runIsolated(t,`
+    await main(['configure','kanso','off'],{log:()=>{}})
+    const bots=[
+      {id:'bot-zh',name:'测试助手',paused:false},
+      {id:'bot-en',name:'AlphaBot',paused:false}
+    ]
+    const fakeCli=async(...args)=>{
+      if(args[0]==='bot'&&args[1]==='list')return {bots}
+      if(args[0]==='bot'&&args[1]==='chats')return {chats:[]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        if(id==='bot-zh')return {items:[{uid:'u-zh',number:15,title:'Check EN controls on ZH bot',status:'needs_you',owner:{botId:'bot-zh',name:'测试助手'},updatedAt:200}]}
+        if(id==='bot-en')return {items:[{uid:'u-en',number:16,title:'核对英文机器人中文界面',status:'in_progress',owner:{botId:'bot-en',name:'AlphaBot'},updatedAt:200}]}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:fakeCli,log:()=>{},err:()=>{},write:()=>{}}
+    // 1. Complete English scan of Chinese-named bot -> MUST pin lang="en" and mount(..., true)
+    const enOnZhBot=await main(['scope','--bot','bot-zh','--en','--no-save'],io)
+    const enFile=enOnZhBot.output.match(/file="([^"]+)"/)[1]
+    const enHtml=readFileSync(join(home,enFile),'utf8')
+    assert(enHtml.startsWith('<!doctype html><html lang="en">'),'EN scan of ZH-named bot must pin html lang=en')
+    assert(enHtml.endsWith(',undefined,false,undefined,true)\\n</script></html>'),'EN scan of ZH-named bot must mount with en=true')
+    // 2. Complete Chinese scan of ASCII-named bot -> MUST pin lang="zh-CN" and mount(..., false)
+    const zhOnEnBot=await main(['scope','--bot','bot-en','--no-save'],io)
+    const zhFile=zhOnEnBot.output.match(/file="([^"]+)"/)[1]
+    const zhHtml=readFileSync(join(home,zhFile),'utf8')
+    assert(zhHtml.startsWith('<!doctype html><html lang="zh-CN">'),'ZH scan of ASCII-named bot must pin html lang=zh-CN')
+    assert(zhHtml.endsWith(',undefined,false,undefined,false)\\n</script></html>'),'ZH scan of ASCII-named bot must mount with en=false')
+  `)
+  // 3. Usual non-board render.mjs behavior (without --lang) stays unchanged
+  const scratch=mkdtempSync(join(tmpdir(),'render-locale-'))
+  t.after(()=>rmSync(scratch,{recursive:true,force:true}))
+  const runRender=(jsx,extra=[])=>execFileSync(process.execPath,['intelligent-ui/scripts/render.mjs','--reply','--compact',...extra],
+    {input:'~~~ui\n'+jsx+'\n~~~',encoding:'utf8',stdio:'pipe',env:{...process.env,ORCA_CHAT_SCRATCH_DIR:scratch}})
+  const enOut=runRender('<UI title="English Chart"><Text>Ok</Text></UI>')
+  assert(readFileSync(join(scratch,enOut.match(/file="([^"]+)"/)[1]),'utf8').startsWith('<!doctype html><html lang="en">'))
+  const zhOut=runRender('<UI title="中文图表"><Text>好</Text></UI>')
+  assert(readFileSync(join(scratch,zhOut.match(/file="([^"]+)"/)[1]),'utf8').startsWith('<!doctype html><html lang="zh-CN">'))
+  assert.throws(()=>runRender('<UI title="Test"><Text>Ok</Text></UI>',['--lang','fr']))
+})
+
+test('upgrade contract: stable 4.8.0 and previous 4.8.1-rc.1 -> 4.8.1-rc.2 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',t=>{
   // 1. Verify current manifest fingerprint is registered in deploy.mjs under current version
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
   assert.equal(skillPkg.version,manifestPkg.version)
   assert.equal(newer(manifestPkg.version,'4.8.0'),true,'Automatic upgrade recognizes candidate newer than 4.8.0')
+  assert.equal(newer(manifestPkg.version,'4.8.1-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.1')
   assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
   assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
   assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
@@ -585,34 +668,38 @@ test('upgrade contract: stable 4.8.0 -> 4.8.1-rc.1 -> next release recognition, 
   const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
   const deploySrc=readFileSync('deploy.mjs','utf8')
   assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+  assert(deploySrc.includes("'4.8.1-rc.1':'1eaff0f30f77e1a6d9dd17c39b32de588b83f20532fdcc7a1b4623acfab17f9f'"),'Previous candidate 4.8.1-rc.1 fingerprint preserved')
   assert(deploySrc.includes("'4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823'"),'Published 4.8.0 fingerprint preserved')
 
-  // 2. Stable 4.8.0 (from git bdd0ba6 if available, else fresh install) -> candidate -> restore & next-version recognition -> tamper refusal
-  const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'))
-  t.after(()=>rmSync(home,{recursive:true,force:true}))
-  const shared=join(home,'.agents','skills','intelligent-ui')
-  let seeded480=false
-  try{
-    execFileSync('git',['cat-file','-e','bdd0ba6:intelligent-ui/package.json'],{stdio:'ignore'})
-    for(const f of deployFiles){
-      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
-      const dest=join(shared,f)
-      mkdirSync(dirname(dest),{recursive:true})
-      writeFileSync(dest,bytes)
-    }
-    seeded480=true
-  }catch{}
-  if(seeded480){
-    assert.equal(deploy(home,'--upgrade'),'Installed V4')
-    assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v4.8.0','scripts','orca-boards.mjs')))
-    // Rollback from candidate to 4.8.0 backup works, then upgrading back to candidate works
-    assert.equal(deploy(home,'--restore-4.8.0'),'Restored V4.8.0')
-    assert.equal(deploy(home,'--upgrade'),'Installed V4')
-  }else{
-    assert.equal(deploy(home),'Installed V4')
+  // 2. Verify upgrades & rollbacks from BOTH published 4.8.0 (bdd0ba6) AND previous candidate 4.8.1-rc.1 (369eeae)
+  const seedFromGit=(ref,destDir)=>{
+    try{
+      execFileSync('git',['cat-file','-e',ref+':intelligent-ui/package.json'],{stdio:'ignore'})
+      for(const f of deployFiles){
+        const bytes=execFileSync('git',['show',ref+':intelligent-ui/'+f],{maxBuffer:16*1024*1024})
+        const dest=join(destDir,f)
+        mkdirSync(dirname(dest),{recursive:true})
+        writeFileSync(dest,bytes)
+      }
+      return true
+    }catch{return false}
   }
-  assert.equal(deploy(home,'--upgrade'),'Kept')
-  // Simulate a subsequent next release upgrading FROM this installed candidate
+  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1']]){
+    const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
+    t.after(()=>rmSync(home,{recursive:true,force:true}))
+    const shared=join(home,'.agents','skills','intelligent-ui')
+    if(seedFromGit(ref,shared)){
+      assert.equal(deploy(home,'--upgrade'),'Installed V4','Upgrades cleanly from '+ver)
+      assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v'+ver,'scripts','orca-boards.mjs')))
+      assert.equal(deploy(home,'--restore-'+ver),'Restored V'+ver,'Safe rollback to '+ver)
+      assert.equal(deploy(home,'--upgrade'),'Installed V4','Re-upgrades cleanly from '+ver)
+      assert.equal(deploy(home,'--upgrade'),'Kept')
+    }
+  }
+  // 3. Simulate a subsequent next release upgrading FROM this installed candidate
+  const home=mkdtempSync(join(tmpdir(),'boards-next-home-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  assert.equal(deploy(home),'Installed V4')
   const nextRepo=mkdtempSync(join(tmpdir(),'boards-next-'))
   t.after(()=>rmSync(nextRepo,{recursive:true,force:true}))
   for(const f of deployFiles){
@@ -627,7 +714,7 @@ test('upgrade contract: stable 4.8.0 -> 4.8.1-rc.1 -> next release recognition, 
     {cwd:nextRepo,encoding:'utf8'}).trim()
   assert.equal(nextRes,'Installed V4','Next release must recognize installed candidate and upgrade cleanly')
   assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v'+skillPkg.version,'scripts','orca-boards.mjs')))
-  // Tampering with installed skill files is refused
+  // 4. Tampering with installed skill files is refused
   const tamperHome=mkdtempSync(join(tmpdir(),'boards-tamper-'))
   t.after(()=>rmSync(tamperHome,{recursive:true,force:true}))
   assert.equal(deploy(tamperHome),'Installed V4')
