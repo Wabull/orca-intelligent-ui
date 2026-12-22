@@ -17,4 +17,6 @@ for(const file of files){
     copy('../intelligent-ui/'+file,file)
 }
 for(const file of ['jsx.md','jsx.en.md'])copy('../intelligent-ui/references/'+file,'skills/inline-figures/'+file)
+for(const file of files.filter(f=>f.startsWith('references/workspace-checkup/')))
+  copy('../intelligent-ui/'+file,'skills/inline-figures/'+file.slice('references/'.length))
 writeFileSync(new URL('figure.html',dest),html)

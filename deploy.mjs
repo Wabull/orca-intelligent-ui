@@ -15,8 +15,11 @@ const legacy={
 }
 const guide="references/use-cases"
 const intents=readdirSync(join(source,guide,"intents")).filter(f=>/^[a-z][a-z-]*\.md$/.test(f)).sort()
+const checkup="references/workspace-checkup"
+const checkupDocs=readdirSync(join(source,checkup)).filter(f=>/^(?:README|[a-z][a-z-]*)\.md$/.test(f)).sort()
 export const files=[...Object.keys(legacy),
   guide+"/README.md",...intents.map(f=>guide+"/intents/"+f),
+  ...checkupDocs.map(f=>checkup+"/"+f),
   ...readdirSync(join(source,'basic')).filter(f=>/^[a-z][a-z0-9-]{0,47}\.jsx$/.test(f)).sort().map(f=>'basic/'+f),
   'package.json','package-lock.json','references/jsx.md','references/jsx.en.md','references/reply.md',
   ...['compiler.mjs','export.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),

@@ -41,7 +41,7 @@ test('Antigravity discovers an inline resource with a plain-text fallback',()=>{
 test('only bundled components and restricted JSX can be rendered',()=>{
   const [list]=run([['tools/call',{name:'visual_list'}]])
   const catalog=JSON.parse(list.result.content[0].text)
-  assert.equal(catalog.length,20)
+  assert.equal(catalog.length,34)
   assert(catalog.every(item=>!item.params))
   const [match]=run([['tools/call',{name:'visual_list',arguments:{query:'checklist'}}]])
   assert.equal(JSON.parse(match.result.content[0].text)[0].params.checked,'none')

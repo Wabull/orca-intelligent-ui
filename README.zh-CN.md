@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-Orca 4.8.0 提供 [20 个基础组件](intelligent-ui/basic)。已发布的 DeepSeek Harness 4.5.0 和 Antigravity 0.1.1 包含 18 个。Orca 和 DeepSeek Harness 还提供 [10 个演示](examples) 和个人组件库。
+当前源码树提供 [34 个基础组件](intelligent-ui/basic)（Orca 4.8.0 已发布包包含 20 个，已发布的 DeepSeek Harness 4.5.0 和 Antigravity 0.1.1 包含 18 个）。Orca 和 DeepSeek Harness 还提供 [10 个演示](examples) 和个人组件库。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
@@ -46,11 +46,13 @@ Orca 4.8.0 提供 [20 个基础组件](intelligent-ui/basic)。已发布的 Deep
 
 4.5 新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。当前源码树（尚未打包进上述已发布版本）新增的 `task-tracker` 与 `team-tracker` 基础模板（基于 `<TaskTracker>`）提供单机器人与全团队任务进度快照，支持状态筛选、分布条、展开查看下一步与依据，以及团队成员筛选、总览、搜索与分页。图内操作只在当前页面生效，每项任务仅计一次，不能提交审批或修改外部任务。
 
+对于「给我看看我的工作区」等体检问题，[工作区检查指南](intelligent-ui/references/workspace-checkup/README.md)按理解与优化两区提供 14 个只读模板（`workspace-checkup` 及 13 个 `workspace-*` 视图）。
+
 ## 切换语言
 
 点击 Orca 侧边栏底部的「设置」，选择 **自动 / 中文 / English**。「自动」跟随 Orca，语言设置用于面板界面、使用帮助、控件、当前可用的基础预览和 **10 个内置示例**。
 
-Orca在同一设置页里提供 **单范围任务追踪** 和 **团队任务追踪** 两项独立设置，默认都开启。两项都开时有 20 个基础组件，关闭一项时有 19 个，两项都关闭时有 18 个。同机同用户的新版共享 Skill、CLI、MCP 及侧栏在新建和重编译时读取该设置。历史自包含图解可继续交互，导出仍使用原下载规则。选用模板前先查当前目录，所需模式关闭时可用普通列表。
+Orca在同一设置页里提供 **单范围任务追踪** 和 **团队任务追踪** 两项独立设置，默认都开启。两项都开时有 34 个基础组件，关闭一项时有 33 个，两项都关闭时有 32 个。同机同用户的新版共享 Skill、CLI、MCP 及侧栏在新建和重编译时读取该设置。历史自包含图解可继续交互，导出仍使用原下载规则。选用模板前先查当前目录，所需模式关闭时可用普通列表。
 
 三个插件均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
 

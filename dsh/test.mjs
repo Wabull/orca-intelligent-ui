@@ -179,7 +179,7 @@ test('offline basic pack, legacy aliases and shared personal templates stay sepa
   const run=(script,args,input)=>JSON.parse(execFileSync(process.execPath,[script,...args],{env,input,encoding:'utf8',stdio:'pipe'}))
   const basic=run(orca,['--list'])
   assert.deepEqual(run(dsh,['--list']),basic)
-  assert.equal(basic.length,20)
+  assert.equal(basic.length,34)
   for(const id of ['checklist','tabs','comparison','task-tracker','team-tracker'])assert(basic.some(item=>item.example.use===id))
   assert(basic.every(x=>x.tier==='basic'&&Object.keys(x.example.params).length))
   assert(basic.some(x=>x.example.use==='interval-relation'))

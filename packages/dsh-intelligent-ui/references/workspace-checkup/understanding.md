@@ -1,0 +1,269 @@
+# Workspace understanding views
+
+Six reusable native templates for answering who owns each step, which rules reached an agent, what breaks if a component is removed, what each agent is allowed to do, what completion evidence exists, and what changed since the last good run.
+
+All examples below use **fictional sample data**. Replace parameters with authorized read-only workspace findings and keep every unknown explicit.
+
+---
+
+## 1. Workflow hierarchy (`workspace-workflow-hierarchy`)
+
+**Use when** The user asks who reports to whom, who delegates, approves and delivers, or compares their intended workflow against how an agent interpreted and ran it.
+
+**Authorized read-only inputs**
+- Role/ownership definitions from authorized workspace docs or workflow configs (owner intent). Keep **Owner** approval authority explicitly distinct from **Release lead** coordination scope.
+- Agent prompt/plan summaries or handoff specs from the authorized session (agent interpretation).
+- Run logs, approval receipts, and delivery timestamps from the authorized task record (observed run).
+- If an approval receipt is absent, record `No receipt` and note that offline approval may still exist.
+
+**Computed vs caller fields**: `<Comparison>` computes `Changed X / Y` automatically from `diffRows`. Callers supply role labels (`ownerLabel`, `leadLabel`, `workerALabel`, `workerBLabel`), `laneRows`, `diffRows`, `handoffNodes`, `handoffEdges`, and `takeaway`.
+
+**Fictional sample call**
+
+```json
+{
+  "use": "workspace-workflow-hierarchy",
+  "params": {
+    "heading": "Workflow hierarchy",
+    "gapBadge": "Approval gap",
+    "scopeNote": "Compare owner intent, agent plan and observed run; owner approval stays distinct from release lead coordination",
+    "hierarchyLabel": "Reporting, delegation and approval structure (top to bottom)",
+    "ownerLabel": "Owner",
+    "ownerRole": "Approval authority",
+    "leadLabel": "Release lead",
+    "leadRole": "Coordinates scope (no approval)",
+    "workerALabel": "Editor agent",
+    "workerARole": "Drafts & checks",
+    "workerBLabel": "Publisher agent",
+    "workerBRole": "Packages & sends",
+    "lanesLabel": "Three-perspective step comparison",
+    "laneColumns": "View|Draft & check|Approval & send",
+    "laneRows": "Owner intent|Draft, run checks|Owner OK then publish;Agent plan|Draft, run checks|Auto-send on pass;Observed run|Drafted, checked|No receipt, sent",
+    "gapRow": 3,
+    "diffLabel": "Intent versus observed differences",
+    "diffColumns": "Step|Owner intent|Agent or run record",
+    "diffRows": "Drafting|Editor prepares|Editor prepares;Checks|Checks passed|Checks passed;Approval gate|Explicit owner OK|Auto-send assumed, no receipt;Send|Send after approval|Sent without receipt",
+    "handoffFold": "Expand: Handoff and approval sequence",
+    "handoffLabel": "Handoff sequence from scope to send",
+    "handoffNodes": "Owner|Release lead|Editor agent|Publisher agent",
+    "handoffEdges": "1>2:Set scope;2>3:Delegate draft;3>4:Pass checked draft;4>1:No approval request;4>4:Sent directly",
+    "takeaway": "Clarify approval rules before the next run. Release lead coordinates checks but does not approve on the owner's behalf; logs show no receipt, though offline confirmation remains possible."
+  }
+}
+```
+
+---
+
+## 2. Context audit (`workspace-context-audit`)
+
+**Use when** The user asks which Markdown instructions are duplicated, conflicting, missing, or never loaded, or which rules actually reached an agent.
+
+**Authorized read-only inputs**
+- Authorized Markdown instruction files (workspace/repo/folder guides, skill files) and their declared scope/precedence.
+- Session startup or context-load metadata (what was **Loaded** vs merely **Available** on disk).
+- Tool/read traces (what was **Read**).
+- Output verification evidence (whether a rule was **Applied** — never assume read implies applied; mark missing proof **Unknown**).
+
+**Computed vs caller fields**: Top badges update dynamically from numeric `conflictCount` and `unverifiedCount`; `<Comparison>` computes changed rows automatically. Callers supply the evidence counts (`availableCount`, `loadedCount`, `readCount`, `appliedCount`), `sourceRows`, `collisionRows`, and `takeaway`.
+
+**Fictional sample call**
+
+```json
+{
+  "use": "workspace-context-audit",
+  "params": {
+    "heading": "Context audit",
+    "conflictCount": 2,
+    "conflictSuffix": " conflicting rules",
+    "unverifiedCount": 1,
+    "unverifiedSuffix": " unknown evidence",
+    "availableLabel": "Available on disk",
+    "availableCount": 4,
+    "loadedLabel": "Loaded",
+    "loadedCount": 3,
+    "readLabel": "Read",
+    "readCount": 1,
+    "appliedLabel": "Verified applied",
+    "appliedCount": "0 (unknown)",
+    "ladderSteps": "Available on disk|Loaded in session|Read in trace|Applied in output",
+    "sourcesLabel": "Markdown sources, scope, precedence and evidence state",
+    "sourceColumns": "Source & status|Finding",
+    "sourceRows": "Team guide (P1) · Loaded|Owner OK before send;Repo notes (P2) · Read|Auto-send (conflicts);Local guide (P3) · Dup|Repeats approval rule;Release doc (P1) · Unknown|No load receipt;Archive doc (P4) · On disk|Available, not loaded",
+    "collisionRow": 2,
+    "collisionFold": "Expand: Conflicting rules side by side",
+    "collisionLabel": "Conflicting rule pair",
+    "collisionColumns": "Check|Team guide (P1)|Project notes (P2)",
+    "collisionRows": "Approval rule|Owner must approve before send|Auto-send when checks pass;Evidence|Loaded, application unverified|Read, application unverified;Scope|Global repos and tasks|Current repo",
+    "takeaway": "Confirm which rule governs this scope first. Presence on disk is only available, and a read receipt does not prove the rule was applied."
+  }
+}
+```
+
+---
+
+## 3. Dependency map (`workspace-dependency-map`)
+
+**Use when** The user asks what breaks if a tool, instruction, or agent is removed or changed.
+
+**Authorized read-only inputs**
+- Read-only plugin manifests, MCP server declarations, skill references, workflow configs, and script imports inside the authorized workspace.
+- Record each verified directional edge (`dependency > dependent:role`).
+- Count each shared dependency **once** in summary metrics; note unverified runtime or dynamic calls as **Unknown**.
+
+**Computed vs caller fields**: `dedicatedCount` is computed automatically as `max(0, uniqueCount - sharedCount)`; selecting any option highlights the node in `<Graph>` and row in `<Table>`. Callers supply `uniqueCount`, `sharedCount`, `impactedCount`, `nodes`, `edges`, and `impactRows`.
+
+**Fictional sample call**
+
+```json
+{
+  "use": "workspace-dependency-map",
+  "params": {
+    "heading": "Dependency map",
+    "sharedBadge": "Shared deps counted 1x",
+    "impactBadge": "Verify impact before removal",
+    "focusLabel": "Focus impact by component",
+    "focusOptions": "Validator|Team rules|Build agent|Release flow|Nightly report",
+    "graphLabel": "Directed arrows run from each dependency to affected workflows",
+    "nodes": "Validator|Team rules|Build agent|Release flow|Nightly report",
+    "edges": "1>3:Validate input;1>4:Pre-release check;1>5:Format check;2>3:Scope guard;2>4:Approval gate;3>4:Build artifact",
+    "uniqueLabel": "Unique deps",
+    "uniqueCount": 3,
+    "sharedLabel": "Shared (1x)",
+    "sharedCount": 2,
+    "dedicatedLabel": "Dedicated",
+    "impactedLabel": "Affected flows",
+    "impactedCount": 3,
+    "impactLabel": "Removal impact per component",
+    "impactColumns": "Item & kind|Uses|If removed",
+    "impactRows": "Check tool (Tool)|3 · Shared 1x|Build, release and nightly checks fail;Team rules (Guide)|2 · Shared 1x|Build and release lose approval guard;Build agent (Agent)|1 · Dedicated|Release lacks build artifact;Release flow (Flow)|0 · Leaf|Delivery pauses, nightly safe;Nightly report (Flow)|0 · Leaf|Daily digest stops, release safe",
+    "guardFold": "Expand: Deduplication and unknown dependency note",
+    "dedupNote": "Shared dependencies are counted once rather than multiplied by reference count. Runtime dynamic lookups cannot be confirmed from static files alone."
+  }
+}
+```
+
+---
+
+## 4. Permission map (`workspace-permission-map`)
+
+**Use when** The user asks which agents can read, write, publish, spend, or communicate externally.
+
+**Authorized read-only inputs**
+- Authorized agent profiles, tool allowlists, plugin capability manifests, and approval policies.
+- Record **Requested**, **Granted**, and **Status** per agent and action category (Read, Write, Publish, Spend, External comms).
+- Never assume an undocumented capability is denied or granted; label it **Unknown**. Never display secrets or credentials.
+
+**Computed vs caller fields**: `totalChecked` is computed automatically as `grantedCount + restrictedCount + unverifiedCount`, and the unknown-count badge updates dynamically from `unverifiedCount`. Callers supply matching counts for every row in `matrixRows`.
+
+**Fictional sample call**
+
+```json
+{
+  "use": "workspace-permission-map",
+  "params": {
+    "heading": "Permission map",
+    "riskBadge": "Review external & spend",
+    "unverifiedSuffix": " unknown",
+    "totalLabel": "Audited actions",
+    "grantedLabel": "Granted",
+    "grantedCount": 2,
+    "restrictedLabel": "Restricted or denied",
+    "restrictedCount": 3,
+    "unverifiedLabel": "Unknown state",
+    "unverifiedCount": 2,
+    "keyGranted": "Granted",
+    "keyRequested": "Restricted or approval needed",
+    "keyHighRisk": "High-impact action",
+    "keyUnverified": "Unknown (no proof)",
+    "matrixLabel": "Requested, granted and unknown permissions per agent and action",
+    "matrixColumns": "Agent & action|Request vs grant|Status",
+    "matrixRows": "Research · Read|Docs -> Read-only|Granted;Research · Write|None -> None|Not granted;Build · Write|Branch -> Branch|Granted;Build · Publish|Push tag -> None|Denied;Publisher · Publish|Draft -> Pending|Unknown;Publisher · External|Notice -> Draft only|Owner OK;Billing · Spend|Quota -> No record|Unknown",
+    "highlightRow": 6,
+    "checkFold": "Expand: Permission audit checklist (local only)",
+    "checkLabel": "Manual audit items",
+    "checkItems": "Confirm external comms require owner approval|Verify actual config for unknown permissions|Check for unused write scopes",
+    "checkChecked": "none",
+    "takeaway": "Text labels and color both mark granted, restricted, denied and unknown states. Checking items here is local and never alters real permissions."
+  }
+}
+```
+
+---
+
+## 5. Completion evidence (`workspace-completion-evidence`)
+
+**Use when** The user asks what "done" actually means for a deliverable and where verified proof stops.
+
+**Authorized read-only inputs**
+- Build checksums/logs, automated test results, deployment/version readbacks, and real user/device confirmation records inside the authorized task scope.
+- Never treat build, merge, or deploy alone as real user confirmation.
+
+**Computed vs caller fields**: The top progress badge (`{verifiedSteps} / 4`), gap-vs-complete badge, `<Band>` percentage bar, and `<Steps>` checkmarks all update automatically from numeric `verifiedSteps` (0–4). Callers supply stage descriptions, `evidenceRows`, and `takeaway`.
+
+**Fictional sample call**
+
+```json
+{
+  "use": "workspace-completion-evidence",
+  "params": {
+    "heading": "Completion evidence",
+    "gapBadge": "Live user proof missing",
+    "completeBadge": "All 4 stages verified",
+    "verifiedSuffix": " verified",
+    "verifiedSteps": 3,
+    "progressLabel": "Verified stages",
+    "stage1": "Built · Candidate digest verified",
+    "stage2": "Tests pass · Automated unit and regression checks green",
+    "stage3": "Deployed · Target environment version confirmed",
+    "stage4": "User confirmation · Exported file not yet opened on phone",
+    "evidenceLabel": "Promised outcome and evidence per stage",
+    "evidenceColumns": "Stage|Evidence|Verdict",
+    "evidenceRows": "Build|Log & checksum OK|Verified;Tests|Suite passed|Verified;Deploy|Health & version OK|Verified;User|No phone test yet|Missing",
+    "gapRow": 4,
+    "remainingFold": "Expand: Remaining checks (local only)",
+    "remainingLabel": "Missing proof items",
+    "remainingItems": "Open exported file on target device|Check layout and numbers for clipping|Record test time and result",
+    "remainingChecked": "none",
+    "takeaway": "Check the promised end-user result. The release is deployed, but opening the exported file on a phone remains unverified."
+  }
+}
+```
+
+---
+
+## 6. Last good run comparison (`workspace-run-diff`)
+
+**Use when** The user asks what changed since a task last succeeded.
+
+**Authorized read-only inputs**
+- Metadata snapshots from the last verified good run and the current run across **Model**, **Instructions**, **Tools**, **Permissions**, and **Input**.
+- Mark any dimension without a stored snapshot as **Unknown** rather than **Unchanged**.
+- Present differences without inferring root cause; recommend the smallest read-only isolating check first.
+
+**Computed vs caller fields**: `unchangedCount` is computed automatically as `max(0, checkedCount - changedCount - missingCount)`; the diff badge updates from `changedCount`, and `<Comparison>` computes `Changed X / Y` directly from `comparisonRows`.
+
+**Fictional sample call**
+
+```json
+{
+  "use": "workspace-run-diff",
+  "params": {
+    "heading": "Last good run diff",
+    "diffSuffix": " diffs · Cause uninferred",
+    "runPairNote": "Compare the last good run and current run of the same task",
+    "checkedLabel": "Dimensions checked",
+    "checkedCount": 5,
+    "changedLabel": "Differences found",
+    "changedCount": 3,
+    "unchangedLabel": "Unchanged",
+    "missingLabel": "Missing snapshots",
+    "missingCount": 0,
+    "comparisonLabel": "Model, instructions, tools, permissions and input comparison",
+    "comparisonColumns": "Dimension|Last good run|Current run",
+    "comparisonRows": "Model|Same model and effort|Same model and effort;Instructions|Approval rule in main guide|Approval rule moved to separate guide;Tools|Calendar connector v2.1|Calendar connector v2.2;Permissions|Calendar read/write|Calendar read-only;Input|Same sample event|Same sample event",
+    "nextFold": "Expand: Diagnostic order (without inferring cause)",
+    "nextBody": "Differences record observations, not proven root cause. Inspect the exact write error with permissions unchanged before editing instructions or tools.",
+    "takeaway": "Run the smallest isolating test before changing setup. Missing snapshots must be marked unknown."
+  }
+}
+```
