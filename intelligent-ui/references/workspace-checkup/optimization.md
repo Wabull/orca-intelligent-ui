@@ -63,7 +63,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - Convert every charted bar (`jobAStart`/`jobADur`, `jobBStart`/`jobBDur`, `jobCStart`/`jobCDur`) into one shared 24-hour base time zone before checking overlaps.
 - Read-only last-run logs and next scheduled timestamps; mark missing logs as **Unknown**.
 
-**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Each of the three lane slots supports three explicit states: **measured** (`0 <= start <= 24`, `0 <= dur <= 24`, including measured `dur: 0` idle), **known absent / empty slot** (`start: -2`, labeled `absentText`, never counted as `Unknown`), and **unknown / unmeasured** (`start: -1` or out-of-range, labeled `missingText`). Only measured lanes draw an idle background track and bars; every measured start and duration normalizes to **1-second integer precision** on a circular 24-hour clock (`86,400 s`) and compares as half-open `[start, end)` intervals with **exclusive ends**, using those exact normalized seconds for chart geometry, badge status, and explanation alike. The top badge names the actual measured lane count (`Measured lanes N: ...`) alongside `K / 3 Unknown` only when unknown lanes exist, so a 2-job schedule with an explicitly absent 3rd slot (`-2`) reports `Measured lanes 2: No overlap` with no unknown badge, while 2 colliding jobs + 1 unknown lane reports `Measured lanes 2: 1 h overlap` and `1 / 3 Unknown`. Adjacent schedules such as `6.1` for `0.2 h` beside `6.3` for `0.5 h` touch cleanly with `0` overlap, while genuine short overlaps `>= 1 s` (including `15 s` or `1 s` across midnight) stay distinct (`<0.01 h overlap`). If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the charted overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
+**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Each of the three lane slots supports three explicit states: **measured** (`0 <= start <= 24`, `0 <= dur <= 24`, including measured `dur: 0` idle), **known absent / empty slot** (`start: -2`, labeled `absentText`, never counted as `Unknown`), and **unknown / unmeasured** (`start: -1` or out-of-range, labeled `missingText`). Whenever fewer than all three lanes are measured — **including when zero durations are measured** — per-slot status badges explicitly display every slot's name and state (`Job A: Absent`, `Job B: Unknown`, etc.) so mixed absent/unknown arrangements such as `[-2, -1, -1]` and `[-1, -2, -1]` remain distinct. Only measured lanes draw an idle background track and bars; every measured start and duration normalizes to **1-second integer precision** on a circular 24-hour clock (`86,400 s`) and compares as half-open `[start, end)` intervals with **exclusive ends**, using those exact normalized seconds for chart geometry, badge status, and explanation alike. The top badge names the actual measured lane count (`Measured lanes N: ...`) alongside `K / 3 Unknown` only when unknown lanes exist, so a 2-job schedule with an explicitly absent 3rd slot (`-2`) reports `Measured lanes 2: No overlap` with no unknown badge, while 2 colliding jobs + 1 unknown lane reports `Measured lanes 2: 1 h overlap` and `1 / 3 Unknown`. Adjacent schedules such as `6.1` for `0.2 h` beside `6.3` for `0.5 h` touch cleanly with `0` overlap, while genuine short overlaps `>= 1 s` (including `15 s` or `1 s` across midnight) stay distinct (`<0.01 h overlap`). If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the charted overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
 
 **Isolated labeled example (fictional data)**
 
@@ -89,12 +89,12 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "jobCDur": 1,
     "hourUnit": " h",
     "kIdle": "Idle hours",
-    "timelineLabel": "24h schedule lanes (1-second precision with exclusive ends; distinguishes measured, absent and unknown lanes; overnight jobs wrap)",
+    "timelineLabel": "24-hour schedule lanes (measured, absent, and unknown jobs; overnight jobs wrap)",
     "showSchedule": 1,
     "scheduleColumns": "Job|Window & overlap|Last vs next",
     "scheduleRows": "Repo index|01:00-03:00 UTC+8 · 1h overlap|OK (42m) · Next 01:00;Dep scan|02:00-04:00 UTC+8 · 1h overlap|OK (14m wait) · Next 02:00;Snap sync|21:00 UTC (05:00+8) · None|Unknown · Next 05:00",
-    "tzFold": "Expand: Lane scope, 1-second boundary precision & overlap notes",
-    "tzNote": "Timeline and overlap badge cover only the measured lanes above (additional rows in the schedule table are outside this overlap calculation); measured schedules normalize to 1-second precision as half-open [start, end) intervals (touching boundaries have zero overlap, deduplicated overlaps >= 1 s stay positive), absent slots (-2) stay distinct from unknown lanes (-1), unmeasured lanes never appear idle, and overnight jobs wrap past 00:00."
+    "tzFold": "Expand: Schedule accounting note",
+    "tzNote": "The timeline and overlap badge cover only measured jobs above; absent and unknown slots are excluded and never shown as idle. Overnight jobs wrap past midnight."
   }
 }
 ```
@@ -274,8 +274,8 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "edges": "1>4:Unlocks merge;1>5:Unlocks docs;2>6:Allows send;3>7:Unlocks archive;1>6:Scope before notice",
     "emptyNote": "No decisions are currently waiting on the owner. When waiting items exist, their backlog and unlock graph appear here.",
     "backlogLabel": "Waiting decisions and downstream impact",
-    "backlogColumns": "Decision|Wait & owner|Unlocks|Status",
-    "backlogRows": "Approve scope|2d 4h · Owner|Merge, docs, notice|Waiting;Approve notice|1d 1h · Owner (drafted by lead)|Send notice|Blocked on scope;Pick archive policy|6h · Owner|Prune snapshots|Waiting (no due date)",
+    "backlogColumns": "Decision|Wait & status|Unlocks",
+    "backlogRows": "Approve scope|2d 4h · Owner · Waiting|Merge, docs, notice;Approve notice|1d 1h · Owner · Blocked on scope|Send notice;Pick archive policy|6h · Owner · Waiting|Prune snapshots",
     "noteFold": "Expand: Deduplication and approval boundary",
     "noteBody": "Blocked tasks are deduplicated (a task blocked by multiple decisions is counted once); the unlock graph appears only when verified links exist. Selecting an option only highlights its row and drawn node locally and never approves or updates tasks."
   }
@@ -293,7 +293,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - **Do not double-count shared caches** and **do not mix disk GB with process RAM GB** in reclaimable totals; keep unique disk, shared caches (1x), idle process RAM, and uncertain item count in separate metrics.
 - Always list **uncertainty** and concrete **preservation steps** (archive tags, quarantine, log export) before any human cleanup. Views perform **zero** deletions or process kills.
 
-**Computed vs caller fields**: All four numeric metrics (`uniqueDiskGb`, `sharedDiskGb`, `idleRamGb`, `uncertainCount`) default to `-1` (`Unknown`), and the candidate table and preservation checklist stay hidden until `showCandidates: 1` is passed with authorized `candidateRows`.
+**Computed vs caller fields**: All four numeric metrics (`uniqueDiskGb`, `sharedDiskGb`, `idleRamGb`, `uncertainCount`) default to `-1` (`Unknown`). The candidate table (`showCandidates`) and preservation checklist (`showChecklist`) are gated independently and default to `0`.
 
 **Isolated labeled example (fictional data)**
 
@@ -318,6 +318,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "candidateColumns": "Item & size|Status & age|Preserve first",
     "candidateRows": "Old branches (3) · 1.2 GB|[Uncertain] 47d ago|Check log & tag archive;Dup builds · 16.8 GB|Unused · 19d ago|Move to temp hold first;Shared cache · 14 GB (1x)|Shared · Yesterday|Count once, keep active;Idle index · 3.4 GB RAM|[Uncertain] Idle 11h|Check job & session first",
     "cautionRow": 4,
+    "showChecklist": 1,
     "preserveFold": "Expand: Pre-cleanup preservation checklist (local only)",
     "preserveLabel": "Preservation checks",
     "preserveItems": "Verify branches have no unmerged commits|Confirm shared cache is unused by active worktrees|Log idle process session before stopping",

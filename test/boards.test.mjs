@@ -69,6 +69,8 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
   assert.equal(configure('all','off'),'all=false')
   const config=()=>JSON.parse(readFileSync(join(home,'.agents/intelligent-ui/boards/settings.json')))
   assert(!config().save&&!config().orca&&!config().kanso)
+  deploy(home,'--upgrade',{preserveBoards:true})
+  assert(!config().save&&!config().orca&&!config().kanso)
   deploy(home,'--upgrade')
   assert(config().save&&config().orca&&config().kanso)
   const run=flags=>execFileSync(process.execPath,[script,'scope','--module','demo','--stdin',...flags],

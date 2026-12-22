@@ -64,7 +64,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Tool/read traces (what was **Read**).
 - Output verification evidence (whether a rule was **Applied** — never assume read implies applied; mark missing proof **Unknown**).
 
-**Computed vs caller fields**: All six counts (`conflictCount`, `unverifiedCount`, `availableCount`, `loadedCount`, `readCount`, `appliedCount`) are numeric and default to `-1` (`Unknown`). Badges appear only for supplied counts (`>= 0`), and the inventory table and conflict comparison fold stay hidden until `showSources: 1` is passed (with the conflict fold shown only when `conflictCount > 0`).
+**Computed vs caller fields**: All six counts (`conflictCount`, `unverifiedCount`, `availableCount`, `loadedCount`, `readCount`, `appliedCount`) are numeric and default to `-1` (`Unknown`). Badges appear only for supplied counts (`>= 0`). The inventory table (`showSources`) and conflict comparison fold (`showConflicts`) are gated independently and default to `0` (and the conflict fold stays hidden when `conflictCount === 0`), so showing observed sources never leaks placeholder conflict comparisons.
 
 **Isolated labeled example (fictional data)**
 
@@ -91,7 +91,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "sourcesLabel": "Markdown sources, scope, precedence and evidence state",
     "sourceColumns": "Source & status|Finding",
     "sourceRows": "Team guide (P1) · Loaded|Owner OK before send;Repo notes (P2) · Read|Auto-send (conflicts);Local guide (P3) · Dup|Repeats approval rule;Release doc (P1) · Unknown|No load receipt;Archive doc (P4) · On disk|Available, not loaded",
-    "collisionRow": 2,
+    "showConflicts": 1,
     "collisionFold": "Expand: Conflicting rules side by side",
     "collisionColumns": "Check|Team guide (P1)|Project notes (P2)",
     "collisionRows": "Approval rule|Owner must approve before send|Auto-send when checks pass;Evidence|Loaded, application unverified|Read, application unverified;Scope|Global repos and tasks|Current repo",
@@ -111,7 +111,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Record each verified directional edge (`dependency > dependent:role`).
 - Count each shared dependency **once** in summary metrics; note unverified runtime or dynamic calls as **Unknown**.
 
-**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `dedicatedCount` is computed as `uniqueCount - sharedCount` only when both counts are `>= 0` and `sharedCount <= uniqueCount` (otherwise `Unknown`). The focus selector, `<Graph>`, and impact `<Table>` stay hidden until `showGraph: 1` is passed with authorized `focusOptions`, `nodes`, `edges`, and `impactRows`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `dedicatedCount` is computed as `uniqueCount - sharedCount` only when both counts are `>= 0` and `sharedCount <= uniqueCount` (otherwise `Unknown`). The focus selector (`showFocus`), directed dependency `<Graph>` (`showGraph`), and removal impact `<Table>` (`showImpact`) are gated independently and default to `0`: a single observed tool with zero or unknown downstream callers can set `showImpact: 1` with `showGraph: 0` to display the real inventory row without emitting placeholder nodes or edges; include `"All components"` as index `0` in `focusOptions` when enabling `showFocus: 1`.
 
 **Isolated labeled example (fictional data)**
 
@@ -123,9 +123,11 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "sharedBadge": "Sample · Shared deps counted 1x",
     "impactBadge": "Verify impact before removal",
     "missingText": "Unknown",
+    "showFocus": 1,
     "showGraph": 1,
-    "focusLabel": "Focus impact by component",
-    "focusOptions": "Validator|Team rules|Build agent|Release flow|Nightly report",
+    "showImpact": 1,
+    "focusLabel": "Highlight component row and graph (if shown)",
+    "focusOptions": "All components|Validator|Team rules|Build agent|Release flow|Nightly report",
     "graphLabel": "Directed arrows run from each dependency to affected workflows",
     "nodes": "Validator|Team rules|Build agent|Release flow|Nightly report",
     "edges": "1>3:Validate input;1>4:Pre-release check;1>5:Format check;2>3:Scope guard;2>4:Approval gate;3>4:Build artifact",
@@ -137,10 +139,10 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "impactedLabel": "Affected flows",
     "impactedCount": 3,
     "impactLabel": "Removal impact per component",
-    "impactColumns": "Item & kind|Uses|If removed",
-    "impactRows": "Check tool (Tool)|3 · Shared 1x|Build, release and nightly checks fail;Team rules (Guide)|2 · Shared 1x|Build and release lose approval guard;Build agent (Agent)|1 · Dedicated|Release lacks build artifact;Release flow (Flow)|0 · Leaf|Delivery pauses, nightly safe;Nightly report (Flow)|0 · Leaf|Daily digest stops, release safe",
+    "impactColumns": "Component & uses|If removed",
+    "impactRows": "Check tool (Tool) · 3 uses (Shared 1x)|Build, release and nightly checks fail;Team rules (Guide) · 2 uses (Shared 1x)|Build and release lose approval guard;Build agent (Agent) · 1 use (Dedicated)|Release lacks build artifact;Release flow (Flow) · 0 uses (Leaf)|Delivery pauses, nightly safe;Nightly report (Flow) · 0 uses (Leaf)|Daily digest stops, release safe",
     "guardFold": "Expand: Deduplication and unknown dependency note",
-    "dedupNote": "Shared dependencies are counted once rather than multiplied by reference count. Runtime dynamic lookups cannot be confirmed from static files alone."
+    "dedupNote": "Shared dependencies are counted once rather than multiplied by reference count; the dependency graph appears only when verified links exist, and dynamic runtime lookups stay unknown."
   }
 }
 ```
@@ -156,7 +158,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Record **Requested**, **Granted**, and **Status** per agent and action category (Read, Write, Publish, Spend, External comms).
 - Never assume an undocumented capability is denied or granted; label it **Unknown**. Never display secrets or credentials.
 
-**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `totalChecked` is computed as `grantedCount + restrictedCount + unverifiedCount` only when all three counts are `>= 0` (otherwise `Unknown`). The permission table and local audit checklist stay hidden until `showMatrix: 1` is passed with authorized `matrixRows`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `totalChecked` is computed as `grantedCount + restrictedCount + unverifiedCount` only when all three counts are `>= 0` (otherwise `Unknown`). The permission table (`showMatrix`) and local audit checklist (`showChecklist`) are gated independently and default to `0`.
 
 **Isolated labeled example (fictional data)**
 
@@ -183,7 +185,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "matrixLabel": "Requested, granted and unknown permissions per agent and action",
     "matrixColumns": "Agent & action|Request vs grant|Status",
     "matrixRows": "Research · Read|Docs -> Read-only|Granted;Research · Write|None -> None|Not granted;Build · Write|Branch -> Branch|Granted;Build · Publish|Push tag -> None|Denied;Publisher · Publish|Draft -> Pending|Unknown;Publisher · External|Notice -> Draft only|Owner OK;Billing · Spend|Quota -> No record|Unknown",
-    "highlightRow": 6,
+    "showChecklist": 1,
     "checkFold": "Expand: Permission audit checklist (local only)",
     "checkItems": "Confirm external comms require owner approval|Verify actual config for unknown permissions|Check for unused write scopes",
     "checkChecked": "none",
@@ -202,7 +204,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Build checksums/logs, automated test results, deployment/version readbacks, and real user/device confirmation records inside the authorized task scope.
 - Never treat build, merge, or deploy alone as real user confirmation.
 
-**Computed vs caller fields**: Supply each stage's status independently with `stage1Verified`–`stage4Verified`: `1` = verified, `0` = verified missing/unverified, `-1` (or any other value) = `Unknown` (default). The progress `<Band>` and full completion badge appear only when all four stages have known status (`0` or `1`); partial or missing telemetry stays explicitly `Unknown`. The evidence table and remaining-checks checklist stay hidden until `showEvidence: 1` is passed with authorized `evidenceRows`.
+**Computed vs caller fields**: Supply each stage's status independently with `stage1Verified`–`stage4Verified`: `1` = verified, `0` = verified missing/unverified, `-1` (or any other value) = `Unknown` (default). The progress `<Band>` and full completion badge appear only when all four stages have known status (`0` or `1`); partial or missing telemetry stays explicitly `Unknown`. The evidence table (`showEvidence`) and remaining-checks checklist (`showChecklist`) are gated independently and default to `0`.
 
 **Isolated labeled example (fictional data)**
 
@@ -230,7 +232,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "evidenceLabel": "Promised outcome and evidence per stage",
     "evidenceColumns": "Stage|Evidence|Verdict",
     "evidenceRows": "Build|Log & checksum OK|Verified;Tests|Suite passed|Verified;Deploy|Health & version OK|Verified;User|No phone test yet|Missing",
-    "gapRow": 4,
+    "showChecklist": 1,
     "remainingFold": "Expand: Remaining checks (local only)",
     "remainingItems": "Open exported file on target device|Check layout and numbers for clipping|Record test time and result",
     "takeaway": "Check the promised end-user result. The release is deployed, but opening the exported file on a phone remains unverified."
@@ -250,7 +252,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - When **no dimension** has both snapshots (entirely unknown baseline), pass `changedCount: 0`, `unchangedCount: 0`, `missingCount` equal to the missing dimensions, `showDetails: 1`, and `missingRows` — `<Comparison>` stays hidden automatically while `noBaselineBadge`, `noVerifiedNote`, and the unknown-snapshot table render with zero filler rows.
 - Present differences without inferring root cause; recommend the smallest read-only isolating check first.
 
-**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `checkedCount` is computed only when `changedCount`, `unchangedCount`, and `missingCount` are all `>= 0` (otherwise `Unknown`). Partial verified tallies (for example, `unchangedCount: 1` with `changedCount: -1`, or `changedCount: 2` with `unchangedCount: -1`) keep the known tally and paired `<Comparison>` rows visible while keeping the omitted tally and total `Unknown` — `noBaselineBadge` and `noVerifiedNote` appear only when all three counts are `-1` or when both `changedCount` and `unchangedCount` are confirmed `0`. The unknown-snapshot `<Table>` appears when `showDetails: 1` and `missingCount > 0`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `checkedCount` is computed only when `changedCount`, `unchangedCount`, and `missingCount` are all `>= 0` (otherwise `Unknown`). Paired verified rows (`showComparison`) and missing-snapshot rows (`showMissing`) are gated independently and default to `0`, so supplying one never emits placeholder rows for the other. Partial verified tallies (for example, `unchangedCount: 1` with `changedCount: -1`, or `changedCount: 2` with `unchangedCount: -1`) keep the known tally and paired `<Comparison>` rows visible while leaving the omitted tally and total `Unknown` — `noBaselineBadge` and `noVerifiedNote` appear only when all counts are `-1` with `showComparison: 0` or when both `changedCount` and `unchangedCount` are confirmed `0`.
 
 **Isolated labeled example (fictional data)**
 
@@ -263,7 +265,6 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "noBaselineBadge": "No verified baseline · All unknown",
     "missingSuffix": " unknown snapshots",
     "missingText": "Unknown",
-    "runPairNote": "Sample data · Compare the last good run and current run; missing snapshots stay unknown",
     "checkedLabel": "Dimensions checked",
     "changedLabel": "Differences found",
     "changedCount": 3,
@@ -271,17 +272,18 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "unchangedCount": 2,
     "missingLabel": "Missing snapshots",
     "missingCount": 0,
-    "showDetails": 1,
+    "showComparison": 1,
     "comparisonLabel": "Verified dimensions (both snapshots present)",
     "comparisonColumns": "Dimension|Last good run|Current run",
     "comparisonRows": "Model|Same model and effort|Same model and effort;Instructions|Approval rule in main guide|Approval rule moved to separate guide;Tools|Calendar connector v2.1|Calendar connector v2.2;Permissions|Calendar read/write|Calendar read-only;Input|Same sample event|Same sample event",
     "noVerifiedNote": "No dimension has both snapshots, so Same/Different comparison is omitted; dimensions missing snapshots are listed separately as unknown.",
+    "showMissing": 0,
     "missingTableLabel": "Missing snapshots (marked unknown; excluded from Same/Different)",
     "missingColumns": "Dimension & state|Evidence gap",
     "missingRows": "No missing dimensions · Complete|All five core dimensions have both snapshots",
     "nextFold": "Expand: Diagnostic order (without inferring cause)",
     "nextBody": "Differences record observations, not proven root cause. Inspect the exact write error with permissions unchanged before editing instructions or tools.",
-    "takeaway": "Run the smallest isolating test before changing setup. Missing snapshots stay explicitly unknown outside Same/Different."
+    "takeaway": "Sample data · Compare the last good run and current run; run the smallest isolating test before changing setup. Missing snapshots stay explicitly unknown outside Same/Different."
   }
 }
 ```

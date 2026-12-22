@@ -11,8 +11,8 @@
   <Param name="waitingLabel" value="待负责人决定"/>
   <Param name="sectionOptions" value="理解工作区（6）|优化工作区（7）"/>
   <Param name="topicColumns" value="主题与问题|一句话结论"/>
-  <Param name="expandLabel" value="展开：按主题查看证据缺口与提问方式"/>
-  <Param name="uRows" value="协作层级 · 谁负责哪一步？|[未知] 未提供授权读数;指令审计 · 哪些规则生效？|[未知] 未提供授权读数;依赖影响 · 删掉会断什么？|[未知] 未提供授权读数;权限边界 · 谁能写或外发？|[未知] 未提供授权读数;完成证据 · 算真正完成吗？|[未知] 未提供授权读数;上次对照 · 相比成功变了啥？|[未知] 未提供授权读数"/>
+  <Param name="uRowsA" value="协作层级 · 谁负责哪一步？|[未知] 未提供授权读数;指令审计 · 哪些规则生效？|[未知] 未提供授权读数;依赖影响 · 删掉会断什么？|[未知] 未提供授权读数"/>
+  <Param name="uRowsB" value="权限边界 · 谁能写或外发？|[未知] 未提供授权读数;完成证据 · 算真正完成吗？|[未知] 未提供授权读数;上次对照 · 相比成功变了啥？|[未知] 未提供授权读数"/>
   <Param name="uNamesA" value="协作层级|指令审计|依赖影响"/>
   <Param name="uDetailsA" value="[workflow-hierarchy] 未知：尚未提供角色与审批回执。可问 Agent：「谁负责工作流的每一步？」;[context-audit] 未知：尚未提供规则加载与读取回执。可问 Agent：「哪些规则真正到达了 Agent？」;[dependency-map] 未知：尚未提供组件依赖清单。可问 Agent：「移除这个工具或规则会影响什么？」"/>
   <Param name="uNamesB" value="权限边界|完成证据|上次对照"/>
@@ -46,9 +46,10 @@
   </Show>
   <Tabs label={heading} options={sectionOptions}>
     <Stack>
-      <Table label="1–6" columns={topicColumns} rows={uRows}/>
-      <Fold label={expandLabel}>
-        <Choice bind="uGroup" label={expandLabel} options="1–3|4–6"/>
+      <Table label="1–3" columns={topicColumns} rows={uRowsA}/>
+      <Table label="4–6" columns={topicColumns} rows={uRowsB}/>
+      <Fold label="1–6 · 1–3 / 4–6">
+        <Choice bind="uGroup" label="1–6" options="1–3|4–6"/>
         <Show when={uGroup===0}>
           <Tabs label="1–3" options={uNamesA} panels={uDetailsA}/>
         </Show>
@@ -60,8 +61,8 @@
     <Stack>
       <Table label="1–4" columns={topicColumns} rows={oRowsA}/>
       <Table label="5–7" columns={topicColumns} rows={oRowsB}/>
-      <Fold label={expandLabel}>
-        <Choice bind="oGroup" label={expandLabel} options="1–4|5–7"/>
+      <Fold label="1–7 · 1–4 / 5–7">
+        <Choice bind="oGroup" label="1–7" options="1–4|5–7"/>
         <Show when={oGroup===0}>
           <Tabs label="1–4" options={oNamesA} panels={oDetailsA}/>
         </Show>

@@ -17,12 +17,12 @@
   <Param name="jobCDur" value={-1}/>
   <Param name="hourUnit" value=" 小时"/>
   <Param name="kIdle" value="空闲时段"/>
-  <Param name="timelineLabel" value="24 小时排程轨道（按 1 秒精度归一化并采用半开右边界；区分实测、无任务与未知轨道，跨午夜折返）"/>
+  <Param name="timelineLabel" value="24 小时排程轨道（区分已实测、无任务与未知轨道，跨午夜折返）"/>
   <Param name="showSchedule" value={0}/>
   <Param name="scheduleColumns" value="任务|窗口与重叠|上次与下次"/>
   <Param name="scheduleRows" value="未提供排程|未知|未知"/>
-  <Param name="tzFold" value="展开：轨道口径、1 秒精度边界与重叠说明"/>
-  <Param name="tzNote" value="时间轴与重叠徽章仅统计上方已实测轨道（表格中额外任务不计入此重叠）；实测排程按 1 秒精度归一化为 [起, 止) 半开区间（首尾相接不计重叠，≥1 秒正重叠保留并去重），显式空槽位（-2）标为无任务，未实测轨道（-1）标为未知且不显示为空闲，跨午夜任务自动折返。"/>
+  <Param name="tzFold" value="展开：排程口径说明"/>
+  <Param name="tzNote" value="时间轴与重叠徽章仅统计上方已实测任务；无任务和未知轨道不计入重叠，也不显示为空闲。跨午夜任务自动折返。"/>
   <Let name="isAbsA" value={jobAStart===-2?1:0}/>
   <Let name="isAbsB" value={jobBStart===-2?1:0}/>
   <Let name="isAbsC" value={jobCStart===-2?1:0}/>
@@ -72,12 +72,14 @@
       <Key mark="empty" label={kIdle}/>
     </Legend>
   </Show>
-  <Show when={anyLane>0&&allLanes===0}>
+  <Show when={allLanes===0}>
     <Row>
       <Badge color={hasA?1:(isAbsA?5:4)}>{hasA?jobALabel:(isAbsA?jobALabel+": "+absentText:jobALabel+": "+missingText)}</Badge>
       <Badge color={hasB?2:(isAbsB?5:4)}>{hasB?jobBLabel:(isAbsB?jobBLabel+": "+absentText:jobBLabel+": "+missingText)}</Badge>
       <Badge color={hasC?3:(isAbsC?5:4)}>{hasC?jobCLabel:(isAbsC?jobCLabel+": "+absentText:jobCLabel+": "+missingText)}</Badge>
     </Row>
+  </Show>
+  <Show when={anyLane>0&&allLanes===0}>
     <Legend>
       <Key mark="empty" label={kIdle}/>
     </Legend>
@@ -116,7 +118,9 @@
   <Show when={showSchedule>0}>
     <Table label={heading} columns={scheduleColumns} rows={scheduleRows} filter/>
   </Show>
-  <Fold label={tzFold}>
-    <Text>{tzNote}</Text>
-  </Fold>
+  <Show when={anyLane>0}>
+    <Fold label={tzFold}>
+      <Text>{tzNote}</Text>
+    </Fold>
+  </Show>
 </UI>

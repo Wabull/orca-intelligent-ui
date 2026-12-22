@@ -315,8 +315,8 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       waitingLabel: 'Waiting on owner',
       sectionOptions: 'Understanding (6)|Optimization (7)',
       topicColumns: 'Topic & question|One-line outcome',
-      expandLabel: 'Expand staging topic: gap & follow-up question',
-      uRows: 'Hierarchy · Who owns steps?|[Clear] Owner signs off every staging release;Context · Rules loaded?|[Issue] 1 stale local override in staging;Dependencies · Shared tools?|[Clear] Dedicated staging tooling only;Permissions · Scopes?|[Unknown] Deploy token scope unverified;Completion · Proof?|[Clear] All 4 staging stages verified;Run diff · Changes?|[Clear] Identical to last green staging run',
+      uRowsA: 'Hierarchy · Who owns steps?|[Clear] Owner signs off every staging release;Context · Rules loaded?|[Issue] 1 stale local override in staging;Dependencies · Shared tools?|[Clear] Dedicated staging tooling only',
+      uRowsB: 'Permissions · Scopes?|[Unknown] Deploy token scope unverified;Completion · Proof?|[Clear] All 4 staging stages verified;Run diff · Changes?|[Clear] Identical to last green staging run',
       uNamesA: 'Hierarchy|Context|Dependencies',
       uDetailsA: '[workflow-hierarchy] Clear: Owner approval receipt logged. Ask: "Who owns staging steps?";[context-audit] Issue: 1 stale local override found. Ask: "Which staging rules loaded?";[dependency-map] Clear: No shared runtime risk found. Ask: "What staging tools are shared?"',
       uNamesB: 'Permissions|Completion|Run diff',
@@ -401,7 +401,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       sourcesLabel: 'Staging Markdown guides and evidence state',
       sourceColumns: 'Source & status|Finding',
       sourceRows: 'Root guide (Repo P1) · Applied|Owner sign-off followed;CI guide (Repo P2) · Applied|Lint check followed;Legacy guide (Dir P3) · Unknown|No load trace',
-      collisionRow: 0,
+      showConflicts: 0,
       takeaway: 'Zero conflicts found across loaded guides; legacy guide load status remains unknown.'
     }))
     const vis = visibleText(m)
@@ -416,9 +416,11 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       sharedBadge: 'Shared deps counted 1x',
       impactBadge: 'Check before removal',
       missingText: 'Unknown',
+      showFocus: 1,
       showGraph: 1,
-      focusLabel: 'Focus component',
-      focusOptions: 'Linter|Signer|Builder|Deploy',
+      showImpact: 1,
+      focusLabel: 'Highlight component row and graph (if shown)',
+      focusOptions: 'All components|Linter|Signer|Builder|Deploy',
       graphLabel: 'Directed dependencies across minimal pipeline',
       nodes: 'Linter|Signer|Builder|Deploy',
       edges: '1>3:Lint;2>4:Sign;3>4:Artifact',
@@ -430,8 +432,8 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       impactedLabel: 'Affected flows',
       impactedCount: 2,
       impactLabel: 'Removal impact per pipeline component',
-      impactColumns: 'Item & kind|Uses|If removed',
-      impactRows: 'Linter (Tool)|1 · Dedicated|Builder skips lint;Signer (Tool)|1 · Dedicated|Deploy unsigned;Builder (Agent)|1 · Dedicated|No artifact;Deploy (Flow)|0 · Leaf|Publish pauses',
+      impactColumns: 'Component & uses|If removed',
+      impactRows: 'Linter (Tool) · 1 use (Dedicated)|Builder skips lint;Signer (Tool) · 1 use (Dedicated)|Deploy unsigned;Builder (Agent) · 1 use (Dedicated)|No artifact;Deploy (Flow) · 0 uses (Leaf)|Publish pauses',
       guardFold: 'Expand: Static pipeline scope note',
       dedupNote: 'Each tool is dedicated to one downstream stage; runtime plugins were not inspected.'
     }))
@@ -480,7 +482,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       matrixLabel: 'Sandbox permission audit',
       matrixColumns: 'Agent & action|Request vs grant|Status',
       matrixRows: 'Reader · Read|Docs -> Docs|Granted;Builder · Write|Branch -> Branch|Granted;Tester · Read|Fixtures -> Fixtures|Granted;Linter · Read|Src -> Src|Granted;Packager · Write|Dist -> Dist|Granted;Deployer · Publish|Prod -> None|Denied',
-      highlightRow: 6,
+      showChecklist: 1,
       checkFold: 'Expand: Sandbox audit checklist',
       checkItems: 'Confirm prod publish stays denied|Verify branch write isolation',
       checkChecked: 'none',
@@ -512,7 +514,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       evidenceLabel: 'Recorded proof for every release stage',
       evidenceColumns: 'Stage|Evidence|Verdict',
       evidenceRows: 'Build|Package checksum OK|Verified;Tests|Suite passed|Verified;Deploy|Prod health OK|Verified;User|Phone check at 14:05|Verified',
-      gapRow: 0,
+      showChecklist: 1,
       remainingFold: 'Expand: Post-release archive checks',
       remainingItems: 'Save phone screenshot to release folder|Link checksum in changelog',
       takeaway: 'All four release stages including real phone verification have recorded proof.'
@@ -533,7 +535,6 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       noBaselineBadge: 'No verified baseline · All unknown',
       missingSuffix: ' unknown snapshots',
       missingText: 'Unknown',
-      runPairNote: 'Compare nightly build #41 and #42; missing dimensions stay unknown',
       checkedLabel: 'Dimensions checked',
       changedLabel: 'Differences found',
       changedCount: 1,
@@ -541,10 +542,11 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       unchangedCount: 3,
       missingLabel: 'Missing snapshots',
       missingCount: 2,
-      showDetails: 1,
+      showComparison: 1,
       comparisonLabel: 'Verified dimensions (both snapshots recorded)',
       comparisonColumns: 'Dimension|Build #41|Build #42',
       comparisonRows: 'Model|Same model|Same model;Instructions|Same guide|Same guide;Tools|Packager v1.4|Packager v1.5;Input|Same fixture|Same fixture',
+      showMissing: 1,
       missingTableLabel: 'Missing snapshots (marked unknown; excluded from Same/Different)',
       missingColumns: 'Dimension & state|Evidence gap',
       missingRows: 'Permissions · Unknown|Build #41 lacked permission snapshot;Environment · Unknown|Runner image digest missing in build #42',
@@ -744,8 +746,8 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       nodes: 'Approve tag|Publish zip|Post changelog',
       edges: '1>2:Allows zip;1>3:Allows notes',
       backlogLabel: 'Single waiting release decision',
-      backlogColumns: 'Decision|Wait & owner|Unlocks|Status',
-      backlogRows: 'Approve tag|3h · Owner|Publish zip, changelog|Waiting',
+      backlogColumns: 'Decision|Wait & status|Unlocks',
+      backlogRows: 'Approve tag|3h · Owner · Waiting|Publish zip, changelog',
       noteFold: 'Expand: Single-decision boundary',
       noteBody: 'Selecting an option only highlights its node and table row locally and never approves.'
     }))
@@ -773,6 +775,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       candidateColumns: 'Item & size|Status & age|Preserve first',
       candidateRows: 'Old dist zips · 6.5 GB|Unused · 30d ago|Archive checksum list first;Shared npm cache · 20 GB (1x)|Shared · Active|Count once, keep active;Idle watcher · 0.8 GB RAM|[Uncertain] Idle 4h|Check active terminal first',
       cautionRow: 3,
+      showChecklist: 1,
       preserveFold: 'Expand: Monthly preservation checks',
       preserveLabel: 'Preservation checks',
       preserveItems: 'Record checksums before removing old zips|Verify watcher has no open build',
@@ -904,12 +907,12 @@ test('regression: overnight automation timeline wraps across midnight, deduplica
 
   // 7. 0, 1, 2 (no overlap), 2 (confirmed collision), explicit absent (-2), real idle (0h dur), and 15-second overlaps
   {
-    // 0 known lanes: diagram hidden, 3 / 3 Unknown
+    // 0 known lanes: diagram hidden, 3 / 3 Unknown, AND named slot badges visible!
     const z = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Zero measured lanes', overlapPrefix: 'Measured lanes ', missingText: 'Unknown'
     }))
     assert(visibleText(z).includes('Measured lanes 0: Unknown') && visibleText(z).includes('3 / 3 Unknown'))
-    assert.equal(descendants(z).filter(n => n.className === 'show')[3].hidden, true, 'Diagram must stay hidden when 0 lanes are measured')
+    assert.equal(descendants(z).filter(n => n.className === 'show')[4].hidden, true, 'Diagram must stay hidden when 0 lanes are measured')
 
     // 1 known lane: ONLY 1 idle track (width=336), lanes B & C explicitly marked Unknown (never idle)
     const one = mountHtml(render(load('basic:workspace-automation-timeline'), {
@@ -1011,7 +1014,7 @@ test('regression: decision backlog supports 1 real decision with or without link
       focusOptions: 'All decisions|Approve tag',
       nodes: 'Approve tag|Publish zip|Post changelog',
       edges: '1>2:Allows zip;1>3:Allows notes',
-      backlogRows: 'Approve tag|3h · Owner|Publish zip, changelog|Waiting'
+      backlogRows: 'Approve tag|3h · Owner · Waiting|Publish zip, changelog'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
     assert.equal(shows[0].hidden, false, 'Choice visible')
@@ -1037,7 +1040,7 @@ test('regression: decision backlog supports 1 real decision with or without link
       oldestWait: '2h',
       showDetails: 1,
       focusOptions: 'All decisions|Approve policy',
-      backlogRows: 'Approve policy|2h · Owner|None verified|Waiting'
+      backlogRows: 'Approve policy|2h · Owner · Waiting|None verified'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
     assert.equal(shows[0].hidden, false, 'Choice selector must remain usable without graph')
@@ -1061,7 +1064,7 @@ test('regression: decision backlog supports 1 real decision with or without link
       oldestWait: 'Unknown',
       showDetails: 1,
       focusOptions: 'All decisions|Confirm retention',
-      backlogRows: 'Confirm retention|Unknown · Owner|Unknown|Waiting'
+      backlogRows: 'Confirm retention|Unknown · Owner · Waiting|Unknown'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
     assert.equal(shows[0].hidden, false)
@@ -1122,8 +1125,8 @@ test('regression: completion evidence drives each stage independently across gap
       stage4: 'User confirmation · Pending device check',
       stage4Verified: 0,
       showEvidence: 1,
-      evidenceRows: 'Build|Checksum matched|Verified;Tests|No test receipt|Missing;Deploy|Version readback OK|Verified;User|Not opened yet|Pending',
-      gapRow: 2
+      showChecklist: 1,
+      evidenceRows: 'Build|Checksum matched|Verified;Tests|No test receipt|Missing;Deploy|Version readback OK|Verified;User|Not opened yet|Pending'
     }))
     const vis = visibleText(m)
     assert(vis.includes('Intermediate & user proof missing') && vis.includes('2 / 4 verified') && vis.includes('50%'))
@@ -1144,6 +1147,7 @@ test('regression: completion evidence drives each stage independently across gap
       verifiedTag: '✓ Verified',
       unverifiedTag: 'Unverified',
       verifiedSuffix: ' verified',
+      showChecklist: 1,
       stage1Verified: 0, stage2Verified: 1, stage3Verified: 0, stage4Verified: 1
     }))
     const items = descendants(m).filter(n => n.tag === 'li')
@@ -1184,16 +1188,16 @@ test('regression: completion evidence drives each stage independently across gap
 
 test('regression: run diff handles default unknown, partial tallies in both directions, mixed missing rows, unknown baseline, and zero verified rows without filler', () => {
   // Show order in workspace-run-diff: [0..5] badge shows, [6] Comparison, [7] noVerifiedNote Box, [8] missing Table
-  // 1. Default report (all -1, showDetails=0): Comparison & unknown table hidden, no-verified box visible
+  // 1. Default report (all -1, showComparison=0, showMissing=0): Comparison & unknown table hidden, no-verified box visible
   {
     const m = mountHtml(render(load('basic:workspace-run-diff')))
     const shows = descendants(m).filter(n => n.className === 'show')
     assert.equal(shows[6].hidden, true, 'Comparison must be hidden by default')
     assert.equal(shows[7].hidden, false, 'No-verified box visible by default')
-    assert.equal(shows[8].hidden, true, 'Unknown table hidden when showDetails=0')
+    assert.equal(shows[8].hidden, true, 'Unknown table hidden when showMissing=0')
   }
 
-  // 2. Mixed missing snapshots (1 changed, 2 unchanged, 2 missing, showDetails=1): 3 verified pairs + 2 unknown rows
+  // 2. Mixed missing snapshots (1 changed, 2 unchanged, 2 missing, showComparison=1, showMissing=1): 3 verified pairs + 2 unknown rows
   {
     const m = mountHtml(render(load('basic:workspace-run-diff'), {
       heading: 'Partial snapshot diff',
@@ -1204,8 +1208,9 @@ test('regression: run diff handles default unknown, partial tallies in both dire
       changedCount: 1,
       unchangedCount: 2,
       missingCount: 2,
-      showDetails: 1,
+      showComparison: 1,
       comparisonRows: 'Model|Same|Same;Tools|v1|v2;Input|Same|Same',
+      showMissing: 1,
       missingTableLabel: 'Missing snapshots (unknown)',
       missingColumns: 'Dimension & state|Evidence gap',
       missingRows: 'Permissions · Unknown|No previous permission snapshot;Instructions · Unknown|Current load trace missing'
@@ -1220,7 +1225,7 @@ test('regression: run diff handles default unknown, partial tallies in both dire
     assert(vis.includes('Changed 1 / 3') && vis.includes('Permissions · Unknown') && vis.includes('Instructions · Unknown') && vis.includes('2 unknown snapshots'))
   }
 
-  // 3. Entirely unknown baseline (0, 0, 5, showDetails=1, comparisonRows omitted — zero filler)
+  // 3. Entirely unknown baseline (0, 0, 5, showMissing=1, comparisonRows omitted — zero filler)
   {
     const m = mountHtml(render(load('basic:workspace-run-diff'), {
       heading: 'Unknown baseline diff',
@@ -1234,7 +1239,7 @@ test('regression: run diff handles default unknown, partial tallies in both dire
       unchangedCount: 0,
       missingLabel: 'Missing snapshots',
       missingCount: 5,
-      showDetails: 1,
+      showMissing: 1,
       noVerifiedNote: 'No dimension has both snapshots, so Same/Different comparison is omitted.',
       missingTableLabel: 'Missing snapshots',
       missingColumns: 'Dimension & state|Evidence gap',
@@ -1271,7 +1276,7 @@ test('regression: run diff handles default unknown, partial tallies in both dire
     const m = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
       heading: 'Partial unchanged tally',
       unchangedCount: 1,
-      showDetails: 1,
+      showComparison: 1,
       comparisonRows: 'Model|Same model|Same model'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
@@ -1287,7 +1292,7 @@ test('regression: run diff handles default unknown, partial tallies in both dire
     const m = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
       heading: 'Partial changed tally',
       changedCount: 2,
-      showDetails: 1,
+      showComparison: 1,
       comparisonRows: 'Tools|v1|v2;Permissions|RW|RO'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
@@ -1310,11 +1315,11 @@ test('regression: run diff handles default unknown, partial tallies in both dire
     const mo = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
       heading: 'Missing only',
       missingCount: 2,
-      showDetails: 1,
+      showMissing: 1,
       missingRows: 'Model · Unknown|Missing baseline;Tools · Unknown|Missing current'
     }, false, translateAst)))
     const moShows = descendants(mo).filter(n => n.className === 'show')
-    assert.equal(moShows[6].hidden, true, 'No placeholder comparison rows when neither changed nor unchanged > 0')
+    assert.equal(moShows[6].hidden, true, 'No placeholder comparison rows when showComparison=0')
     assert.equal(moShows[8].hidden, false, 'Missing table visible')
     const moVis = visibleText(mo)
     assert(moVis.includes('2 unknown snapshots') && moVis.includes('Model · Unknown') && !moVis.includes('No verified baseline'))
@@ -1326,8 +1331,9 @@ test('regression: run diff handles default unknown, partial tallies in both dire
       heading: 'Mixed partial diff',
       unchangedCount: 1,
       missingCount: 2,
-      showDetails: 1,
+      showComparison: 1,
       comparisonRows: 'Model|Same|Same',
+      showMissing: 1,
       missingRows: 'Tools · Unknown|No log;Permissions · Unknown|No log'
     }, false, translateAst)))
     const mxShows = descendants(mx).filter(n => n.className === 'show')
@@ -1837,8 +1843,8 @@ test('regression: workspace checkup restores per-topic selector, 13 topics in or
     confirmedLabel: 'Confirmed issues', unverifiedLabel: 'Unknown', clearLabel: 'Clear', waitingLabel: 'Waiting on owner',
     sectionOptions: 'Understanding (6)|Optimization (7)',
     topicColumns: 'Topic & question|One-line outcome',
-    expandLabel: 'Expand: Select topic for evidence gap & question',
-    uRows: 'Hierarchy · Who owns steps?|[Issue] No owner approval receipt;Context · Rules loaded?|[Issue] 2 conflicts and 1 dup;Dependencies · What breaks?|[Unknown] Dynamic calls unverified;Permissions · Scopes?|[Unknown] Publish & spend unverified;Completion · Proof?|[Clear] All 4 stages verified;Run diff · Changes?|[Clear] Baseline snapshots match',
+    uRowsA: 'Hierarchy · Who owns steps?|[Issue] No owner approval receipt;Context · Rules loaded?|[Issue] 2 conflicts and 1 dup;Dependencies · What breaks?|[Unknown] Dynamic calls unverified',
+    uRowsB: 'Permissions · Scopes?|[Unknown] Publish & spend unverified;Completion · Proof?|[Clear] All 4 stages verified;Run diff · Changes?|[Clear] Baseline snapshots match',
     uNamesA: 'Hierarchy|Context|Dependencies',
     uDetailsA: '[workflow-hierarchy] Issue: Separate release lead coordination from final owner approval. Ask: "Who owns each step?";[context-audit] Issue: Confirm governing scope precedence before editing guides. Ask: "Which rules reached the agent?";[dependency-map] Unknown: Static config cannot prove dynamic runtime calls. Ask: "What breaks if I remove this tool?"',
     uNamesB: 'Permissions|Completion|Run diff',
@@ -1911,20 +1917,22 @@ test('interactive controls update state locally without mutating external state'
 
   // 2. Dependency map Choice shifts focus across components
   const dep = mountHtml(render(load('basic:workspace-dependency-map'), {
+    showFocus: 1,
     showGraph: 1,
-    focusOptions: 'Validator|Team rules|Build agent|Release flow|Nightly report',
+    showImpact: 1,
+    focusOptions: 'All components|Validator|Team rules|Build agent|Release flow|Nightly report',
     nodes: 'Validator|Team rules|Build agent|Release flow|Nightly report',
     edges: '1>3:Validate;1>4:Check;2>4:Guard;3>4:Build;1>5:Format',
-    impactRows: 'Validator|3|Fails;Team rules|2|No guard;Build agent|1|No build;Release flow|0|Paused;Nightly|0|Stops'
+    impactRows: 'Validator · 3|Fails;Team rules · 2|No guard;Build agent · 1|No build;Release flow · 0|Paused;Nightly · 0|Stops'
   }))
   const choiceBtns = descendants(dep).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-  assert.equal(choiceBtns.length, 5)
+  assert.equal(choiceBtns.length, 6)
   choiceBtns[2].click()
   assert.equal(choiceBtns[2].attributes['aria-pressed'], 'true')
 
   // 3. Run diff comparison toggles Differences only
   const diff = mountHtml(render(load('basic:workspace-run-diff'), {
-    changedCount: 1, unchangedCount: 2, missingCount: 0, showDetails: 1,
+    changedCount: 1, unchangedCount: 2, missingCount: 0, showComparison: 1,
     comparisonRows: 'Model|Same|Same;Tools|v1|v2;Input|Same|Same'
   }))
   const diffBtn = descendants(diff).find(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
@@ -1933,7 +1941,7 @@ test('interactive controls update state locally without mutating external state'
   assert.equal(descendants(diff).filter(n => n.className === 'pair' && n.hidden).length, 2)
 
   // 4. Cleanup checklist tracks local checks and resets cleanly
-  const cleanup = mountHtml(render(load('basic:workspace-cleanup'), {showCandidates: 1}))
+  const cleanup = mountHtml(render(load('basic:workspace-cleanup'), {showCandidates: 1, showChecklist: 1}))
   const boxes = descendants(cleanup).filter(n => n.tag === 'input' && n.type === 'checkbox')
   assert.equal(boxes.length, 3)
   boxes[0].click()
@@ -1948,7 +1956,7 @@ test('edge cases: escaping, zero denominators, long permission labels, duplicate
   const xss = '</Text><script>alert("xss")</script><img src=x onerror=1>&"'
   const escapedHtml = render(load('basic:workspace-run-diff'), {
     heading: 'Escaping check',
-    changedCount: 1, unchangedCount: 1, missingCount: 0, showDetails: 1,
+    changedCount: 1, unchangedCount: 1, missingCount: 0, showComparison: 1,
     diffSuffix: xss,
     comparisonRows: 'Model|Same|Same;Tools|' + xss + '|Changed'
   })
@@ -2257,7 +2265,7 @@ test('supported CLI render path produces leak-free English with explicit caller 
 
   // Representative Chinese CLI output using defaults
   const zhOut = execFileSync(process.execPath, [renderer], {
-    input: JSON.stringify({ use: 'workspace-decision-backlog', params: { waitingCount: 1, blockedCount: 0, oldestWait: '2小时', showDetails: 1, focusOptions: '全部待决|确认发布范围', backlogRows: '确认发布范围|2小时 · 负责人|无已核实下游|待决定' } }),
+    input: JSON.stringify({ use: 'workspace-decision-backlog', params: { waitingCount: 1, blockedCount: 0, oldestWait: '2小时', showDetails: 1, focusOptions: '全部待决|确认发布范围', backlogRows: '确认发布范围|2小时 · 负责人 · 待决定|无已核实下游' } }),
     encoding: 'utf8',
     env: { ...process.env, ORCA_CHAT_SCRATCH_DIR: scratch }
   }).trim()
@@ -2265,4 +2273,437 @@ test('supported CLI render path produces leak-free English with explicit caller 
   assert(zhFile, 'CLI render failed for ZH decision backlog')
   const zhVis = visibleText(mountHtml(read(join(scratch, zhFile))))
   assert(zhVis.includes('1 项等待负责人') && zhVis.includes('确认发布范围') && !zhVis.includes('下游任务 A'))
+})
+
+test('regression (R8): workspace-checkup splits Understanding into uRowsA and uRowsB across 489-char sample, 517-char former failure, 511/512/513 boundaries, and dual long bilingual inputs', t => {
+  const src = load('basic:workspace-checkup')
+  assert.throws(() => compile(src, {uRows: 'A|B'}), /Unknown parameter uRows/)
+  assert.throws(() => compile(src, {expandLabel: 'Expand'}), /Unknown parameter expandLabel/)
+
+  // 1. Documented 489-char sample split cleanly across uRowsA (1-3) + uRowsB (4-6), plus exact 517-char former failure
+  const sampleCheckup = loadDocumentedSamples()['workspace-checkup'].params
+  const uRowsA489 = sampleCheckup.uRowsA
+  const uRowsB489 = sampleCheckup.uRowsB
+  assert.equal((uRowsA489 + ';' + uRowsB489).length, 489)
+  const uRowsB517 = uRowsB489 + ' on the staging release path'
+  assert.equal((uRowsA489 + ';' + uRowsB517).length, 517)
+
+  const m517 = mountHtml(render(src, {
+    heading: '517-char Understanding check',
+    uRowsA: uRowsA489,
+    uRowsB: uRowsB517
+  }))
+  const t517 = allText(m517)
+  assert(t517.includes('Hierarchy') && t517.includes('on the staging release path'))
+
+  // 2. Exact 511 / 512 / 513 length boundaries on BOTH uRowsA and uRowsB
+  const pad = (prefix, len) => prefix + 'x'.repeat(len - prefix.length)
+  for (const field of ['uRowsA', 'uRowsB']) {
+    const p511 = pad('Row|', 511)
+    const p512 = pad('Row|', 512)
+    const p513 = pad('Row|', 513)
+    assert.equal(p511.length, 511)
+    assert.equal(p512.length, 512)
+    assert.equal(p513.length, 513)
+    assert.doesNotThrow(() => compile(src, {[field]: p511}), `${field} length 511 must compile`)
+    assert.doesNotThrow(() => compile(src, {[field]: p512}), `${field} length 512 must compile`)
+    assert.throws(() => compile(src, {[field]: p513}), /Invalid parameter/, `${field} length 513 must be rejected`)
+  }
+
+  // 3. Simultaneous long English text (>900 chars in BOTH Understanding and Optimization) + save/reopen + all 13 selectors
+  const longUA = 'Hierarchy · Who actually owns each handoff and approval?|[Issue] Lead coordinates tasks across three worker sessions while final owner release receipt is still missing;Context · Which workspace rules reached the agent?|[Issue] Two conflicting guide rules and one duplicated skill rule remain unresolved;Dependencies · What breaks if a shared tool is removed?|[Unknown] Static manifest shows three links while dynamic script hooks remain unverified'
+  const longUB = 'Permissions · Which agents can publish, deploy, or spend?|[Unknown] Read-only scope confirmed for two agents while publish and billing permissions stay unverified;Completion · What proof backs each done claim?|[Issue] Build and unit test receipts exist while target deploy readback and user confirmation remain pending;Run diff · What changed since the previous passing run?|[Issue] Tool version and instruction set changed while one baseline snapshot is missing on the staging release path'
+  const longOA = 'Resources · Which apps use disk and RAM?|[Unknown] 58 GB shared cache counted once, 60 GB disk free, unassigned processes need review;Automation · What runs overnight?|[Issue] Two nightly jobs overlap by 1h across midnight in UTC;Work history · Where did hours go?|[Issue] 22% logged rework from spec drift while offline checks stay unlogged;Handoffs · Where did work wait?|[Issue] 45m queue wait before pickup, active review pending'
+  const longOB = 'Cost & pools · What used my premium pool?|[Unknown] 24.80 USD billed on standard pool while premium pool export is missing;Decisions · What waits on owner approval?|[Issue] Three pending owner decisions block four unique downstream tasks without due dates;Cleanup · What deserves safe review?|[Unknown] 18 GB unique duplicate builds estimated while three old branches need git log checks'
+  assert(longUA.length <= 512 && longUB.length <= 512 && (longUA + ';' + longUB).length > 800)
+  assert(longOA.length <= 512 && longOB.length <= 512 && (longOA + ';' + longOB).length > 750)
+
+  const scratch = mkdtempSync(join(tmpdir(), 'iui-ws-r8-checkup-'))
+  t.after(() => rmSync(scratch, {recursive: true, force: true}))
+  const enParams = {
+    heading: 'Dual long bilingual checkup',
+    scopeBadge: 'Read-only report · In-scope only, no actions',
+    confirmedCount: 7, unverifiedCount: 6, clearCount: 0, waitingCount: 3,
+    confirmedLabel: 'Confirmed issues', unverifiedLabel: 'Unknown', clearLabel: 'Clear', waitingLabel: 'Waiting on owner',
+    sectionOptions: 'Understanding (6)|Optimization (7)',
+    topicColumns: 'Topic & question|One-line outcome',
+    uRowsA: longUA, uRowsB: longUB,
+    uNamesA: 'Hierarchy|Context|Dependencies',
+    uDetailsA: '[workflow-hierarchy] Issue: Confirm owner sign-off receipt.;[context-audit] Issue: Resolve two rule conflicts.;[dependency-map] Unknown: Check dynamic script calls.',
+    uNamesB: 'Permissions|Completion|Run diff',
+    uDetailsB: '[permission-map] Unknown: Verify publish scope.;[completion-evidence] Issue: Collect deploy and user receipts.;[run-diff] Issue: Compare tool diff on staging.',
+    oRowsA: longOA, oRowsB: longOB,
+    oNamesA: 'Resources|Automation|Work history|Handoffs',
+    oDetailsA: '[resource-monitor] Unknown: Review unassigned RAM.;[automation-timeline] Issue: Stagger midnight overlap.;[work-history] Issue: Track rework separately.;[handoff-delays] Issue: Shorten pickup queue.',
+    oNamesB: 'Cost & pools|Decisions|Cleanup',
+    oDetailsB: '[cost-usage] Unknown: Export premium pool report.;[decision-backlog] Issue: Resolve oldest owner gate.;[cleanup] Unknown: Check old branch logs.'
+  }
+  // CLI EN render must have zero CJK leaks
+  const out = execFileSync(process.execPath, [renderer], {
+    input: JSON.stringify({use: 'workspace-checkup', params: enParams}),
+    encoding: 'utf8',
+    env: {...process.env, ORCA_CHAT_SCRATCH_DIR: scratch}
+  }).trim()
+  const file = out.match(/file="(ui-[a-f0-9-]+\.html)"/)?.[1]
+  assert(file)
+  const enHtml = read(join(scratch, file))
+  const m = mountHtml(enHtml)
+  assert.doesNotMatch(visibleText(m), /[\u3400-\u9fff]/, 'CLI EN checkup must have zero CJK leaks')
+  const full = allText(m)
+  assert(full.includes('staging release path') && full.includes('old branches need git log checks'))
+  // Exercise every single one of the 13 topic selectors across both sections
+  const folds = descendants(m).filter(n => n.tag === 'details')
+  const checkTopic = (fold, groupBtn, name, marker) => {
+    if (groupBtn) descendants(fold).find(b => b.tag === 'button' && b.textContent === groupBtn).click()
+    descendants(fold).find(b => b.tag === 'button' && b.textContent === name).click()
+    assert(visibleText(fold).includes(marker), `Selector ${name} failed to show ${marker}`)
+  }
+  checkTopic(folds[0], '1–3', 'Hierarchy', '[workflow-hierarchy]')
+  checkTopic(folds[0], null, 'Context', '[context-audit]')
+  checkTopic(folds[0], null, 'Dependencies', '[dependency-map]')
+  checkTopic(folds[0], '4–6', 'Permissions', '[permission-map]')
+  checkTopic(folds[0], null, 'Completion', '[completion-evidence]')
+  checkTopic(folds[0], null, 'Run diff', '[run-diff]')
+  descendants(m).find(b => b.tag === 'button' && b.textContent === 'Optimization (7)').click()
+  checkTopic(folds[1], '1–4', 'Resources', '[resource-monitor]')
+  checkTopic(folds[1], null, 'Automation', '[automation-timeline]')
+  checkTopic(folds[1], null, 'Work history', '[work-history]')
+  checkTopic(folds[1], null, 'Handoffs', '[handoff-delays]')
+  checkTopic(folds[1], '5–7', 'Cost & pools', '[cost-usage]')
+  checkTopic(folds[1], null, 'Decisions', '[decision-backlog]')
+  checkTopic(folds[1], null, 'Cleanup', '[cleanup]')
+
+  // 4. Simultaneous long Chinese Understanding + Optimization
+  const zhM = mountHtml(render(src, {
+    heading: '双分区较长中文工作区体检总览',
+    uRowsA: '层级 · 谁真正负责各步审批与执行？|[问题] 负责人协调三名执行者但缺少最终批准回执;上下文 · 哪些工作区规则真实进入模型？|[问题] 发现两处冲突规则与一处重复说明尚待确认;依赖 · 删除共享工具会实际中断哪些流程？|[未知] 静态清单可见三处依赖但动态脚本调用未核实',
+    uRowsB: '权限 · 哪些 Agent 具备发布、部署或计费权限？|[未知] 已确认只读范围但发布与账单权限缺乏直接配置回执;完成度 · 宣称完成背后有哪些直接证据？|[问题] 构建与单测已留痕但目标环境回读与用户验证仍缺失;差异 · 相比上次正常执行发生了什么变化？|[问题] 工具版本与指令集已变动且预发布链路缺少一项基线快照',
+    oRowsA: '资源 · 哪些本机进程与目录占用磁盘和内存？|[未知] 共享缓存 58 GB 仅计一次、磁盘剩余 60 GB，另有未归属进程;排程 · 夜间定时任务是否存在跨午夜重叠？|[问题] 两项夜间任务在 UTC 跨午夜重叠 1 小时;工时 · 本周实测工时如何分布？|[问题] 返工占 22%，离线核对不并入分母;交接 · 任务流转卡在哪一步？|[问题] 评审接手前排队 45 分钟',
+    oRowsB: '额度 · 高阶模型池与账单费用如何区分？|[未知] 标准池已出账 24.80 USD，高阶池缺少导出数据;待决 · 哪些事项在等待负责人拍板？|[问题] 3 项待决阻塞 4 个唯一任务;清理 · 哪些旧分支与构建产物值得核查？|[未知] 估算唯一磁盘 18 GB，旧分支需先核对提交历史'
+  }))
+  const zhAll = allText(zhM)
+  assert(zhAll.includes('预发布链路缺少一项基线快照') && zhAll.includes('旧分支需先核对提交历史'))
+})
+
+test('regression (R8): workspace-dependency-map decouples table, graph, and focus across missing, 1-tool linkless, table-only, graph-only, and linked states', () => {
+  const src = load('basic:workspace-dependency-map')
+
+  // 1. Default missing state (0/0/0): no placeholder table, graph, or choice
+  {
+    const m = mountHtml(renderCompiled(compile(src, {}, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows.length, 3)
+    assert.equal(shows[0].hidden, true, 'Choice hidden by default')
+    assert.equal(shows[1].hidden, true, 'Graph hidden by default')
+    assert.equal(shows[2].hidden, true, 'Impact table hidden by default')
+    const vis = visibleText(m)
+    assert(!vis.includes('Item A') && !vis.includes('Item B'))
+  }
+
+  // 2. Single observed tool with ZERO / UNKNOWN downstream links (showImpact=1, showGraph=0, showFocus=0)
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Single linkless tool inventory',
+      uniqueCount: 1,
+      sharedCount: 0,
+      showImpact: 1,
+      impactRows: 'formatter-cli · 0 verified uses|No verified downstream callers, dynamic hooks unverified'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, 'Choice stays hidden when showFocus=0')
+    assert.equal(shows[1].hidden, true, 'Graph stays hidden when showGraph=0')
+    assert.equal(shows[2].hidden, false, 'Real inventory row MUST be visible when showImpact=1')
+    const headers = descendants(descendants(m).find(n => n.tag === 'thead')).filter(n => n.tag === 'th').map(h => h.textContent)
+    assert.deepEqual(headers, ['Component & uses', 'If removed'])
+    const vis = visibleText(m)
+    assert(vis.includes('formatter-cli') && vis.includes('No verified downstream callers'))
+    assert(!vis.includes('Item A') && !vis.includes('Item B') && !vis.includes('→'), 'Zero placeholder nodes/edges allowed: ' + vis)
+  }
+
+  // 3. Table + Focus WITHOUT graph (showImpact=1, showFocus=1, showGraph=0)
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Inventory with focus selector only',
+      uniqueCount: 2,
+      sharedCount: 0,
+      showFocus: 1,
+      focusOptions: 'All components|formatter-cli|lint-hook',
+      showImpact: 1,
+      impactRows: 'formatter-cli · 0 verified uses|Static links none;lint-hook · Unknown|Dynamic invocation unverified'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false)
+    assert.equal(shows[1].hidden, true, 'Graph must stay hidden')
+    assert.equal(shows[2].hidden, false)
+    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+    assert.equal(btns.length, 3)
+    assert.equal(btns[0].textContent, 'All components')
+    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
+    assert.equal(rows[0].classList.has('selected'), false)
+    btns[1].click()
+    assert.equal(rows[0].classList.has('selected'), true)
+    assert.equal(rows[1].classList.has('selected'), false)
+    btns[2].click()
+    assert.equal(rows[1].classList.has('selected'), true)
+    assert(!visibleText(m).includes('Item A') && !visibleText(m).includes('Item B'))
+  }
+
+  // 4. Graph only (showGraph=1, showImpact=0, showFocus=0) + disconnected 3-node graph (1 edge only)
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Partial disconnected graph',
+      uniqueCount: 3,
+      sharedCount: 1,
+      showGraph: 1,
+      nodes: 'formatter-cli|build-step|standalone-audit',
+      edges: '1>2:Formats source'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, false)
+    assert.equal(shows[2].hidden, true, 'Impact table must stay hidden when showImpact=0')
+    const vis = visibleText(m)
+    assert(vis.includes('formatter-cli') && vis.includes('standalone-audit') && vis.includes('Formats source'))
+    assert(!vis.includes('Item A'))
+  }
+
+  // 5. Verified linked map (showFocus=1, showGraph=1, showImpact=1) with index-0 All components
+  {
+    const m = mountHtml(render(src, {
+      heading: 'Linked dependency map',
+      uniqueCount: 3,
+      sharedCount: 1,
+      showFocus: 1,
+      focusOptions: 'All components|Schema checker|Build worker|Release gate',
+      showGraph: 1,
+      nodes: 'Schema checker|Build worker|Release gate',
+      edges: '1>2:Checks input;2>3:Builds bundle',
+      showImpact: 1,
+      impactRows: 'Schema checker · 2 uses|Blocks build & release;Build worker · 1 use|Blocks release;Release gate · 0 uses|Final step'
+    }))
+    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+    assert.equal(btns.length, 4)
+    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
+    btns[1].click()
+    assert.equal(rows[0].classList.has('selected'), true)
+    btns[0].click()
+    assert.equal(rows[0].classList.has('selected'), false)
+  }
+
+  // 6. Invalid single-node or out-of-range graph edges are rejected cleanly by the compiler
+  assert.throws(() => compile(src, { heading: 'Solo node', showGraph: 1, nodes: 'Solo tool', edges: '1>1:Self' }), /Expected 2–12/)
+  assert.throws(() => compile(src, { heading: 'Out-of-range edge', showGraph: 1, nodes: 'Tool A|Tool B', edges: '1>99:Invalid target' }), /Use 1-based edges/)
+})
+
+test('regression (R8): workspace-automation-timeline covers all 27 measured/absent/unknown lane arrangements in EN and ZH', () => {
+  const src = load('basic:workspace-automation-timeline')
+  const states = [
+    { key: 'M', start: 2, dur: 1 },
+    { key: 'A', start: -2, dur: -2 },
+    { key: 'U', start: -1, dur: -1 }
+  ]
+  const names = ['Archive', 'Index', 'Digest']
+  const seenZeroMeasured = {}
+
+  for (const sA of states) {
+    for (const sB of states) {
+      for (const sC of states) {
+        const combo = `${sA.key}${sB.key}${sC.key}`
+        const params = {
+          heading: `Timeline ${combo}`,
+          jobALabel: names[0], jobAStart: sA.start, jobADur: sA.dur,
+          jobBLabel: names[1], jobBStart: sB.start, jobBDur: sB.dur,
+          jobCLabel: names[2], jobCStart: sC.start, jobCDur: sC.dur
+        }
+        const enM = mountHtml(renderCompiled(compile(src, params, false, translateAst)))
+        const zhM = mountHtml(render(src, params))
+        const enVis = visibleText(enM)
+        const zhVis = visibleText(zhM)
+
+        const list = [sA, sB, sC]
+        const measuredCount = list.filter(s => s.key === 'M').length
+        const unknownCount = list.filter(s => s.key === 'U').length
+
+        // Check every absent and unknown named slot badge is explicitly rendered (EVEN when measuredCount === 0!)
+        list.forEach((s, idx) => {
+          const n = names[idx]
+          if (s.key === 'A') {
+            assert(enVis.includes(`${n}: Absent`), `${combo} EN missing "${n}: Absent": ${enVis}`)
+            assert(zhVis.includes(`${n}: 无任务`), `${combo} ZH missing "${n}: 无任务": ${zhVis}`)
+          } else if (s.key === 'U') {
+            assert(enVis.includes(`${n}: Unknown`), `${combo} EN missing "${n}: Unknown": ${enVis}`)
+            assert(zhVis.includes(`${n}: 未知`), `${combo} ZH missing "${n}: 未知": ${zhVis}`)
+          } else {
+            assert(!enVis.includes(`${n}: Absent`) && !enVis.includes(`${n}: Unknown`), `${combo} EN measured slot ${n} falsely marked non-measured`)
+          }
+        })
+
+        // Diagram lane tracks count must equal measuredCount exactly
+        const enTracks = descendants(enM).filter(n => n.tag === 'rect' && n.attributes.width === '336')
+        assert.equal(enTracks.length, measuredCount, `${combo} expected ${measuredCount} visible tracks, got ${enTracks.length}`)
+        assert.equal(descendants(enM).filter(n => n.className === 'show').some(n => !n.hidden && descendants(n).some(c => c.tag === 'svg')), measuredCount > 0, `${combo} diagram visibility mismatch`)
+
+        if (unknownCount > 0) assert(enVis.includes(`${unknownCount} / 3 Unknown`), `${combo} EN missing unknown summary`)
+        else assert(!enVis.includes('/ 3 Unknown'), `${combo} EN unexpected unknown summary`)
+        // Zero-measured timelines show plain-language explanation ONCE (no duplicate Fold, no numeric sentinel codes or interval notation)
+        if (measuredCount === 0) {
+          seenZeroMeasured[combo] = enVis
+          assert.equal(enVis.split('Overnight jobs wrap past midnight.').length - 1, 1, `${combo} EN repeated tzNote`)
+          assert.equal(zhVis.split('跨午夜任务自动折返。').length - 1, 1, `${combo} ZH repeated tzNote`)
+          assert(!enVis.includes('(-2)') && !enVis.includes('(-1)') && !enVis.includes('[start, end)'), `${combo} EN leaked technical codes: ${enVis}`)
+          assert(!zhVis.includes('（-2）') && !zhVis.includes('（-1）') && !zhVis.includes('[起, 止)'), `${combo} ZH leaked technical codes: ${zhVis}`)
+        }
+      }
+    }
+  }
+
+  // Zero-measured mixed arrangements MUST all be pairwise distinct
+  const zeroKeys = ['AAU', 'AUA', 'UAA', 'AUU', 'UAU', 'UUA', 'AAA', 'UUU']
+  assert.equal(zeroKeys.length, 8)
+  for (let i = 0; i < zeroKeys.length; i++) {
+    for (let j = i + 1; j < zeroKeys.length; j++) {
+      assert.notEqual(seenZeroMeasured[zeroKeys[i]], seenZeroMeasured[zeroKeys[j]],
+        `Zero-measured combos ${zeroKeys[i]} and ${zeroKeys[j]} collapsed to identical text`)
+    }
+  }
+})
+
+test('regression (R8): independent section flags across all mixed-evidence views prevent placeholder leakage', () => {
+  // 1. workspace-context-audit: showSources vs showConflicts + legacy collisionRow rejected
+  {
+    const src = load('basic:workspace-context-audit')
+    assert.throws(() => compile(src, {collisionRow: 1}), /Unknown parameter collisionRow/)
+    const sOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Sources only', loadedCount: 2, conflictCount: 1,
+      showSources: 1, sourceRows: 'Root guide|Loaded · 10 KB;Team rules|Loaded · 4 KB'
+    }, false, translateAst)))
+    const sVis = visibleText(sOnly)
+    assert(sVis.includes('Root guide') && !sVis.includes('Rule A'))
+
+    const cOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Conflicts only', conflictCount: 1,
+      showConflicts: 1, collisionRows: 'Deploy rule|Global vs Repo|Repo overrides'
+    }, false, translateAst)))
+    const cVis = visibleText(cOnly)
+    assert(cVis.includes('Deploy rule') && !cVis.includes('Source A'))
+
+    // showConflicts=1 with conflictCount=0 must stay hidden
+    const cZero = mountHtml(renderCompiled(compile(src, {
+      heading: 'Zero conflicts', conflictCount: 0, showConflicts: 1
+    }, false, translateAst)))
+    assert(!visibleText(cZero).includes('Rule A'))
+  }
+
+  // 2. workspace-permission-map: showMatrix vs showChecklist + legacy highlightRow rejected
+  {
+    const src = load('basic:workspace-permission-map')
+    assert.throws(() => compile(src, {highlightRow: 1}), /Unknown parameter highlightRow/)
+    const mOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Matrix only', grantedCount: 1, restrictedCount: 0, unverifiedCount: 0,
+      showMatrix: 1, matrixRows: 'Doc bot|Read -> Read|Confirmed read-only'
+    }, false, translateAst)))
+    const mShows = descendants(mOnly).filter(n => n.className === 'show')
+    assert(visibleText(mOnly).includes('Doc bot') && mShows[1].hidden === false && mShows[2].hidden === true)
+
+    const kOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Checklist only',
+      showChecklist: 1, checkItems: 'Verify deploy token scope|Check billing alert cap'
+    }, false, translateAst)))
+    const kShows = descendants(kOnly).filter(n => n.className === 'show')
+    assert(visibleText(kOnly).includes('Verify deploy token scope') && kShows[1].hidden === true && kShows[2].hidden === false && !visibleText(kOnly).includes('No inventory'))
+  }
+
+  // 3. workspace-completion-evidence: showEvidence vs showChecklist + legacy gapRow rejected
+  {
+    const src = load('basic:workspace-completion-evidence')
+    assert.throws(() => compile(src, {gapRow: 1}), /Unknown parameter gapRow/)
+    const eOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Evidence table only', stage1Verified: 1, stage2Verified: 0,
+      showEvidence: 1, evidenceRows: 'Build|SHA verified|Verified'
+    }, false, translateAst)))
+    const eShows = descendants(eOnly).filter(n => n.className === 'show')
+    assert(visibleText(eOnly).includes('SHA verified') && eShows[3].hidden === false && eShows[4].hidden === true)
+
+    const sOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Checklist only', stage1Verified: 1, stage2Verified: 0, stage3Verified: 0, stage4Verified: 0,
+      showChecklist: 1, remainingItems: 'Confirm target deploy checksum|Verify user screen'
+    }, false, translateAst)))
+    const sShows = descendants(sOnly).filter(n => n.className === 'show')
+    assert(visibleText(sOnly).includes('Confirm target deploy checksum') && sShows[3].hidden === true && sShows[4].hidden === false)
+  }
+
+  // 4. workspace-run-diff: showComparison vs showMissing + (-1,-1,-1, showComparison=1) non-contradictory + legacy params rejected
+  {
+    const src = load('basic:workspace-run-diff')
+    assert.throws(() => compile(src, {showDetails: 1}), /Unknown parameter showDetails/)
+    assert.throws(() => compile(src, {runPairNote: 'x'}), /Unknown parameter runPairNote/)
+
+    const cmpOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Comparison without counts',
+      showComparison: 1,
+      comparisonRows: 'Model|v1|v2'
+    }, false, translateAst)))
+    const cmpVis = visibleText(cmpOnly)
+    assert(cmpVis.includes('Model') && cmpVis.includes('v2'))
+    assert(!cmpVis.includes('No verified baseline') && !cmpVis.includes('All unknown'), 'showComparison=1 must not contradict itself with all-unknown note: ' + cmpVis)
+    assert(!cmpVis.includes('Dimension A'))
+  }
+
+  // 5. workspace-cleanup: showCandidates vs showChecklist
+  {
+    const src = load('basic:workspace-cleanup')
+    const invOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Inventory only', uniqueDiskGb: 4,
+      showCandidates: 1, candidateRows: 'dist-old · 4 GB|Unused · 14d|Check tag first'
+    }, false, translateAst)))
+    const invShows = descendants(invOnly).filter(n => n.className === 'show')
+    assert(visibleText(invOnly).includes('dist-old') && invShows[0].hidden === false && invShows[1].hidden === true)
+
+    const chkOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Checklist only',
+      showChecklist: 1, preserveItems: 'Confirm release tag exists|Check running terminals'
+    }, false, translateAst)))
+    const chkShows = descendants(chkOnly).filter(n => n.className === 'show')
+    assert(visibleText(chkOnly).includes('Confirm release tag exists') && chkShows[0].hidden === true && chkShows[1].hidden === false && !visibleText(chkOnly).includes('Candidate A'))
+  }
+
+  // 6. workspace-decision-backlog: 3-column default header in EN and ZH
+  {
+    const src = load('basic:workspace-decision-backlog')
+    const enM = mountHtml(renderCompiled(compile(src, {
+      waitingCount: 1, blockedCount: 1, oldestWait: '2h', showDetails: 1,
+      focusOptions: 'All decisions|Approve patch',
+      backlogRows: 'Approve patch|2h · Owner · Waiting|Deploy hotfix'
+    }, false, translateAst)))
+    const enHeaders = descendants(descendants(enM).find(n => n.tag === 'thead')).filter(n => n.tag === 'th').map(h => h.textContent)
+    assert.deepEqual(enHeaders, ['Decision', 'Wait & status', 'Unlocks'])
+  }
+})
+
+test('systematic (R8): missing-one-input-at-a-time partial sweep across all 14 workspace views stays honest and leak-free', () => {
+  const partialCases = [
+    ['workspace-checkup', { heading: 'Partial checkup', confirmedCount: 2, unverifiedCount: -1, clearCount: 1, waitingCount: -1 }],
+    ['workspace-workflow-hierarchy', { heading: 'Partial hierarchy', showTopology: 1, topologyNodes: 'Owner|Worker', topologyEdges: '1>2:Assign' }],
+    ['workspace-context-audit', { heading: 'Partial audit', loadedCount: 4, unverifiedCount: -1, conflictCount: -1, showSources: 1, sourceRows: 'Guide|Loaded' }],
+    ['workspace-dependency-map', { heading: 'Partial deps', uniqueCount: 2, sharedCount: -1, showImpact: 1, impactRows: 'cli-tool · Unknown|Not checked' }],
+    ['workspace-permission-map', { heading: 'Partial perms', grantedCount: 1, restrictedCount: -1, unverifiedCount: 2 }],
+    ['workspace-completion-evidence', { heading: 'Partial completion', stage1Verified: 1, stage2Verified: -1, stage3Verified: 0, stage4Verified: -1, showChecklist: 1, stage1: 'Build ok' }],
+    ['workspace-run-diff', { heading: 'Partial diff', changedCount: 1, unchangedCount: -1, missingCount: -1, showComparison: 1, comparisonRows: 'Model|v1|v2' }],
+    ['workspace-resource-monitor', { heading: 'Partial resources', otherGb: -1, reposGb: 12, cacheGb: 4, freeGb: 40, memUsedGb: -1, memTotalGb: 32, cpuPct: 18 }],
+    ['workspace-automation-timeline', { heading: 'Partial timeline', jobALabel: 'Backup', jobAStart: -2, jobADur: -2, jobBLabel: 'Index', jobBStart: -1, jobBDur: -1, jobCLabel: 'Digest', jobCStart: -1, jobCDur: -1 }],
+    ['workspace-work-history', { heading: 'Partial history', buildHours: 4, verifyHours: 1, reviewHours: -1, reworkHours: 1 }],
+    ['workspace-handoff-delays', { heading: 'Partial handoff', draftMin: 10, queueMin: -1, reviewMin: 5, confirmMin: -1 }],
+    ['workspace-cost-usage', { heading: 'Partial cost', chargeValue: '12.50 USD', poolPct: -1, unpricedValue: '1 session' }],
+    ['workspace-decision-backlog', { heading: 'Partial backlog', waitingCount: -1, blockedCount: 2, oldestWait: 'Unknown', showDetails: 1, focusOptions: 'All decisions|Confirm policy', backlogRows: 'Confirm policy|Unknown · Owner · Waiting|2 tasks' }],
+    ['workspace-cleanup', { heading: 'Partial cleanup', uniqueDiskGb: 5, sharedDiskGb: -1, idleRamGb: -1, uncertainCount: 1, showCandidates: 1, candidateRows: 'tmp-build · 5 GB|Unused|Check logs' }]
+  ]
+  assert.equal(partialCases.length, 14)
+  for (const [id, params] of partialCases) {
+    const html = renderCompiled(compile(load('basic:' + id), params, false, translateAst))
+    const m = mountHtml(html)
+    const vis = visibleText(m)
+    assert(!/\bNaN\b/.test(vis) && !/\bundefined\b(?![\s,.;]*(?:and bars|shares))/.test(vis), `${id} rendered NaN/undefined: ${vis}`)
+    assert(!vis.includes('Item A') && !vis.includes('Source A') && !vis.includes('Candidate A') && !vis.includes('Actor A'), `${id} leaked placeholder: ${vis}`)
+    assert(vis.includes('Unknown') || id === 'workspace-workflow-hierarchy', `${id} must mark omitted metrics Unknown: ${vis}`)
+  }
 })

@@ -16,6 +16,7 @@
   <Param name="candidateColumns" value="候选项与大小|状态与活跃|清理前保留"/>
   <Param name="candidateRows" value="未提供候选|未知|先核对授权清单"/>
   <Param name="cautionRow" value={0}/>
+  <Param name="showChecklist" value={0}/>
   <Param name="preserveFold" value="展开：清理前保留核对清单（仅本地）"/>
   <Param name="preserveLabel" value="安全保留检查"/>
   <Param name="preserveItems" value="核对废弃分支无未保存提交或待审内容|确认共享缓存未被其他活跃工作树依赖|记录闲置进程对应会话并导出必要日志"/>
@@ -38,6 +39,8 @@
   </Grid>
   <Show when={showCandidates>0}>
     <Table label={candidatesLabel} columns={candidateColumns} rows={candidateRows} active={cautionRow} filter/>
+  </Show>
+  <Show when={showChecklist>0}>
     <Fold label={preserveFold}>
       <Checklist label={preserveLabel} items={preserveItems} checked={preserveChecked}/>
     </Fold>

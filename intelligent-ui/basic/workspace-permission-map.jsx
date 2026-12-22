@@ -18,7 +18,7 @@
   <Param name="matrixLabel" value="按 Agent 与操作区分请求权限、已授权限与未知权限"/>
   <Param name="matrixColumns" value="Agent 与操作|请求与已授范围|状态"/>
   <Param name="matrixRows" value="未提供清单|未知|未知"/>
-  <Param name="highlightRow" value={0}/>
+  <Param name="showChecklist" value={0}/>
   <Param name="checkFold" value="展开：权限核对清单（仅本地记录）"/>
   <Param name="checkItems" value="确认外发沟通需要负责人批准|核实未知权限对应的实际配置|检查是否存在多余写入范围"/>
   <Param name="checkChecked" value="none"/>
@@ -48,7 +48,9 @@
     <Key mark="empty" label={keyUnverified}/>
   </Legend>
   <Show when={showMatrix>0}>
-    <Table label={matrixLabel} columns={matrixColumns} rows={matrixRows} active={highlightRow} filter/>
+    <Table label={matrixLabel} columns={matrixColumns} rows={matrixRows} filter/>
+  </Show>
+  <Show when={showChecklist>0}>
     <Fold label={checkFold}>
       <Checklist label={checkFold} items={checkItems} checked={checkChecked}/>
     </Fold>

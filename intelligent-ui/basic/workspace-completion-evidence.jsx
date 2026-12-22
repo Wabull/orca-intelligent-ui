@@ -19,7 +19,7 @@
   <Param name="evidenceLabel" value="各阶段承诺结果与现有证据"/>
   <Param name="evidenceColumns" value="阶段与承诺|当前证据|判定"/>
   <Param name="evidenceRows" value="构建|未知|未知;测试|未知|未知;部署|未知|未知;用户验收|未知|未知"/>
-  <Param name="gapRow" value={0}/>
+  <Param name="showChecklist" value={0}/>
   <Param name="remainingFold" value="展开：剩余验收项（仅本地核对）"/>
   <Param name="remainingItems" value="核对构建产物与校验和|确认自动化测试结果|在目标环境与真实设备上验收"/>
   <Param name="takeaway" value="构建、测试与部署均不等于真实用户验收；未提供回执的阶段保持未知。"/>
@@ -65,7 +65,9 @@
     </Row>
   </Steps>
   <Show when={showEvidence>0}>
-    <Table label={evidenceLabel} columns={evidenceColumns} rows={evidenceRows} active={gapRow}/>
+    <Table label={evidenceLabel} columns={evidenceColumns} rows={evidenceRows}/>
+  </Show>
+  <Show when={showChecklist>0}>
     <Fold label={remainingFold}>
       <Checklist label={remainingFold} items={remainingItems} checked="none"/>
     </Fold>

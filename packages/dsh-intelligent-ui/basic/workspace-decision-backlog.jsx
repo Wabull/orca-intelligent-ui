@@ -19,8 +19,8 @@
   <Param name="edges" value="1>2:未知"/>
   <Param name="emptyNote" value="当前没有等待负责人拍板的事项。新增待决项后，将在此显示待决清单与下游关系图。"/>
   <Param name="backlogLabel" value="等待决策清单与下游影响"/>
-  <Param name="backlogColumns" value="待决事项|等待与决策人|解锁下游|状态"/>
-  <Param name="backlogRows" value="待决项 A|未知|未知|未知"/>
+  <Param name="backlogColumns" value="待决事项|等待与状态|解锁下游"/>
+  <Param name="backlogRows" value="待决项 A|未知|未知"/>
   <Param name="noteFold" value="展开：去重口径与审批边界说明"/>
   <Param name="noteBody" value="受阻任务按唯一任务去重计数（同一任务被多项决策阻塞只计 1 次）；仅在提供已核实下游链接时绘制关系图。切换选项仅本地高亮对应行与已绘节点，不会提交审批或变更状态。"/>
   <State name="selected" initial={0}/>

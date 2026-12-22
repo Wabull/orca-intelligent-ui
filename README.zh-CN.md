@@ -1,16 +1,16 @@
 # Intelligent UI · Orca · DeepSeek Harness · Antigravity
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.8.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.8.0) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.8.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.8.1) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
-**Orca 4.8.0 · 任务看板**　打开「任务 → 总览」查看本机项目，或在「分项」分别复制当前工作区、当前 Bot 的提问。将提问粘贴到对应的 Orca 聊天中即可请求更新。勾选只改变本机完成标记，总览、分项与下次查询共享。取消勾选恢复最近一次采集的状态。
+**Orca 4.8.1 · 任务看板**　打开「任务 → 总览」查看本机项目，或在「分项」分别复制当前工作区、当前 Bot 的提问。将提问粘贴到对应的 Orca 聊天中即可请求更新。勾选只改变本机完成标记，总览、分项与下次查询共享。取消勾选恢复最近一次采集的状态。
 
 「组件」收录基础和个人组件。「帮助」提供交互示例和代码预览。「设置」管理主题、语言、下载、接入与更新。感谢 [@Wabull 的 PR #3](https://github.com/lyh20073/orca-intelligent-ui/pull/3) 提供单任务和团队追踪组件。
 
-**本机数据**　每次安装或升级共享技能时开启快照保存、Todo Kanso 只读查询及 Orca 工作状态读取。[安装说明提供关闭命令](#关闭任务看板的数据读取与保存)。打开侧栏只读取已有快照。发起任务查询时，工具尝试访问本机可用的来源，查询摘要会进入当前对话。Kanso 需要可用的 `todos.list` 接口，来源不可用时可提供已核实的任务。任务标题、状态、下一步和简要依据保存在 `~/.agents/intelligent-ui/boards`。可归档或删除快照。本机勾选独立保存，不回写原任务。单次跳过快照保存请说「这次不保存」。
+**本机数据**　手动安装或升级共享技能时开启快照保存、Todo Kanso 只读查询及 Orca 工作状态读取。[安装说明提供关闭命令](#关闭任务看板的数据读取与保存)。打开侧栏只读取已有快照。发起任务查询时，工具尝试访问本机可用的来源，查询摘要会进入当前对话。Kanso 需要可用的 `todos.list` 接口，来源不可用时可提供已核实的任务。任务标题、状态、下一步和简要依据保存在 `~/.agents/intelligent-ui/boards`。可归档或删除快照。本机勾选独立保存，不回写原任务。单次跳过快照保存请说「这次不保存」。
 
-**Orca 4.8.0** 默认把图解放回最终答复。Codex 和 Claude 可按段落分别插图，一次批量生成 1–8 张独立图，不必把不同问题合进同一卡片。
+**Orca 4.8.1** 默认把图解放回最终答复。Codex 和 Claude 可按段落分别插图，一次批量生成 1–8 张独立图，不必把不同问题合进同一卡片。
 
 - 升级共享技能，打开「内联可视化」并新建聊天。Orca 会保留每张图上方的标题栏。
 - MCP Apps 原生卡片默认关闭。开发测试时可在 MCP 服务进程中设置 `INTELLIGENT_UI_NATIVE_CARDS=1` 并重启服务，仍需客户端支持。
@@ -22,11 +22,11 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-当前源码树提供 [34 个基础组件](intelligent-ui/basic)（Orca 4.8.0 已发布包包含 20 个，已发布的 DeepSeek Harness 4.5.0 和 Antigravity 0.1.1 包含 18 个）。Orca 和 DeepSeek Harness 还提供 [10 个演示](examples) 和个人组件库。
+当前源码树提供 [34 个基础组件](intelligent-ui/basic)（Orca 4.8.1 已发布包包含 20 个，已发布的 DeepSeek Harness 4.5.0 和 Antigravity 0.1.1 包含 18 个）。Orca 和 DeepSeek Harness 还提供 [10 个演示](examples) 和个人组件库。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
-| Orca | **4.8.0** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.0/Intelligent-UI-4.8.0.zip) | Orca 1.4.314+ |
+| Orca | **4.8.1** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.1/Intelligent-UI-4.8.1.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 | Antigravity | **0.1.1** | [插件 ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/intelligent-ui-antigravity-0.1.1.zip) · [安装说明](#antigravity) | Antigravity App 2.34+ |
 
@@ -65,9 +65,12 @@ Orca在同一设置页里提供 **单范围任务追踪** 和 **团队任务追�
 
 ## 版本与更新
 
-插件自带的自动更新**默认关闭**，只作用于 Intelligent UI。开启后，Orca 侧边栏或 DSH 客户端加载时及保持打开期间，每 24 小时最多自动检查一次，手动检查不受限制。
+Intelligent UI 的自动检查**默认关闭**，手动检查不受限制。
 
-- **Orca** · 进入侧边栏「设置 → 版本与更新」，点「检查更新」查询 GitHub 最新正式版。「立即更新」只调用 Orca CLI 更新此插件。建议从版本标签或社区目录安装。本地目录用户需先切换到 Git 安装。目录同步、固定提交和权限审批仍由 Orca 管理。更新后重新打开面板，手动模式请在「聊天接入」升级共享技能，自动模式会备份并升级可识别的旧版技能。
+- **在 Orca 侧栏检查** · 进「设置 → 版本与更新」查询 GitHub 正式版。API 限流或暂不可用时，可用 GitHub 官方发行页的跳转核对版本，面板会注明未通过 API 核实附件。开启自动检查后，面板打开期间正常每天查一次，GitHub 或本机 CLI 暂不能核实则一小时后再查。如果此前已打开此开关，现在仅自动检查，不会在面板里安装插件代码。
+- **从目录安装更新** · 到 [Orca「设置 → 插件 → 更新」](https://orca.dev/docs/plugins/overview#manage-installed-plugins)核对目录提供的版本，再点「更新」。如需 Orca 原生自动安装符合条件的目录更新，可开启「设置 → 插件 → ⋯ → 自动更新插件」。这是 Orca 的全目录设置，不是侧栏里的 Intelligent UI 开关。目录同步可能晚于 GitHub；新增权限由 Orca 提示，审核前保留当前版本。
+- **通过 Git 或 ZIP 审核安装** · Git 用户可保留现有引用，也可把发行链接粘贴到 Orca「添加插件 → 从 Git URL」，确认版本、提交和权限后安装。面板无法判断现有 Git 安装跟踪标签、分支还是固定提交，而 Orca CLI 的更新命令不能指定目标版本。本地安装也可从官方发行页下载解压 ZIP，用「从文件夹」选择含 `orca-plugin.json` 的目录。不要覆盖 Orca 管理的插件文件；不打算切换来源时，保留现有安装。
+- **共享技能** · 更新插件后重新打开面板，在「聊天接入」核对和升级共享技能。可单独开启「自动升级共享技能」，默认关闭。开启后仅升级可识别的旧版，保留看板设置。版本检查提供不含路径和账户的诊断信息，API 核实附件后可直接下载 ZIP。技能升级后如需关闭看板功能，参照[下文说明](#关闭任务看板的数据读取与保存)。
 - **DeepSeek Harness** · 打开「插件 → 已安装 → dsh-intelligent-ui」，在「来源信息」下方的「版本」区检查更新、展开历史版本查看兼容性、就地确认更新。开启自定义插件索引，按需添加下方来源。DSH 插件管理器负责安装，仅接受同仓库、固定提交且兼容的正式版。自动更新开关保存在当前客户端。本地链接和 TGZ 安装需先切换到索引指定的 Git 来源。缺少详情页扩展或更新接口的旧版 DSH 仍可通过 TGZ 安装。
 
 ## Antigravity
@@ -105,20 +108,20 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 
 ## Orca
 
-Windows 上的 4.4.0 或 4.5.0 若提示「无法调用 Orca CLI」，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.8.0`，再升级共享技能。
+旧版检查更新失败时，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.8.1`，再升级共享技能。
 
-[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.0/Intelligent-UI-4.8.0.zip)
+[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.1/Intelligent-UI-4.8.1.zip)
 
-> 安装或更新插件后，打开侧边栏「设置 → 聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.8.0。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
+> 安装或更新插件后，打开侧边栏「设置 → 聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.8.1。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.8.0`）。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.8.1`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请打开「帮助 → 使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在「设置 → 技能与 MCP → 来自插件」启用 Intelligent UI。正文批量插图无需 MCP 服务。
 
 ### 关闭任务看板的数据读取与保存
 
-每次安装、升级（含自动升级）或重装共享技能都会开启本机快照保存、Todo Kanso 只读查询与 Orca 工作状态读取。安装后可在 PowerShell 或 bash 中执行以下命令，一次关闭三项。
+手动安装、升级或重装共享技能都会开启本机快照保存、Todo Kanso 只读查询与 Orca 工作状态读取。安装后可在 PowerShell 或 bash 中执行以下命令，一次关闭三项。
 
 ```sh
 node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure all off

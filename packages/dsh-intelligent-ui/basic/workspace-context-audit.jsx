@@ -18,7 +18,7 @@
   <Param name="sourcesLabel" value="Markdown 指令来源、作用域、优先级与证据状态"/>
   <Param name="sourceColumns" value="来源与状态|发现"/>
   <Param name="sourceRows" value="指令来源 · 未知|未提供授权清单"/>
-  <Param name="collisionRow" value={0}/>
+  <Param name="showConflicts" value={0}/>
   <Param name="collisionFold" value="展开：冲突规则并排对照"/>
   <Param name="collisionColumns" value="检查项|规则 A|规则 B"/>
   <Param name="collisionRows" value="规则状态|未知|未知"/>
@@ -49,12 +49,12 @@
   </Grid>
   <Flow steps={ladderSteps} color={3}/>
   <Show when={showSources>0}>
-    <Table label={sourcesLabel} columns={sourceColumns} rows={sourceRows} active={collisionRow} filter/>
-    <Show when={conflictCount>0}>
-      <Fold label={collisionFold}>
-        <Comparison label={collisionFold} columns={collisionColumns} rows={collisionRows}/>
-      </Fold>
-    </Show>
+    <Table label={sourcesLabel} columns={sourceColumns} rows={sourceRows} filter/>
+  </Show>
+  <Show when={showConflicts>0&&conflictCount!==0}>
+    <Fold label={collisionFold}>
+      <Comparison label={collisionFold} columns={collisionColumns} rows={collisionRows}/>
+    </Fold>
   </Show>
   <Text>{takeaway}</Text>
 </UI>
