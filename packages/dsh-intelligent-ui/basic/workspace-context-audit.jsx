@@ -1,42 +1,59 @@
 <UI title={heading}>
   <Param name="heading" value="指令上下文审计"/>
-  <Param name="conflictCount" value={2}/>
+  <Param name="conflictCount" value={-1}/>
   <Param name="conflictSuffix" value=" 条规则冲突"/>
-  <Param name="unverifiedCount" value={1}/>
+  <Param name="unverifiedCount" value={-1}/>
   <Param name="unverifiedSuffix" value=" 项证据未知"/>
+  <Param name="missingText" value="未知"/>
   <Param name="availableLabel" value="磁盘可用"/>
-  <Param name="availableCount" value={4}/>
+  <Param name="availableCount" value={-1}/>
   <Param name="loadedLabel" value="已加载"/>
-  <Param name="loadedCount" value={3}/>
+  <Param name="loadedCount" value={-1}/>
   <Param name="readLabel" value="已读取"/>
-  <Param name="readCount" value={1}/>
+  <Param name="readCount" value={-1}/>
   <Param name="appliedLabel" value="已验证生效"/>
-  <Param name="appliedCount" value="0（未知）"/>
+  <Param name="appliedCount" value="未知"/>
   <Param name="ladderSteps" value="磁盘可用|会话已加载|轨迹已读取|结果已生效"/>
+  <Param name="showSources" value={0}/>
   <Param name="sourcesLabel" value="Markdown 指令来源、作用域、优先级与证据状态"/>
   <Param name="sourceColumns" value="来源与状态|发现"/>
-  <Param name="sourceRows" value="团队手册（全局 P1） · 已加载|发布前必须由负责人批准;项目说明（仓库 P2） · 已读取|检查通过即自动发送（冲突）;目录指南（目录 P3） · 重复|重复团队审批规则，易漂移;发布规范（任务 P1） · 未知|预期参与但无加载回执;归档说明（仓库 P4） · 仅可用|在磁盘存在但本次未加载"/>
-  <Param name="collisionRow" value={2}/>
+  <Param name="sourceRows" value="指令来源 · 未知|未提供授权清单"/>
+  <Param name="collisionRow" value={0}/>
   <Param name="collisionFold" value="展开：冲突规则并排对照"/>
-  <Param name="collisionLabel" value="冲突条款对照"/>
-  <Param name="collisionColumns" value="检查项|团队手册（P1）|项目说明（P2）"/>
-  <Param name="collisionRows" value="审批要求|发布前需负责人明确批准|检查通过即自动发送;证据级别|已加载，未证实生效|已读取，未证实生效;适用范围|全局仓库与任务|当前仓库"/>
-  <Param name="takeaway" value="先确认哪条规则在当前作用域优先生效。文件存在仅代表可用，读取回执也不能证明规则已被执行，缺失记录应标为未知。"/>
+  <Param name="collisionColumns" value="检查项|规则 A|规则 B"/>
+  <Param name="collisionRows" value="规则状态|未知|未知"/>
+  <Param name="takeaway" value="文件存在仅代表可用，读取回执也不能证明规则已被执行；缺失记录的维度应标为未知。"/>
+  <Let name="hasConflict" value={conflictCount>=0?1:0}/>
+  <Let name="hasUnverified" value={unverifiedCount>=0?1:0}/>
+  <Let name="hasAvailable" value={availableCount>=0?1:0}/>
+  <Let name="hasLoaded" value={loadedCount>=0?1:0}/>
+  <Let name="hasRead" value={readCount>=0?1:0}/>
   <Row>
     <Icon name="layers" color={3}/>
-    <Badge color={4}>{conflictCount+conflictSuffix}</Badge>
-    <Badge color={2}>{unverifiedCount+unverifiedSuffix}</Badge>
+    <Show when={hasConflict>0}>
+      <Badge color={conflictCount>0?4:1}>{conflictCount+conflictSuffix}</Badge>
+    </Show>
+    <Show when={hasUnverified>0}>
+      <Badge color={unverifiedCount>0?2:5}>{unverifiedCount+unverifiedSuffix}</Badge>
+    </Show>
+    <Show when={hasConflict===0&&hasUnverified===0}>
+      <Badge color={4}>{missingText}</Badge>
+    </Show>
   </Row>
   <Grid>
-    <Metric label={availableLabel} value={availableCount} color={5}/>
-    <Metric label={loadedLabel} value={loadedCount} color={1}/>
-    <Metric label={readLabel} value={readCount} color={3}/>
+    <Metric label={availableLabel} value={hasAvailable?availableCount:missingText} color={5}/>
+    <Metric label={loadedLabel} value={hasLoaded?loadedCount:missingText} color={1}/>
+    <Metric label={readLabel} value={hasRead?readCount:missingText} color={3}/>
     <Metric label={appliedLabel} value={appliedCount} color={2}/>
   </Grid>
   <Flow steps={ladderSteps} color={3}/>
-  <Table label={sourcesLabel} columns={sourceColumns} rows={sourceRows} active={collisionRow} filter/>
-  <Fold label={collisionFold}>
-    <Comparison label={collisionLabel} columns={collisionColumns} rows={collisionRows}/>
-  </Fold>
+  <Show when={showSources>0}>
+    <Table label={sourcesLabel} columns={sourceColumns} rows={sourceRows} active={collisionRow} filter/>
+    <Show when={conflictCount>0}>
+      <Fold label={collisionFold}>
+        <Comparison label={collisionFold} columns={collisionColumns} rows={collisionRows}/>
+      </Fold>
+    </Show>
+  </Show>
   <Text>{takeaway}</Text>
 </UI>

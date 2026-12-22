@@ -1,8 +1,8 @@
 # Workspace understanding views
 
-Six reusable native templates for answering who owns each step, which rules reached an agent, what breaks if a component is removed, what each agent is allowed to do, what completion evidence exists, and what changed since the last good run.
+Six reusable native report templates for answering who owns each step, which rules reached an agent, what breaks if a component is removed, what each agent is allowed to do, what completion evidence exists, and what changed since the last good run.
 
-All examples below use **fictional sample data**. Replace parameters with authorized read-only workspace findings and keep every unknown explicit.
+All templates default to neutral **Unknown** values and keep optional detail tables, comparisons, graphs, sequences, and checklists hidden (`show*: 0`). Every JSON block below is an **isolated labeled fictional example** (`Sample · ...`); for a real workspace report, supply only authorized read-only observations, leave unmeasured metrics at `-1` (`Unknown`), and set `show*: 1` only when passing real detail rows.
 
 ---
 
@@ -16,17 +16,17 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Run logs, approval receipts, and delivery timestamps from the authorized task record (observed run).
 - If an approval receipt is absent, record `No receipt` and note that offline approval may still exist.
 
-**Computed vs caller fields**: `<Comparison>` computes `Changed X / Y` automatically from `diffRows`. Callers supply role labels (`ownerLabel`, `leadLabel`, `workerALabel`, `workerBLabel`), `laneRows`, `diffRows`, `handoffNodes`, `handoffEdges`, and `takeaway`.
+**Computed vs caller fields**: `<Comparison>` computes `Changed X / Y` automatically from `diffRows`. Role descriptions default to `Unknown`, and the step comparison table, diff comparison, and handoff sequence stay hidden until `showDetails: 1` is passed with authorized `laneRows`, `diffRows`, `handoffNodes`, and `handoffEdges`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-workflow-hierarchy",
   "params": {
-    "heading": "Workflow hierarchy",
-    "gapBadge": "Approval gap",
-    "scopeNote": "Compare owner intent, agent plan and observed run; owner approval stays distinct from release lead coordination",
+    "heading": "Sample · Workflow hierarchy",
+    "gapBadge": "Sample · Approval gap",
+    "scopeNote": "Sample data · Compare owner intent, agent plan and observed run; owner approval stays distinct from release lead coordination",
     "hierarchyLabel": "Reporting, delegation and approval structure (top to bottom)",
     "ownerLabel": "Owner",
     "ownerRole": "Approval authority",
@@ -36,6 +36,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "workerARole": "Drafts & checks",
     "workerBLabel": "Publisher agent",
     "workerBRole": "Packages & sends",
+    "showDetails": 1,
     "lanesLabel": "Three-perspective step comparison",
     "laneColumns": "View|Draft & check|Approval & send",
     "laneRows": "Owner intent|Draft, run checks|Owner OK then publish;Agent plan|Draft, run checks|Auto-send on pass;Observed run|Drafted, checked|No receipt, sent",
@@ -44,7 +45,6 @@ All examples below use **fictional sample data**. Replace parameters with author
     "diffColumns": "Step|Owner intent|Agent or run record",
     "diffRows": "Drafting|Editor prepares|Editor prepares;Checks|Checks passed|Checks passed;Approval gate|Explicit owner OK|Auto-send assumed, no receipt;Send|Send after approval|Sent without receipt",
     "handoffFold": "Expand: Handoff and approval sequence",
-    "handoffLabel": "Handoff sequence from scope to send",
     "handoffNodes": "Owner|Release lead|Editor agent|Publisher agent",
     "handoffEdges": "1>2:Set scope;2>3:Delegate draft;3>4:Pass checked draft;4>1:No approval request;4>4:Sent directly",
     "takeaway": "Clarify approval rules before the next run. Release lead coordinates checks but does not approve on the owner's behalf; logs show no receipt, though offline confirmation remains possible."
@@ -64,19 +64,20 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Tool/read traces (what was **Read**).
 - Output verification evidence (whether a rule was **Applied** — never assume read implies applied; mark missing proof **Unknown**).
 
-**Computed vs caller fields**: Top badges update dynamically from numeric `conflictCount` and `unverifiedCount`; `<Comparison>` computes changed rows automatically. Callers supply the evidence counts (`availableCount`, `loadedCount`, `readCount`, `appliedCount`), `sourceRows`, `collisionRows`, and `takeaway`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`), badges appear only for supplied counts (`>= 0`), and the inventory table and conflict comparison fold stay hidden until `showSources: 1` is passed (with the conflict fold shown only when `conflictCount > 0`).
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-context-audit",
   "params": {
-    "heading": "Context audit",
+    "heading": "Sample · Context audit",
     "conflictCount": 2,
     "conflictSuffix": " conflicting rules",
     "unverifiedCount": 1,
     "unverifiedSuffix": " unknown evidence",
+    "missingText": "Unknown",
     "availableLabel": "Available on disk",
     "availableCount": 4,
     "loadedLabel": "Loaded",
@@ -86,12 +87,12 @@ All examples below use **fictional sample data**. Replace parameters with author
     "appliedLabel": "Verified applied",
     "appliedCount": "0 (unknown)",
     "ladderSteps": "Available on disk|Loaded in session|Read in trace|Applied in output",
+    "showSources": 1,
     "sourcesLabel": "Markdown sources, scope, precedence and evidence state",
     "sourceColumns": "Source & status|Finding",
     "sourceRows": "Team guide (P1) · Loaded|Owner OK before send;Repo notes (P2) · Read|Auto-send (conflicts);Local guide (P3) · Dup|Repeats approval rule;Release doc (P1) · Unknown|No load receipt;Archive doc (P4) · On disk|Available, not loaded",
     "collisionRow": 2,
     "collisionFold": "Expand: Conflicting rules side by side",
-    "collisionLabel": "Conflicting rule pair",
     "collisionColumns": "Check|Team guide (P1)|Project notes (P2)",
     "collisionRows": "Approval rule|Owner must approve before send|Auto-send when checks pass;Evidence|Loaded, application unverified|Read, application unverified;Scope|Global repos and tasks|Current repo",
     "takeaway": "Confirm which rule governs this scope first. Presence on disk is only available, and a read receipt does not prove the rule was applied."
@@ -110,17 +111,19 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Record each verified directional edge (`dependency > dependent:role`).
 - Count each shared dependency **once** in summary metrics; note unverified runtime or dynamic calls as **Unknown**.
 
-**Computed vs caller fields**: `dedicatedCount` is computed automatically as `max(0, uniqueCount - sharedCount)`; selecting any option highlights the node in `<Graph>` and row in `<Table>`. Callers supply `uniqueCount`, `sharedCount`, `impactedCount`, `nodes`, `edges`, and `impactRows`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `dedicatedCount` is computed as `uniqueCount - sharedCount` only when both counts are `>= 0` and `sharedCount <= uniqueCount` (otherwise `Unknown`). The focus selector, `<Graph>`, and impact `<Table>` stay hidden until `showGraph: 1` is passed with authorized `focusOptions`, `nodes`, `edges`, and `impactRows`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-dependency-map",
   "params": {
-    "heading": "Dependency map",
-    "sharedBadge": "Shared deps counted 1x",
+    "heading": "Sample · Dependency map",
+    "sharedBadge": "Sample · Shared deps counted 1x",
     "impactBadge": "Verify impact before removal",
+    "missingText": "Unknown",
+    "showGraph": 1,
     "focusLabel": "Focus impact by component",
     "focusOptions": "Validator|Team rules|Build agent|Release flow|Nightly report",
     "graphLabel": "Directed arrows run from each dependency to affected workflows",
@@ -153,17 +156,18 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Record **Requested**, **Granted**, and **Status** per agent and action category (Read, Write, Publish, Spend, External comms).
 - Never assume an undocumented capability is denied or granted; label it **Unknown**. Never display secrets or credentials.
 
-**Computed vs caller fields**: `totalChecked` is computed automatically as `grantedCount + restrictedCount + unverifiedCount`, and the unknown-count badge updates dynamically from `unverifiedCount`. Callers supply matching counts for every row in `matrixRows`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `totalChecked` is computed as `grantedCount + restrictedCount + unverifiedCount` only when all three counts are `>= 0` (otherwise `Unknown`). The permission table and local audit checklist stay hidden until `showMatrix: 1` is passed with authorized `matrixRows`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-permission-map",
   "params": {
-    "heading": "Permission map",
-    "riskBadge": "Review external & spend",
+    "heading": "Sample · Permission map",
+    "riskBadge": "Sample · Review external & spend",
     "unverifiedSuffix": " unknown",
+    "missingText": "Unknown",
     "totalLabel": "Audited actions",
     "grantedLabel": "Granted",
     "grantedCount": 2,
@@ -175,12 +179,12 @@ All examples below use **fictional sample data**. Replace parameters with author
     "keyRequested": "Restricted or approval needed",
     "keyHighRisk": "High-impact action",
     "keyUnverified": "Unknown (no proof)",
+    "showMatrix": 1,
     "matrixLabel": "Requested, granted and unknown permissions per agent and action",
     "matrixColumns": "Agent & action|Request vs grant|Status",
     "matrixRows": "Research · Read|Docs -> Read-only|Granted;Research · Write|None -> None|Not granted;Build · Write|Branch -> Branch|Granted;Build · Publish|Push tag -> None|Denied;Publisher · Publish|Draft -> Pending|Unknown;Publisher · External|Notice -> Draft only|Owner OK;Billing · Spend|Quota -> No record|Unknown",
     "highlightRow": 6,
     "checkFold": "Expand: Permission audit checklist (local only)",
-    "checkLabel": "Manual audit items",
     "checkItems": "Confirm external comms require owner approval|Verify actual config for unknown permissions|Check for unused write scopes",
     "checkChecked": "none",
     "takeaway": "Text labels and color both mark granted, restricted, denied and unknown states. Checking items here is local and never alters real permissions."
@@ -198,20 +202,21 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Build checksums/logs, automated test results, deployment/version readbacks, and real user/device confirmation records inside the authorized task scope.
 - Never treat build, merge, or deploy alone as real user confirmation.
 
-**Computed vs caller fields**: Supply each stage's verification status independently with `stage1Verified`–`stage4Verified` (`1` = verified, `0` = missing/unverified). Each stage badge (`verifiedTag` vs `unverifiedTag`), the aggregate count (`verifiedSteps = s1 + s2 + s3 + s4`), top progress/gap badges, and `<Band>` percentage derive automatically from those four per-stage flags so a missing intermediate receipt never checks off the wrong stage. Callers supply stage descriptions, `evidenceRows`, `gapRow` (`0` when no gap), and `takeaway`.
+**Computed vs caller fields**: Supply each stage's status independently with `stage1Verified`–`stage4Verified`: `1` = verified, `0` = verified missing/unverified, `-1` (or any other value) = `Unknown` (default). The progress `<Band>` and full completion badge appear only when all four stages have known status (`0` or `1`); partial or missing telemetry stays explicitly `Unknown`. The evidence table and remaining-checks checklist stay hidden until `showEvidence: 1` is passed with authorized `evidenceRows`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-completion-evidence",
   "params": {
-    "heading": "Completion evidence",
-    "gapBadge": "Live user proof missing",
+    "heading": "Sample · Completion evidence",
+    "gapBadge": "Sample · Live user proof missing",
     "completeBadge": "All 4 stages verified",
     "verifiedSuffix": " verified",
     "verifiedTag": "✓ Verified",
     "unverifiedTag": "Unverified",
+    "missingText": "Unknown",
     "progressLabel": "Verified stages",
     "stage1": "Built · Candidate digest verified",
     "stage1Verified": 1,
@@ -221,14 +226,13 @@ All examples below use **fictional sample data**. Replace parameters with author
     "stage3Verified": 1,
     "stage4": "User confirmation · Exported file not yet opened on phone",
     "stage4Verified": 0,
+    "showEvidence": 1,
     "evidenceLabel": "Promised outcome and evidence per stage",
     "evidenceColumns": "Stage|Evidence|Verdict",
     "evidenceRows": "Build|Log & checksum OK|Verified;Tests|Suite passed|Verified;Deploy|Health & version OK|Verified;User|No phone test yet|Missing",
     "gapRow": 4,
     "remainingFold": "Expand: Remaining checks (local only)",
-    "remainingLabel": "Missing proof items",
     "remainingItems": "Open exported file on target device|Check layout and numbers for clipping|Record test time and result",
-    "remainingChecked": "none",
     "takeaway": "Check the promised end-user result. The release is deployed, but opening the exported file on a phone remains unverified."
   }
 }
@@ -243,22 +247,23 @@ All examples below use **fictional sample data**. Replace parameters with author
 **Authorized read-only inputs**
 - Metadata snapshots from the last verified good run and the current run across **Model**, **Instructions**, **Tools**, **Permissions**, and **Input**.
 - Put **only verified dimensions** (both snapshots present) in `comparisonRows`; put any dimension missing a snapshot in `missingRows` with `missingCount > 0` so it renders in a dedicated **Unknown** table and is never classified as `Same` or `Different`.
-- When **no dimension** has both snapshots (entirely unknown baseline), pass `changedCount: 0`, `unchangedCount: 0`, and `missingCount` equal to the missing dimensions (with `missingRows` listing every unknown dimension); omit `comparisonRows` — the view hides `<Comparison>` automatically and shows `noBaselineBadge` and `noVerifiedNote` with zero filler rows.
+- When **no dimension** has both snapshots (entirely unknown baseline), pass `changedCount: 0`, `unchangedCount: 0`, `missingCount` equal to the missing dimensions, `showDetails: 1`, and `missingRows` — `<Comparison>` stays hidden automatically while `noBaselineBadge`, `noVerifiedNote`, and the unknown-snapshot table render with zero filler rows.
 - Present differences without inferring root cause; recommend the smallest read-only isolating check first.
 
-**Computed vs caller fields**: `verifiedCount = changedCount + unchangedCount` and `checkedCount = verifiedCount + missingCount` are computed automatically; when `verifiedCount > 0`, `<Comparison>` renders verified rows and computes `Changed X / Y`, and when `verifiedCount === 0`, `<Comparison>` is hidden in favor of `noBaselineBadge` and `noVerifiedNote`. The unknown-snapshot table appears automatically whenever `missingCount > 0`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `checkedCount` is computed only when `changedCount`, `unchangedCount`, and `missingCount` are all `>= 0`. `<Comparison>` appears only when `showDetails: 1` and `verifiedCount > 0`; the unknown-snapshot `<Table>` appears only when `showDetails: 1` and `missingCount > 0`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-run-diff",
   "params": {
-    "heading": "Last good run diff",
+    "heading": "Sample · Last good run diff",
     "diffSuffix": " diffs · Cause uninferred",
     "noBaselineBadge": "No verified baseline · All unknown",
     "missingSuffix": " unknown snapshots",
-    "runPairNote": "Compare the last good run and current run; missing snapshots stay unknown",
+    "missingText": "Unknown",
+    "runPairNote": "Sample data · Compare the last good run and current run; missing snapshots stay unknown",
     "checkedLabel": "Dimensions checked",
     "changedLabel": "Differences found",
     "changedCount": 3,
@@ -266,6 +271,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "unchangedCount": 2,
     "missingLabel": "Missing snapshots",
     "missingCount": 0,
+    "showDetails": 1,
     "comparisonLabel": "Verified dimensions (both snapshots present)",
     "comparisonColumns": "Dimension|Last good run|Current run",
     "comparisonRows": "Model|Same model and effort|Same model and effort;Instructions|Approval rule in main guide|Approval rule moved to separate guide;Tools|Calendar connector v2.1|Calendar connector v2.2;Permissions|Calendar read/write|Calendar read-only;Input|Same sample event|Same sample event",

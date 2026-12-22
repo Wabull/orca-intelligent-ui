@@ -1,8 +1,8 @@
 # Workspace optimization views
 
-Seven reusable native templates for answering what consumes PC resources, what runs overnight and overlaps, where agents spent time, where handoffs stalled, which work consumes model allowances, what decisions block downstream work, and which cleanup candidates deserve careful review.
+Seven reusable native report templates for answering what consumes PC resources, what runs overnight and overlaps, where agents spent time, where handoffs stalled, which work consumes model allowances, what decisions block downstream work, and which cleanup candidates deserve careful review.
 
-All examples below use **fictional sample data**. Replace parameters with authorized read-only workspace measurements, never double-count shared resources, keep disk and memory units separate, and never trigger automatic monitoring, provider API calls, or destructive cleanup.
+All templates default to neutral **Unknown** values (`-1` for unmeasured numeric inputs) and keep optional detail tables, sequences, graphs, and checklists hidden (`show*: 0`). Every JSON block below is an **isolated labeled fictional example** (`Sample · ...`). For a real workspace report, supply only authorized read-only measurements, never double-count shared resources, keep disk and memory units separate, never infer sample identity from matching values, and never trigger automatic monitoring, provider API calls, or destructive cleanup.
 
 ---
 
@@ -14,18 +14,20 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Read-only OS disk free-space and authorized directory size summaries (repositories vs shared build/package caches).
 - Read-only memory and recent CPU utilization snapshots for authorized workspace processes.
 - **Count shared caches once** and list **unassigned processes separately** (never guess ownership).
+- Leave any unmeasured partition (such as `otherGb` when system disk usage was not read) at `-1` (`Unknown`). Never pass `0` for an unmeasured partition.
 
-**Computed vs caller fields**: Total disk (`otherGb + reposGb + cacheGb + freeGb`), stacked disk bar widths, free-space badge, and memory percentage update automatically from numeric inputs. Callers supply `otherGb`, `reposGb`, `cacheGb`, `freeGb`, `memUsedGb`, `memTotalGb` (> 0), `cpuPct`, `growthBadge`, and `breakdownRows`.
+**Computed vs caller fields**: All numeric metrics default to `-1` (`Unknown`). `Total disk` and the stacked disk `<Diagram>` render **only** when all four disk partitions (`otherGb`, `reposGb`, `cacheGb`, `freeGb`) are `>= 0` (and the bar only when their sum is `> 0`); when any partition is missing, `Total disk` stays `Unknown`, `partialDiskNote` is shown, and each measured partition is displayed individually without presenting a partial sum as total capacity. Memory (`0 <= memUsedGb <= memTotalGb`, `memTotalGb > 0`) and CPU (`0 <= cpuPct <= 100`) render `<Band>` bars only when valid, otherwise `Unknown`. The breakdown table stays hidden until `showBreakdown: 1` is explicitly passed with authorized `breakdownRows`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-resource-monitor",
   "params": {
-    "heading": "Resource monitor",
+    "heading": "Sample · Resource monitor",
     "freeSuffix": " free",
-    "growthBadge": "+18 GB in 7d",
+    "growthBadge": "Sample · +18 GB in 7d",
+    "missingText": "Unknown",
     "otherGb": 290,
     "reposGb": 92,
     "cacheGb": 58,
@@ -33,7 +35,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "memUsedGb": 24,
     "memTotalGb": 32,
     "cpuPct": 37,
-    "diskMeterLabel": "Disk allocation (shared caches counted once; measured total)",
+    "partialDiskNote": "One or more disk partitions are unmeasured, so total disk capacity and the stacked bar stay unknown; measured partitions are listed below without presenting a partial sum as total capacity.",
     "totalLabel": "Total disk",
     "kOther": "System & other",
     "kRepos": "Repositories",
@@ -41,11 +43,11 @@ All examples below use **fictional sample data**. Replace parameters with author
     "kFree": "Free space",
     "memLabel": "Memory in use",
     "cpuLabel": "CPU average (last 15 min)",
-    "breakdownLabel": "Measured usage separated from attribution guesses",
+    "showBreakdown": 1,
     "breakdownColumns": "Category|Usage & owner|Notes",
     "breakdownRows": "Repos|92 GB · Workspaces A/B|Includes build outputs & worktrees;Shared cache|58 GB · Shared (1x)|Reused across repos, count once;Agent procs|4.8 GB RAM · Local|2 indexing & build tasks active;Other procs|6.2 GB RAM · Unknown|Unassigned, verify separately",
     "dedupFold": "Expand: Deduplication and attribution notes",
-    "dedupNote": "Find the growth source before cleanup. Count shared caches once and list unassigned processes separately."
+    "dedupNote": "Find the growth source before cleanup. Count shared caches once and list unassigned processes separately; unmeasured disk, memory or CPU stays unknown."
   }
 }
 ```
@@ -58,21 +60,23 @@ All examples below use **fictional sample data**. Replace parameters with author
 
 **Authorized read-only inputs**
 - Authorized cron/scheduler definitions with explicit time zone labels (e.g. UTC vs local).
-- Convert every bar (`jobAStart`/`jobADur`, etc.) into one shared 24-hour base time zone before checking overlaps.
+- Convert every charted bar (`jobAStart`/`jobADur`, `jobBStart`/`jobBDur`, `jobCStart`/`jobCDur`) into one shared 24-hour base time zone before checking overlaps.
 - Read-only last-run logs and next scheduled timestamps; mark missing logs as **Unknown**.
 
-**Computed vs caller fields**: All three jobs normalize onto a circular 24-hour clock so overnight windows (such as `23:00` for `2h`) wrap across midnight and draw both halves on the same lane (`[23:00, 24:00]` and `[00:00, 01:00]`). The overlap badge computes **deduplicated overlapped clock hours** (`ovAB + ovAC + ovBC - 2 * ovABC`, never double-counting 3-way simultaneous overlap) and flips to `"No overlap"` when 0.
+**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Valid lanes (`0 <= start <= 24`, `0 <= dur <= 24`) normalize onto a circular 24-hour clock so overnight windows wrap across midnight and draw both halves on the same lane (`[23:00, 24:00]` and `[00:00, 01:00]`). The overlap badge explicitly scopes its result to the **3 charted lanes** (`3 charted lanes: 1 h overlap`, `3 charted lanes: No overlap`, or `3 charted lanes: Unknown` when any lane is unmeasured), using deduplicated inclusion-exclusion hours (`ovAB + ovAC + ovBC - 2 * ovABC`). If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the 3-lane overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-automation-timeline",
   "params": {
-    "heading": "Automation timeline",
-    "tzBadge": "Base TZ UTC+08:00",
+    "heading": "Sample · Automation timeline",
+    "tzBadge": "Sample · Base TZ UTC+08:00",
+    "overlapPrefix": "3 charted lanes: ",
     "overlapSuffix": " overlap",
-    "noOverlapText": "No overlap",
+    "noOverlapText": "3 charted lanes: No overlap",
+    "missingText": "Unknown",
     "jobALabel": "Repo index refresh",
     "jobAStart": 1,
     "jobADur": 2,
@@ -84,13 +88,13 @@ All examples below use **fictional sample data**. Replace parameters with author
     "jobCDur": 1,
     "hourUnit": " h",
     "kIdle": "Idle hours",
-    "timelineLabel": "24h schedule lanes (overnight jobs wrap past 00:00; overlap counts unique clock hours)",
-    "scheduleLabel": "Overnight and scheduled jobs (time zones, overlaps, last run vs next)",
+    "timelineLabel": "24h schedule lanes (3 charted lanes; overnight jobs wrap; overlap counts unique clock hours)",
+    "showSchedule": 1,
     "scheduleColumns": "Job|Window & overlap|Last vs next",
     "scheduleRows": "Repo index|01:00-03:00 UTC+8 · 1h overlap|OK (42m) · Next 01:00;Dep scan|02:00-04:00 UTC+8 · 1h overlap|OK (14m wait) · Next 02:00;Snap sync|21:00 UTC (05:00+8) · None|Unknown · Next 05:00",
     "overlapRow": 2,
-    "tzFold": "Expand: Overnight wrap, deduplicated overlap & sleep notes",
-    "tzNote": "All lanes share one 24-hour base time zone; overnight jobs draw both pre- and post-midnight halves. Overlap reports unique clock hours where 2+ jobs run simultaneously (no 3-way double count); missing logs stay unknown."
+    "tzFold": "Expand: 3-lane scope, overnight wrap & overlap notes",
+    "tzNote": "Timeline and overlap badge cover only the 3 charted lanes above (additional rows in the schedule table are outside this overlap calculation); overnight jobs wrap past 00:00, 3-way overlap is deduplicated, and missing logs stay unknown."
   }
 }
 ```
@@ -103,20 +107,21 @@ All examples below use **fictional sample data**. Replace parameters with author
 
 **Authorized read-only inputs**
 - Authorized session/task timestamps grouped by period and activity category.
-- Verified scope coverage counts and explicit rework/retry entries.
+- Verified scope coverage counts (`0..100`, or `-1` when unknown) and explicit rework/retry entries.
 - Exclude unlogged offline work from measured totals and list it as **Unknown**.
 
-**Computed vs caller fields**: `sumHours` (`buildHours + verifyHours + reviewHours + reworkHours`), `reworkPct` (`round(100 * reworkHours / sumHours)`), the rework badge, and all four `<Band>` percentage shares are derived strictly from the four numeric activity hours (no separate total parameter required).
+**Computed vs caller fields**: All four activity hours (`buildHours`, `verifyHours`, `reviewHours`, `reworkHours`) and `coveragePct` default to `-1` (`Unknown`). When all four activity hours are `>= 0`, every percentage (`buildPct`, `verifyPct`, `reviewPct`, `reworkBarPct`, `reworkPct`) divides by the **unrounded** sum (`rawSum = buildHours + verifyHours + reviewHours + reworkHours`), while `displaySum = round(100 * rawSum) / 100` is used only for the displayed `Logged time` metric — so equal short intervals such as `1/60 h + 1/60 h` yield exact `50%` and `50%`. If any activity hour is negative (`-1`), totals, rework share, and `<Band>` bars stay hidden/`Unknown`. The history table stays hidden until `showHistory: 1` is passed.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-work-history",
   "params": {
-    "heading": "Work history",
-    "periodBadge": "Period: last 7 days",
+    "heading": "Sample · Work history",
+    "periodBadge": "Sample · Period: last 7 days",
     "reworkSuffix": " rework",
+    "missingText": "Unknown",
     "buildHours": 9.5,
     "verifyHours": 5.5,
     "reviewHours": 3.8,
@@ -130,12 +135,12 @@ All examples below use **fictional sample data**. Replace parameters with author
     "verifyLabel": "Testing & verification",
     "reviewLabel": "Review & alignment",
     "reworkLabel": "Rework & retries",
-    "historyLabel": "Breakdown by period, activity, coverage and rework",
+    "showHistory": 1,
     "historyColumns": "Period & time|Activity & notes",
     "historyRows": "Mon-Tue · 9.5 h|Build · 3/3 modules, no rework;Wed · 5.5 h|Verify · Narrow & dark, 2 bugs;Thu · 3.8 h|Review · 2 reviews, wait excluded;Fri · 5.2 h|Rework · Retested 2 bugs, drift;Week · Unknown|Offline checks · Unlogged",
     "reworkRow": 4,
     "methodFold": "Expand: Coverage and rework accounting",
-    "methodNote": "Total time and all bar shares derive strictly from the four logged activities; unlogged offline time stays unknown. Separate healthy verification iteration from avoidable rework."
+    "methodNote": "All percentages divide by the unrounded sum of the four logged activity hours (rounded only for display); unlogged offline time stays unknown."
   }
 }
 ```
@@ -148,17 +153,17 @@ All examples below use **fictional sample data**. Replace parameters with author
 
 **Authorized read-only inputs**
 - Authorized handoff timestamps: work start, handoff/request sent, recipient pickup, feedback returned, and owner confirmation.
-- Separate active **Drafting effort**, **Queue wait (to pickup)**, **Active review**, and **Confirmation**; pass `-1` for any pending or missing-receipt phase so it renders explicitly as **Unknown** without implying a duration, queue share, or end-to-end total.
+- Separate active **Drafting effort**, **Queue wait (to pickup)**, **Active review**, and **Confirmation**; leave any pending or missing-receipt phase at `-1` so it renders explicitly as **Unknown** without implying a duration, queue share, or end-to-end total.
 
-**Computed vs caller fields**: When all four durations (`draftMin`, `queueMin`, `reviewMin`, `confirmMin`) are `>= 0`, end-to-end total (`rawTotal`), queue-wait share (`waitPct`), top badges, stacked bar segment widths, and the summary ratio note update automatically. Whenever any phase is `-1` (pending or missing receipt), that phase renders as `missingText`, the stacked bar and ratio note are hidden in favor of `pendingBadge`, `{missingCount} / 4 {missingText}`, and `pendingNote`, and no elapsed total or queue share is implied. Set `hasEventLog: 1` whenever supplying real `eventRows`, `seqNodes`, and `seqEdges` for a custom or partial handoff; when `hasEventLog` is omitted (`-1`) and timings differ from the bundled demo, the sample events and sequence are omitted automatically and the default `takeaway` stays neutral so completed sample claims never leak.
+**Computed vs caller fields**: All four phase durations (`draftMin`, `queueMin`, `reviewMin`, `confirmMin`) default to `-1` (`Unknown`), and `showEvents` defaults to `0` (hidden). Measured timings **never** trigger a demo event log — even if real timings happen to equal `8 / 190 / 12 / 6`, the event table and handoff sequence remain hidden unless the caller explicitly passes `showEvents: 1` along with real `eventRows`, `seqNodes`, and `seqEdges`. When all four durations are `>= 0`, end-to-end total (`rawTotal`), queue-wait share (`waitPct`), top badges, stacked bar, and ratio note update automatically. Whenever any phase is `< 0`, that phase renders as `missingText` and the stacked bar and ratio note are replaced by `pendingBadge`, `{missingCount} / 4 {missingText}`, and `pendingNote`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-handoff-delays",
   "params": {
-    "heading": "Handoff delays",
+    "heading": "Sample · Handoff delays",
     "waitSuffix": " queue wait",
     "totalSuffix": " end-to-end",
     "pendingBadge": "Handoff pending · Total unknown",
@@ -173,7 +178,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "kQueue": "Queue wait (to pickup)",
     "kReview": "Active review",
     "kConfirm": "Confirmation",
-    "hasEventLog": 1,
+    "showEvents": 1,
     "eventsLabel": "Handoff timestamps",
     "eventColumns": "Time & stage|Event & actor",
     "eventRows": "09:00 · Drafting|Draft started · Author agent;09:08 · Queued|Review requested · Author agent;12:18 · Picked up (wait ended)|Reviewer took ownership · Reviewer agent;12:30 · Active review done|Feedback returned · Reviewer agent;12:36 · Confirmed|Owner confirmed · Owner",
@@ -181,7 +186,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "seqLabel": "Handoff request and receipt flow",
     "seqNodes": "Author agent|Queue|Reviewer agent|Owner",
     "seqEdges": "1>2:09:08 Submit review;2>3:12:18 Pick up (190m wait);3>1:12:30 Return feedback (12m review);1>4:12:36 Owner confirms",
-    "takeaway": "Fix the wait first. Even cutting drafting to zero saves at most 8 min (or 4 min at 2x speed), while queue wait until pickup took 190 min. Check recipient availability first."
+    "takeaway": "Sample note · Fix the wait first. Even cutting drafting to zero saves at most 8 min, while queue wait until pickup took 190 min. Check recipient availability first."
   }
 }
 ```
@@ -196,20 +201,20 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Local usage exports, billing statements, or session logs already provided by the user.
 - **Never** make provider API calls from the view.
 - Keep **Confirmed charges**, **Unbilled estimates**, **Included pool limits**, and **Unknowns** separate on both metrics and table rows.
-- Pass `poolPct: -1` when no premium-pool export is available so the top badge and metric show **Unknown** and the utilization `<Band>` is hidden while preserving valid billed charges and estimates; pass `poolPct: 0` only for measured 0% utilization.
+- Leave `poolPct` at `-1` when no premium-pool export is available so the top badge and metric show **Unknown** and the utilization `<Band>` stays hidden while preserving valid billed charges and estimates; pass `poolPct: 0` only for measured 0% utilization. Out-of-range values (`< 0` or `> 100`) also render as **Unknown**.
 
-**Computed vs caller fields**: When `poolPct >= 0` (including measured `0`), the top pool badge, allowance metric, and `<Band>` bar update automatically from `poolPct`. When `poolPct < 0` (`-1`), `poolMissingBadge`, `poolMissingText`, and `poolMissingNote` are shown and the `<Band>` bar is hidden so no 0% or sample percentage is implied. Set `hasUsageTable: 1` when supplying custom `usageRows`; when `hasUsageTable` is omitted (`-1`) and `poolPct` differs from the bundled demo (`74`), the sample usage table is hidden automatically so fictional pool rows never leak.
+**Computed vs caller fields**: All cost strings default to `Unknown`, `poolPct` defaults to `-1`, and `showUsage` defaults to `0` (hidden). Measured `poolPct` **never** triggers a demo usage breakdown — even when a real report passes `poolPct: 74` and a confirmed charge without `usageRows`, the usage table stays hidden until the caller explicitly passes `showUsage: 1` with authorized `usageRows`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-cost-usage",
   "params": {
-    "heading": "Cost and model usage",
+    "heading": "Sample · Cost and model usage",
     "poolBadgePrefix": "Premium pool ",
     "poolMissingBadge": "Premium pool: Unknown",
-    "unpricedBadge": "1 unpriced category",
+    "unpricedBadge": "Sample · 1 unpriced category",
     "chargeLabel": "Confirmed charges",
     "chargeValue": "18.40 USD",
     "estimateLabel": "Unbilled estimate",
@@ -217,11 +222,11 @@ All examples below use **fictional sample data**. Replace parameters with author
     "poolLabel": "Premium allowance used",
     "poolPct": 74,
     "poolMissingText": "Unknown",
-    "poolMissingNote": "No premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.",
+    "poolMissingNote": "No valid premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.",
     "unpricedLabel": "Unpriced or unknown",
     "unpricedValue": "2 external sessions",
     "allowanceLabel": "Premium model allowance utilization",
-    "hasUsageTable": 1,
+    "showUsage": 1,
     "usageLabel": "Usage by work type and pool: charges, estimates, limits and unknowns separated",
     "usageColumns": "Work & pool|Amount|Basis & notes",
     "usageRows": "Design review · Premium|42% of pool|Plan limit · 3 long reviews;Refactor · Premium|32% of pool|Plan limit · 2 rework passes;Log digest · Standard|18.40 USD|Billed · Verified cycle;Nightly fix · Standard|~6.20 USD|Estimate · Unbilled tokens;External · Unknown|Unknown|Unknown · No metering export",
@@ -240,37 +245,39 @@ All examples below use **fictional sample data**. Replace parameters with author
 
 **Authorized read-only inputs**
 - Authorized waiting-on-owner items, wait ages, decision owners (distinct from drafting leads), and verified **unique** downstream dependent tasks (do not double-count a task blocked by two decisions).
-- Local selection highlights a decision's downstream edges only; it never grants approval or mutates tasks.
+- Local selection highlights the chosen decision's **node and table row** only; it never grants approval or mutates tasks.
 
-**Computed vs caller fields**: Both top badges update dynamically from numeric `waitingCount` and `blockedCount`. Include an `"All decisions"` option first in `focusOptions` (index `0`, no single row highlighted) so 1-decision queues need only `"All decisions|<Decision>"` with zero filler decisions, and 0-decision queues (`waitingCount: 0`) hide `<Choice>`, `<Graph>`, and `<Table>` automatically while displaying `emptyNote` and `clearBadge` with zero placeholder rows.
+**Computed vs caller fields**: `waitingCount` and `blockedCount` default to `-1` (`Unknown`), `oldestWait` defaults to `Unknown`, and `showDetails` defaults to `0` (hidden). Include an `"All decisions"` option first in `focusOptions` (index `0`, no single row highlighted) so 1-decision queues need only `"All decisions|<Decision>"` with zero filler decisions. When `waitingCount: 0`, `<Choice>`, `<Graph>`, and `<Table>` stay hidden and `emptyNote` and `clearBadge` render with zero placeholder rows; when `waitingCount > 0` and `showDetails: 1`, selecting a decision highlights its graph node and table row locally.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-decision-backlog",
   "params": {
-    "heading": "Decision backlog",
+    "heading": "Sample · Decision backlog",
     "waitingSuffix": " waiting on owner",
     "unlockPrefix": "Unlocks unique tasks: ",
     "clearBadge": "No waiting decisions",
+    "missingText": "Unknown",
     "waitingLabel": "Waiting decisions",
     "waitingCount": 3,
     "blockedLabel": "Unique blocked tasks",
     "blockedCount": 4,
     "oldestLabel": "Oldest wait",
     "oldestWait": "2d 4h",
-    "focusLabel": "Highlight one waiting decision (or all)",
+    "showDetails": 1,
+    "focusLabel": "Highlight decision node and row (or all)",
     "focusOptions": "All decisions|Approve scope|Approve notice|Pick archive policy",
     "graphLabel": "Arrows run from each waiting decision to downstream tasks (shared tasks counted once)",
     "nodes": "Approve scope|Approve notice|Pick archive policy|Merge candidate|Update docs|Send notice|Prune snapshots",
     "edges": "1>4:Unlocks merge;1>5:Unlocks docs;2>6:Allows send;3>7:Unlocks archive;1>6:Scope before notice",
-    "emptyNote": "No decisions are currently waiting on the owner. When waiting items exist, their downstream unlock graph appears here.",
+    "emptyNote": "No decisions are currently waiting on the owner. When waiting items exist, their backlog and unlock graph appear here.",
     "backlogLabel": "Waiting decisions and downstream impact",
     "backlogColumns": "Decision|Wait & owner|Unlocks|Status",
     "backlogRows": "Approve scope|2d 4h · Owner|Merge, docs, notice|Waiting;Approve notice|1d 1h · Owner (drafted by lead)|Send notice|Blocked on scope;Pick archive policy|6h · Owner|Prune snapshots|Waiting (no due date)",
     "noteFold": "Expand: Deduplication and approval boundary",
-    "noteBody": "Blocked tasks are deduplicated (Send notice depends on two decisions but is counted once). Selecting an option only highlights its path locally and never approves or updates tasks."
+    "noteBody": "Blocked tasks are deduplicated (a task blocked by multiple decisions is counted once). Selecting an option only highlights its node and table row locally and never approves or updates tasks."
   }
 }
 ```
@@ -286,17 +293,18 @@ All examples below use **fictional sample data**. Replace parameters with author
 - **Do not double-count shared caches** and **do not mix disk GB with process RAM GB** in reclaimable totals; keep unique disk, shared caches (1x), idle process RAM, and uncertain item count in separate metrics.
 - Always list **uncertainty** and concrete **preservation steps** (archive tags, quarantine, log export) before any human cleanup. Views perform **zero** deletions or process kills.
 
-**Computed vs caller fields**: The top reclaimable badge updates automatically from numeric `uniqueDiskGb`; all four metrics update from numeric `uniqueDiskGb`, `sharedDiskGb`, `idleRamGb`, and `uncertainCount`.
+**Computed vs caller fields**: All four numeric metrics (`uniqueDiskGb`, `sharedDiskGb`, `idleRamGb`, `uncertainCount`) default to `-1` (`Unknown`), and the candidate table and preservation checklist stay hidden until `showCandidates: 1` is passed with authorized `candidateRows`.
 
-**Fictional sample call**
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-cleanup",
   "params": {
-    "heading": "Workspace cleanup",
+    "heading": "Sample · Workspace cleanup",
     "reclaimSuffix": " unique disk est.",
-    "safetyBadge": "Inventory only · No deletes",
+    "safetyBadge": "Sample · Inventory only · No deletes",
+    "missingText": "Unknown",
     "uniqueLabel": "Unique disk est.",
     "uniqueDiskGb": 18,
     "sharedLabel": "Shared cache (1x)",
@@ -305,6 +313,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "idleRamGb": 3.4,
     "uncertainLabel": "Uncertain items",
     "uncertainCount": 2,
+    "showCandidates": 1,
     "candidatesLabel": "Abandoned branches, duplicate files and inactive processes",
     "candidateColumns": "Item & size|Status & age|Preserve first",
     "candidateRows": "Old branches (3) · 1.2 GB|[Uncertain] 47d ago|Check log & tag archive;Dup builds · 16.8 GB|Unused · 19d ago|Move to temp hold first;Shared cache · 14 GB (1x)|Shared · Yesterday|Count once, keep active;Idle index · 3.4 GB RAM|[Uncertain] Idle 11h|Check job & session first",

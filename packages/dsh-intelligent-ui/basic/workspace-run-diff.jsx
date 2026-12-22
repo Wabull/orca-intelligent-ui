@@ -3,42 +3,50 @@
   <Param name="diffSuffix" value=" 处差异 · 未推定因果"/>
   <Param name="noBaselineBadge" value="无已核实基线 · 均未知"/>
   <Param name="missingSuffix" value=" 项缺失快照（未知）"/>
+  <Param name="missingText" value="未知"/>
   <Param name="runPairNote" value="对照同一任务的上次成功运行与本次运行；缺少快照的维度单独标为未知"/>
   <Param name="checkedLabel" value="核对维度"/>
   <Param name="changedLabel" value="发现变化"/>
-  <Param name="changedCount" value={3}/>
+  <Param name="changedCount" value={-1}/>
   <Param name="unchangedLabel" value="保持一致"/>
-  <Param name="unchangedCount" value={2}/>
+  <Param name="unchangedCount" value={-1}/>
   <Param name="missingLabel" value="缺失记录"/>
-  <Param name="missingCount" value={0}/>
+  <Param name="missingCount" value={-1}/>
+  <Param name="showDetails" value={0}/>
   <Param name="comparisonLabel" value="已核实维度对照（仅列双侧均有快照的维度）"/>
   <Param name="comparisonColumns" value="维度|上次成功运行|本次运行"/>
-  <Param name="comparisonRows" value="模型|同模型同推理档位|同模型同推理档位;指令|审批规则位于主指南|审批规则拆到独立指南;工具|日历连接器 v2.1|日历连接器 v2.2;权限|日历可读写|日历改为只读;输入|同一示例日程|同一示例日程"/>
+  <Param name="comparisonRows" value="核对项|未知|未知"/>
   <Param name="noVerifiedNote" value="尚无双侧快照均完整的维度，已省略一致/变化对照；缺失快照的维度单独标为未知。"/>
   <Param name="missingTableLabel" value="缺少快照的维度（标为未知，不归为一致或变化）"/>
   <Param name="missingColumns" value="维度与状态|证据缺口"/>
-  <Param name="missingRows" value="无缺失维度 · 完整|五个核心维度均已核对双侧快照"/>
+  <Param name="missingRows" value="缺失维度 · 未知|未提供双侧快照"/>
   <Param name="nextFold" value="展开：排查顺序建议（不推定直接原因）"/>
-  <Param name="nextBody" value="变化列表只记录观测差异，不能直接断定根因。遇到写入失败时，先在保持权限不变的前提下复现错误码，再决定是否调整指令或工具配置。"/>
+  <Param name="nextBody" value="变化列表只记录观测差异，不能直接断定根因。先在保持其余配置不变的前提下复现问题，再逐项隔离验证。"/>
   <Param name="takeaway" value="先做最小隔离验证，再改指令或权限。任何缺少快照的维度都单独标为未知，不计入一致或变化。"/>
-  <Let name="vChanged" value={max(0,changedCount)}/>
-  <Let name="vUnchanged" value={max(0,unchangedCount)}/>
-  <Let name="vMissing" value={max(0,missingCount)}/>
-  <Let name="verifiedCount" value={vChanged+vUnchanged}/>
-  <Let name="checkedCount" value={verifiedCount+vMissing}/>
+  <Let name="hasChanged" value={changedCount>=0?1:0}/>
+  <Let name="hasUnchanged" value={unchangedCount>=0?1:0}/>
+  <Let name="hasMissing" value={missingCount>=0?1:0}/>
+  <Let name="allCounts" value={hasChanged&&hasUnchanged&&hasMissing?1:0}/>
+  <Let name="vChanged" value={hasChanged?changedCount:0}/>
+  <Let name="vUnchanged" value={hasUnchanged?unchangedCount:0}/>
+  <Let name="vMissing" value={hasMissing?missingCount:0}/>
+  <Let name="verifiedCount" value={hasChanged&&hasUnchanged?vChanged+vUnchanged:0}/>
+  <Let name="checkedCount" value={allCounts?verifiedCount+vMissing:0}/>
   <Row>
     <Icon name="clock" color={verifiedCount>0?1:4}/>
     <Badge color={verifiedCount>0?2:4}>{verifiedCount>0?vChanged+diffSuffix:noBaselineBadge}</Badge>
-    <Badge color={vMissing>0?4:5}>{vMissing+missingSuffix}</Badge>
+    <Show when={hasMissing>0}>
+      <Badge color={vMissing>0?4:5}>{vMissing+missingSuffix}</Badge>
+    </Show>
   </Row>
   <Note>{runPairNote}</Note>
   <Grid>
-    <Metric label={checkedLabel} value={checkedCount} color={1}/>
-    <Metric label={changedLabel} value={vChanged} color={2}/>
-    <Metric label={unchangedLabel} value={vUnchanged} color={5}/>
-    <Metric label={missingLabel} value={vMissing} color={4}/>
+    <Metric label={checkedLabel} value={allCounts?checkedCount:missingText} color={1}/>
+    <Metric label={changedLabel} value={hasChanged?vChanged:missingText} color={2}/>
+    <Metric label={unchangedLabel} value={hasUnchanged?vUnchanged:missingText} color={5}/>
+    <Metric label={missingLabel} value={hasMissing?vMissing:missingText} color={4}/>
   </Grid>
-  <Show when={verifiedCount>0}>
+  <Show when={showDetails>0&&verifiedCount>0}>
     <Comparison label={comparisonLabel} columns={comparisonColumns} rows={comparisonRows}/>
   </Show>
   <Show when={verifiedCount===0}>
@@ -46,7 +54,7 @@
       <Text>{noVerifiedNote}</Text>
     </Box>
   </Show>
-  <Show when={vMissing>0}>
+  <Show when={showDetails>0&&vMissing>0}>
     <Table label={missingTableLabel} columns={missingColumns} rows={missingRows}/>
   </Show>
   <Fold label={nextFold}>

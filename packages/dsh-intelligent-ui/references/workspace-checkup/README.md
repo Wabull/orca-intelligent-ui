@@ -2,49 +2,51 @@
 
 Use this optional guide when the user asks **"Show me my workspace"**, **"给我看看我的工作区"**, or a focused question about how their agents, instructions, dependencies, permissions, resources, schedules, handoffs, costs, decisions, or cleanup candidates behave.
 
-Every template below is a bundled, parameterized native Intelligent UI view. Replace the fictional defaults with authorized read-only observations for the current workspace, mark missing evidence as **Unknown**, and keep key takeaways and caveats in prose alongside the figure.
+Every template below is a bundled, parameterized native Intelligent UI **report definition** with **no embedded demo data**: omitted or invalid numeric measurements default to `-1` and render as **Unknown**, and optional detail tables, sequences, graphs, comparisons, and checklists stay hidden until the caller explicitly sets `show*: 1` with authorized rows. Never infer sample identity from matching values, text, flags that default true, or missing fields. Use the **isolated labeled examples** below only when demonstrating a layout, and always keep key takeaways and caveats in prose alongside the figure.
 
 ## Entry point and progressive disclosure
 
-Start with **`workspace-checkup`** when the user asks broadly for a workspace overview. Show two clear sections (**Understanding** and **Optimization**), short titles with plain questions, one-line outcomes tagged `[Issue]`, `[Unknown]`, or `[Clear]`, reconciled counts (`confirmedCount + unverifiedCount + clearCount = totalTopics`, with `waitingCount` kept distinct), and an expandable per-topic panel showing the evidence gap and a natural question the user can ask to open the corresponding detailed view. Do not show raw internal template IDs (`workspace-*`) as user-facing columns.
+Start with **`workspace-checkup`** when the user asks broadly for a workspace overview. Show two clear sections (**Understanding** and **Optimization**), short titles with plain questions, one-line outcomes tagged `[Issue]`, `[Unknown]`, or `[Clear]`, reconciled counts (`confirmedCount + unverifiedCount + clearCount = totalTopics`, with `waitingCount` kept distinct and any omitted count shown as `Unknown`), and an expandable **per-topic selector** inside each section (`1–3|4–6` for Understanding and `1–4|5–7` for Optimization, each choosing one topic tab at a time) displaying a stable topic ID (`[workflow-hierarchy]` .. `[cleanup]`), that topic's evidence gap, and a natural question the user can ask to open the corresponding detailed view. Do not show raw internal template IDs (`workspace-*`) as user-facing columns.
 
-**Computed fields**: `totalTopics` is computed automatically as `confirmedCount + unverifiedCount + clearCount`, and the reconciliation line updates automatically from those numeric params. **Caller-supplied fields**: supply `scopeBadge`, split bounded overview tables (`uRowsA`/`uRowsB` for the 6 Understanding topics, `oRowsA`/`oRowsB` for the 7 Optimization topics) and split expandable details (`uDetailsA`/`uDetailsB`, `oDetailsA`/`oDetailsB`), keeping each portion within the standard 512-character Param limit while preserving all 13 topics and full evidence outcomes.
+**Computed fields**: `totalTopics` is computed automatically as `confirmedCount + unverifiedCount + clearCount` only when all three counts are `>= 0` (otherwise `Unknown`), and the reconciliation line updates automatically from those numeric params. **Caller-supplied fields**: supply `scopeBadge`, `uRows` (the 6 Understanding overview rows), `oRowsA`/`oRowsB` (the 7 Optimization overview rows), and bounded per-topic selector tabs (`uNamesA`/`uDetailsA`, `uNamesB`/`uDetailsB`, `oNamesA`/`oDetailsA`, `oNamesB`/`oDetailsB`), keeping every portion within the standard 512-character Param limit while preserving all 13 topics, stable topic IDs, and longer bilingual inputs.
+
+**Isolated labeled example (fictional data)**
 
 ```json
 {
   "use": "workspace-checkup",
   "params": {
-    "heading": "Workspace checkup",
-    "scopeBadge": "Read-only checkup · In-scope only, no actions",
+    "heading": "Sample · Workspace checkup",
+    "scopeBadge": "Sample data · Fictional example (read-only)",
     "confirmedCount": 7,
     "unverifiedCount": 6,
     "clearCount": 0,
     "waitingCount": 3,
-    "topicsLabel": "Topics reviewed",
     "confirmedLabel": "Confirmed issues",
-    "unverifiedLabel": "Unknowns",
+    "unverifiedLabel": "Unknown",
     "clearLabel": "Clear",
     "waitingLabel": "Waiting on owner",
     "sectionOptions": "Understanding (6)|Optimization (7)",
     "topicColumns": "Topic & question|One-line outcome",
-    "detailColumns": "Topic & status|Evidence gap & question to ask",
-    "expandLabel": "Expand: Evidence gaps & questions to ask",
-    "moreTopicsLabel": "More topics",
-    "uRowsA": "Hierarchy · Who owns each step?|[Issue] Editor drafts, publisher sends, no owner OK;Context · Which rules reached it?|[Issue] 2 conflicts, 1 dup, release policy unknown;Dependencies · What breaks?|[Unknown] Validator shared by 3 flows, dynamic unverified",
-    "uRowsB": "Permissions · Who can send/spend?|[Unknown] 2 granted, 3 restricted, 2 unknown;Completion · What does done mean?|[Issue] Built, tested, deployed, phone check missing;Run diff · What changed?|[Unknown] 3 setup diffs, cause not isolated",
-    "uDetailsA": "Hierarchy · Issue|No owner approval receipt (separate from release lead). Ask: \"Who owns each step?\";Context · Issue|2 conflicts, release policy unverified. Ask: \"Which rules reached the agent?\";Dependencies · Unknown|Dynamic runtime calls unverified. Ask: \"What breaks if I remove this tool?\"",
-    "uDetailsB": "Permissions · Unknown|Publish & spend unverified. Ask: \"Which agents can publish or spend?\";Completion · Issue|Export not tested on phone. Ask: \"What does done mean here?\";Run diff · Unknown|3 diffs, cause unisolated. Ask: \"What changed since it worked?\"",
+    "expandLabel": "Expand: Select topic for evidence gap & question",
+    "uRows": "Hierarchy · Who owns each step?|[Issue] Editor drafts, publisher sends, no owner OK;Context · Which rules reached it?|[Issue] 2 conflicts, 1 dup, release policy unknown;Dependencies · What breaks?|[Unknown] Validator shared by 3 flows, dynamic unverified;Permissions · Who can send/spend?|[Unknown] 2 granted, 3 restricted, 2 unknown;Completion · What does done mean?|[Issue] Built, tested, deployed, phone check missing;Run diff · What changed?|[Unknown] 3 setup diffs, cause not isolated",
+    "uNamesA": "Hierarchy|Context|Dependencies",
+    "uDetailsA": "[workflow-hierarchy] Issue: No owner approval receipt (separate from release lead). Ask: \"Who owns each step?\";[context-audit] Issue: 2 conflicts, release policy unverified. Ask: \"Which rules reached the agent?\";[dependency-map] Unknown: Dynamic runtime calls unverified. Ask: \"What breaks if I remove this tool?\"",
+    "uNamesB": "Permissions|Completion|Run diff",
+    "uDetailsB": "[permission-map] Unknown: Publish & spend unverified. Ask: \"Which agents can publish or spend?\";[completion-evidence] Issue: Export not tested on phone. Ask: \"What does done mean here?\";[run-diff] Unknown: 3 diffs, cause unisolated. Ask: \"What changed since it worked?\"",
     "oRowsA": "Resources · PC usage?|[Unknown] 58 GB cache (1x), 60 GB free, procs unassigned;Automation · Overnight?|[Issue] 2 nightly jobs overlap 1h, mixed TZ;Work history · Time split?|[Issue] 22% rework, offline unlogged;Handoffs · Where stalled?|[Issue] 190m queue wait (88%), check recipient",
     "oRowsB": "Cost & pools · Pool use?|[Unknown] Premium pool 74%, 2 sessions unpriced;Decisions · Waiting on me?|[Issue] 3 waits block 4 unique tasks;Cleanup · Worth review?|[Unknown] 18 GB disk est., old branches unclear",
-    "oDetailsA": "Resources · Unknown|6.2 GB RAM unassigned. Ask: \"What consumes my PC?\";Automation · Issue|2 nightly jobs overlap 1h. Ask: \"What runs overnight?\";Work history · Issue|22% rework, offline unlogged. Ask: \"Where did agents spend time?\";Handoffs · Issue|190m wait dominates drafting. Ask: \"Where did work stall?\"",
-    "oDetailsB": "Cost & pools · Unknown|2 external sessions unbilled. Ask: \"What uses my model pool?\";Decisions · Issue|3 waits block 4 unique tasks. Ask: \"What decisions wait on me?\";Cleanup · Unknown|Old branches & idle proc unclear. Ask: \"What deserves cleanup?\""
+    "oNamesA": "Resources|Automation|Work history|Handoffs",
+    "oDetailsA": "[resource-monitor] Unknown: 6.2 GB RAM unassigned. Ask: \"What consumes my PC?\";[automation-timeline] Issue: 2 nightly jobs overlap 1h on charted lanes. Ask: \"What runs overnight?\";[work-history] Issue: 22% rework, offline unlogged. Ask: \"Where did agents spend time?\";[handoff-delays] Issue: 190m wait dominates drafting. Ask: \"Where did work stall?\"",
+    "oNamesB": "Cost & pools|Decisions|Cleanup",
+    "oDetailsB": "[cost-usage] Unknown: 2 external sessions unbilled. Ask: \"What uses my model pool?\";[decision-backlog] Issue: 3 waits block 4 unique tasks. Ask: \"What decisions wait on me?\";[cleanup] Unknown: Old branches & idle proc unclear. Ask: \"What deserves cleanup?\""
   }
 }
 ```
 
 ## Two organized sections
 
-### 1. Workspace understanding ([detailed guide & samples](understanding.md))
+### 1. Workspace understanding ([detailed guide & labeled examples](understanding.md))
 
 | View | Template ID | Natural questions |
 | --- | --- | --- |
@@ -55,7 +57,7 @@ Start with **`workspace-checkup`** when the user asks broadly for a workspace ov
 | Completion evidence | `workspace-completion-evidence` | What does "done" mean? Where is the last verified step? / 完成了哪些证据？还缺哪一步验收？ |
 | Last good run diff | `workspace-run-diff` | What changed since it worked? / 和上次成功相比变了什么？ |
 
-### 2. Workspace optimization ([detailed guide & samples](optimization.md))
+### 2. Workspace optimization ([detailed guide & labeled examples](optimization.md))
 
 | View | Template ID | Natural questions |
 | --- | --- | --- |
@@ -79,9 +81,9 @@ Agents can locate any view by keyword, Chinese or English topic, or template ID:
 
 1. **Authorized read-only scope only.** Inspect only directories, manifests, logs, schedules, and process or git metadata the user authorized for the current workspace. Never scan outside scope.
 2. **No passive monitoring or real actions.** Views never poll in the background, call external provider billing/API endpoints, delete files or branches, kill processes, change permissions, or submit approvals. Local toggles, tabs, choices, filters, and checklists affect only the figure.
-3. **Never leak private data into shared templates.** Keep raw files, chat messages, credentials, tokens, emails, and real account names out of saved templates and upstream examples.
+3. **Never leak private data or sample claims into reports.** Report templates contain zero embedded demo data. Unspecified or invalid measurements stay **Unknown**, optional tables/sequences/graphs/checklists stay hidden until `show*: 1` is explicitly supplied with authorized rows, and raw files, chat messages, credentials, tokens, emails, and real account names stay out of saved templates and upstream examples.
 4. **Mark missing evidence as Unknown.** Do not infer "unchanged", "unused", "applied", or "granted" when no log or receipt exists. Distinguish **Available → Loaded → Read → Applied** for instruction files.
-5. **Do not double-count shared resources or dependencies.** Count shared caches, toolchains, blocked tasks, and shared dependencies once; keep disk GB and process RAM separate, and list unassigned processes and uncertain items separately.
+5. **Do not double-count shared resources or dependencies.** Count shared caches, toolchains, blocked tasks, and shared dependencies once; keep disk GB and process RAM separate, never present a partial disk sum as total capacity, and list unassigned processes and uncertain items separately.
 6. **Separate cost bases.** Keep confirmed charges, unbilled estimates, included pool limits, and unknowns in distinct buckets; never blend them into one total.
 7. **Do not infer root cause from diffs.** A run comparison lists observed differences across model, instructions, tools, permissions, and inputs; isolate hypotheses before changing setup.
 8. **Use labels alongside color.** Every status, risk level, or state must be readable from text alone in both light and dark themes and at narrow widths.
