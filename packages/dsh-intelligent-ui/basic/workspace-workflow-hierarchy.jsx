@@ -1,16 +1,16 @@
 <UI title={heading}>
   <Param name="heading" value="协作层级与交接"/>
   <Param name="gapBadge" value="状态未知"/>
-  <Param name="scopeNote" value="对照负责人意图、Agent 理解与执行记录；审批权与协调职责分开，缺失记录保持未知"/>
-  <Param name="hierarchyLabel" value="汇报、委派与审批关系（自上而下）"/>
-  <Param name="ownerLabel" value="负责人"/>
-  <Param name="ownerRole" value="未知"/>
-  <Param name="leadLabel" value="协调角色"/>
-  <Param name="leadRole" value="未知"/>
-  <Param name="workerALabel" value="执行角色 A"/>
-  <Param name="workerARole" value="未知"/>
-  <Param name="workerBLabel" value="执行角色 B"/>
-  <Param name="workerBRole" value="未知"/>
+  <Param name="scopeNote" value="仅依据授权记录呈现角色与已核实关系；审批权与协调职责分开，缺失链接保持未知且不按顺序或名称推断"/>
+  <Param name="showTopology" value={0}/>
+  <Param name="topologyLabel" value="已核实汇报、委派与审批关系图（仅绘制有证据的边）"/>
+  <Param name="topologyNodes" value="未提供角色 A|未提供角色 B"/>
+  <Param name="topologyEdges" value="1>2:未知"/>
+  <Param name="showRoles" value={0}/>
+  <Param name="rolesLabel" value="已观测角色与关系证据（无核实链接时不绘制组织图）"/>
+  <Param name="roleColumns" value="角色|职责范围|关系证据"/>
+  <Param name="roleRows" value="未提供角色|未知|未提供关系回执"/>
+  <Param name="noLinksNote" value="未提供已核实的汇报或审批链接回执，因此不绘制组织结构图，也不按顺序、名称或邻接关系推断上下级。"/>
   <Param name="showDetails" value={0}/>
   <Param name="lanesLabel" value="三重视角步骤对照"/>
   <Param name="laneColumns" value="视角|起草与检查|审批与发布"/>
@@ -20,19 +20,28 @@
   <Param name="diffColumns" value="环节|负责人意图|实际或理解"/>
   <Param name="diffRows" value="审批与交付|未知|未知"/>
   <Param name="handoffFold" value="展开：查看交接与审批时序"/>
-  <Param name="handoffNodes" value="负责人|协调角色|执行角色 A|执行角色 B"/>
+  <Param name="handoffNodes" value="未提供角色 A|未提供角色 B"/>
   <Param name="handoffEdges" value="1>2:未知"/>
-  <Param name="takeaway" value="仅依据授权工作区记录呈现角色与交接；缺少审批或执行回执时保持未知，不臆断责任或结果。"/>
+  <Param name="takeaway" value="仅依据授权工作区记录呈现角色与已核实关系；缺少审批或汇报回执时保持未知，不臆断组织层级。"/>
   <Row>
     <Icon name="layers" color={1}/>
     <Badge color={2}>{gapBadge}</Badge>
   </Row>
   <Note>{scopeNote}</Note>
-  <Network layout="layers" label={hierarchyLabel}>
-    <Layer><Node label={ownerLabel} detail={ownerRole} color={1}/></Layer>
-    <Layer><Node label={leadLabel} detail={leadRole} color={3}/></Layer>
-    <Layer><Node label={workerALabel} detail={workerARole} color={5}/><Node label={workerBLabel} detail={workerBRole} color={2}/></Layer>
-  </Network>
+  <Show when={showTopology>0}>
+    <Graph label={topologyLabel} nodes={topologyNodes} edges={topologyEdges}/>
+  </Show>
+  <Show when={showRoles>0}>
+    <Table label={rolesLabel} columns={roleColumns} rows={roleRows}/>
+  </Show>
+  <Show when={showTopology<=0&&showRoles>0}>
+    <Note>{noLinksNote}</Note>
+  </Show>
+  <Show when={showTopology<=0&&showRoles<=0}>
+    <Box>
+      <Text>{noLinksNote}</Text>
+    </Box>
+  </Show>
   <Show when={showDetails>0}>
     <Divider/>
     <Table label={lanesLabel} columns={laneColumns} rows={laneRows} active={gapRow}/>

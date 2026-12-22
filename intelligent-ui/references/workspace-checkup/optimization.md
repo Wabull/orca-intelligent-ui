@@ -63,7 +63,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - Convert every charted bar (`jobAStart`/`jobADur`, `jobBStart`/`jobBDur`, `jobCStart`/`jobCDur`) into one shared 24-hour base time zone before checking overlaps.
 - Read-only last-run logs and next scheduled timestamps; mark missing logs as **Unknown**.
 
-**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Only measured lanes (`0 <= start <= 24`, `0 <= dur <= 24`) draw an idle background track and bars (normalizing onto a circular 24-hour clock so overnight windows wrap past `00:00`); unmeasured lanes omit the idle track and display an explicit `Unknown` label so missing data never looks idle. Collision status is decided from the **raw** deduplicated overlap (`ovAB + ovAC + ovBC - 2 * ovABC > 0`, displaying `<0.01 h` for sub-36-second positive overlaps) while clearly distinguishing a confirmed collision among observed lanes alongside an `N / 3 Unknown` badge from an unknown overall outcome when no collision is observed yet. If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the 3-lane overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
+**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Only measured lanes (`0 <= start <= 24`, `0 <= dur <= 24`) draw an idle background track and bars; every measured start and duration is normalized to **1-second integer precision** on a circular 24-hour clock (`86,400 s`) and compared as half-open `[start, end)` intervals with **exclusive ends**, using those exact normalized seconds for chart geometry, badge status, and explanation alike. Adjacent schedules such as `6.1` for `0.2 h` beside `6.3` for `0.5 h` touch cleanly with `0` overlap (no binary floating-point artifacts), while genuine short overlaps `>= 1 s` (including `15 s` or `1 s` across midnight) stay distinct (`<0.01 h overlap` when positive overlap rounds to zero at 2 decimals). Unmeasured lanes omit the idle track and display an explicit `Unknown` label so missing data never looks idle, and a confirmed collision among observed lanes is distinguished from an unknown overall outcome alongside an `N / 3 Unknown` badge. If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the 3-lane overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
 
 **Isolated labeled example (fictional data)**
 
@@ -88,13 +88,13 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "jobCDur": 1,
     "hourUnit": " h",
     "kIdle": "Idle hours",
-    "timelineLabel": "24h schedule lanes (3 charted lanes; unmeasured lanes never appear idle; overnight jobs wrap; raw overlap detection)",
+    "timelineLabel": "24h schedule lanes (3 charted lanes; 1-second precision with exclusive ends; unmeasured lanes never appear idle; overnight jobs wrap)",
     "showSchedule": 1,
     "scheduleColumns": "Job|Window & overlap|Last vs next",
     "scheduleRows": "Repo index|01:00-03:00 UTC+8 · 1h overlap|OK (42m) · Next 01:00;Dep scan|02:00-04:00 UTC+8 · 1h overlap|OK (14m wait) · Next 02:00;Snap sync|21:00 UTC (05:00+8) · None|Unknown · Next 05:00",
     "overlapRow": 2,
-    "tzFold": "Expand: 3-lane scope, overnight wrap & overlap notes",
-    "tzNote": "Timeline and overlap badge cover only the 3 charted lanes above (additional rows in the schedule table are outside this overlap calculation); unmeasured lanes are marked unknown rather than idle, overnight jobs wrap past 00:00, and raw deduplicated overlap keeps short positive collisions distinct from zero."
+    "tzFold": "Expand: 3-lane scope, 1-second boundary precision & overlap notes",
+    "tzNote": "Timeline and overlap badge cover only the 3 charted lanes above (additional rows in the schedule table are outside this overlap calculation); measured schedules normalize to 1-second precision as half-open [start, end) intervals (touching boundaries have zero overlap, deduplicated overlaps >= 1 s stay positive), unmeasured lanes stay unknown rather than idle, and overnight jobs wrap past 00:00."
   }
 }
 ```

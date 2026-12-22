@@ -11,12 +11,12 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 **Use when** The user asks who reports to whom, who delegates, approves and delivers, or compares their intended workflow against how an agent interpreted and ran it.
 
 **Authorized read-only inputs**
-- Role/ownership definitions from authorized workspace docs or workflow configs (owner intent). Keep **Owner** approval authority explicitly distinct from **Release lead** coordination scope.
+- Role/ownership definitions and verified reporting/delegation/approval links from authorized workspace docs or workflow configs (owner intent). Keep **Owner** approval authority explicitly distinct from coordination scope.
 - Agent prompt/plan summaries or handoff specs from the authorized session (agent interpretation).
 - Run logs, approval receipts, and delivery timestamps from the authorized task record (observed run).
-- If an approval receipt is absent, record `No receipt` and note that offline approval may still exist.
+- Never infer reporting lines from list order, names, or adjacency. If no verified links exist (or links are missing, single-role, or inconsistent), keep `showTopology: 0` and pass `showRoles: 1` with `roleRows` as an evidence list naming each observed role and its link state (`Unknown`, `Unlinked`, or `Conflicting`). If an approval receipt is absent, record `No receipt` and note that offline approval may still exist.
 
-**Computed vs caller fields**: `<Comparison>` computes `Changed X / Y` automatically from `diffRows`. Role descriptions default to `Unknown`, and the step comparison table, diff comparison, and handoff sequence stay hidden until `showDetails: 1` is passed with authorized `laneRows`, `diffRows`, `handoffNodes`, and `handoffEdges`.
+**Computed vs caller fields**: All optional sections default hidden (`showTopology: 0`, `showRoles: 0`, `showDetails: 0`) so an empty report draws **no** organization chart and invents no coordinator or extra workers. Set `showTopology: 1` only when supplying verified `topologyNodes` and `topologyEdges` (supports direct 2-node `Owner -> Worker`, explicit split delegation/approval graphs, and partial/disconnected nodes); set `showRoles: 1` to list observed roles and link evidence; set `showDetails: 1` for the three-perspective table, `<Comparison>` (`Changed X / Y` computed automatically from `diffRows`), and handoff `<Sequence>`.
 
 **Isolated labeled example (fictional data)**
 
@@ -27,15 +27,15 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "heading": "Sample · Workflow hierarchy",
     "gapBadge": "Sample · Approval gap",
     "scopeNote": "Sample data · Compare owner intent, agent plan and observed run; owner approval stays distinct from release lead coordination",
-    "hierarchyLabel": "Reporting, delegation and approval structure (top to bottom)",
-    "ownerLabel": "Owner",
-    "ownerRole": "Approval authority",
-    "leadLabel": "Release lead",
-    "leadRole": "Coordinates scope (no approval)",
-    "workerALabel": "Editor agent",
-    "workerARole": "Drafts & checks",
-    "workerBLabel": "Publisher agent",
-    "workerBRole": "Packages & sends",
+    "showTopology": 1,
+    "topologyLabel": "Verified delegation and separate owner approval topology",
+    "topologyNodes": "Owner|Release lead|Approval gate|Editor agent|Publisher agent",
+    "topologyEdges": "1>2:Delegate coordination;1>3:Hold owner approval;2>4:Assign draft;2>5:Coordinate package;3>5:Owner approval required",
+    "showRoles": 1,
+    "rolesLabel": "Observed roles and link evidence",
+    "roleColumns": "Role|Scope|Link evidence",
+    "roleRows": "Owner|Approval authority|Verified direct link to approval gate & release lead;Release lead|Coordinates scope (no approval)|Verified delegation to editor & publisher;Editor agent|Drafts & checks|Verified assignment from release lead;Publisher agent|Packages & sends|Verified separate owner approval gate (no receipt in run)",
+    "noLinksNote": "No verified reporting or approval links were supplied, so no organization chart is drawn and no hierarchy is inferred from order, names or adjacency.",
     "showDetails": 1,
     "lanesLabel": "Three-perspective step comparison",
     "laneColumns": "View|Draft & check|Approval & send",

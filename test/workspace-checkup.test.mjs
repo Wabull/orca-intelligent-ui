@@ -347,21 +347,20 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     assert(!pVis.includes('Unknown + Unknown'))
   }
 
-  // 2. workspace-workflow-hierarchy
+  // 2. workspace-workflow-hierarchy (explicit verified topology + role evidence + details)
   {
     const m = mountHtml(render(load('basic:workspace-workflow-hierarchy'), {
       heading: 'Docs release hierarchy',
       gapBadge: 'Pending sign-off receipt',
       scopeNote: 'Compare owner intent, docs coordinator plan and observed staging run',
-      hierarchyLabel: 'Docs reporting, delegation and sign-off chain',
-      ownerLabel: 'Product owner',
-      ownerRole: 'Final sign-off',
-      leadLabel: 'Docs coordinator',
-      leadRole: 'Schedules build (no sign-off)',
-      workerALabel: 'Writer bot',
-      workerARole: 'Drafts & lints',
-      workerBLabel: 'Site deployer',
-      workerBRole: 'Stages preview',
+      showTopology: 1,
+      topologyLabel: 'Verified docs delegation and sign-off topology',
+      topologyNodes: 'Product owner|Docs coordinator|Writer bot|Site deployer',
+      topologyEdges: '1>2:Set scope;2>3:Assign docs;2>4:Coordinate stage;1>4:Final sign-off',
+      showRoles: 1,
+      rolesLabel: 'Observed docs roles and link evidence',
+      roleColumns: 'Role|Scope|Link evidence',
+      roleRows: 'Product owner|Final sign-off|Verified direct approval link;Docs coordinator|Schedules build (no sign-off)|Verified delegation to writer & deployer;Writer bot|Drafts & lints|Verified assignment;Site deployer|Stages preview|Waiting on owner sign-off receipt',
       showDetails: 1,
       lanesLabel: 'Three-perspective docs workflow comparison',
       laneColumns: 'View|Draft & lint|Sign-off & stage',
@@ -1830,8 +1829,9 @@ test('edge cases: escaping, zero denominators, long permission labels, duplicate
   // 4. Duplicate actors disambiguation
   const dupActors = mountHtml(render(load('basic:workspace-workflow-hierarchy'), {
     heading: 'Duplicate actor disambiguation',
-    ownerLabel: 'Owner (Primary)', leadLabel: 'Release Lead (Coord)',
-    workerALabel: 'Reviewer Agent', workerBLabel: 'Reviewer Agent',
+    showTopology: 1,
+    topologyNodes: 'Owner (Primary)|Release Lead (Coord)|Reviewer Agent (A)|Reviewer Agent (B)',
+    topologyEdges: '1>2:Scope;2>3:Assign first review;2>4:Assign second review',
     showDetails: 1,
     handoffNodes: 'Owner|Release Lead|Reviewer Agent (A)|Reviewer Agent (B)',
     handoffEdges: '1>2:Scope;2>3:Assign draft;3>4:Second review;4>1:No receipt'
@@ -1847,5 +1847,188 @@ test('edge cases: escaping, zero denominators, long permission labels, duplicate
   const conflictText = visibleText(conflict)
   for (const state of ['Loaded', 'Read', 'Duplicate', 'Unknown', 'Available']) {
     assert(conflictText.includes(state), 'Missing evidence state: ' + state)
+  }
+})
+
+test('regression: workflow hierarchy gates topology on verified links and never invents roles or reporting lines', () => {
+  const src = load('basic:workspace-workflow-hierarchy')
+
+  // Removed hardcoded 4-role params must be rejected cleanly
+  for (const legacy of ['ownerLabel', 'leadLabel', 'workerALabel', 'workerBLabel', 'hierarchyLabel']) {
+    assert.throws(() => compile(src, {[legacy]: 'x'}), new RegExp('Unknown parameter ' + legacy))
+  }
+  // Invalid edge reference must fail compilation rather than inventing defaults
+  assert.throws(() => compile(src, {
+    showTopology: 1,
+    topologyNodes: 'Owner|Worker',
+    topologyEdges: '1>3:Invalid target'
+  }), /1-based edges/)
+
+  // 1. Empty report (EN and ZH): zero invented org chart, zero coordinator/workers
+  for (const [lang, html] of [['EN', renderCompiled(compile(src, {}, false, translateAst))], ['ZH', render(src)]]) {
+    const m = mountHtml(html)
+    const vis = visibleText(m)
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, `${lang} Graph must stay hidden when showTopology=0`)
+    assert.equal(shows[1].hidden, true, `${lang} Role evidence table must stay hidden when showRoles=0`)
+    assert.equal(shows[3].hidden, false, `${lang} Empty no-links box must be visible`)
+    assert.equal(descendants(m).filter(n => n.className.includes('network')).length, 0, `${lang} Must not render hardcoded Network`)
+    assert(!vis.includes('Coordinator') && !vis.includes('Worker A') && !vis.includes('Worker B') && !vis.includes('协调角色') && !vis.includes('执行角色'), `${lang} Default must not invent roles: ${vis}`)
+    assert(vis.includes(lang === 'EN' ? 'no organization chart' : '不绘制组织结构图'), `${lang} Must explain no org chart drawn`)
+  }
+
+  // 2. Direct owner-to-worker report: ONLY 2 nodes and 1 arrow, never adds coordinator or second worker
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Direct owner-to-worker workflow',
+      gapBadge: 'Direct report verified',
+      showTopology: 1,
+      topologyLabel: 'Verified direct reporting link',
+      topologyNodes: 'Owner|Worker',
+      topologyEdges: '1>2:Direct report and approval',
+      showRoles: 1,
+      rolesLabel: 'Observed direct roles',
+      roleColumns: 'Role|Scope|Link evidence',
+      roleRows: 'Owner|Approves and assigns|Verified direct link to Worker;Worker|Executes and reports directly|Verified direct report to Owner'
+    }, false, translateAst)))
+    const vis = visibleText(m)
+    assert(vis.includes('Owner → Worker · Direct report and approval'), 'Accessible edge list must mirror diagram: ' + vis)
+    assert(!vis.includes('Coordinator') && !vis.includes('Worker B') && !vis.includes('Release lead'))
+    const graphSvg = descendants(m).find(n => n.tag === 'svg' && n.attributes.role === 'img')
+    assert(graphSvg, 'Verified 2-node topology must render a Graph SVG')
+    assert.equal(descendants(graphSvg).filter(n => n.tag === 'rect').length, 2, 'Direct report must draw exactly 2 node boxes')
+    assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 2, '1 edge draws exactly 1 stroke path + 1 arrowhead path')
+  }
+
+  // 3. Explicit split delegation & separate owner approval topology
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Split delegation and approval',
+      gapBadge: 'Approval separate from coordination',
+      showTopology: 1,
+      topologyLabel: 'Verified delegation and separate owner approval',
+      topologyNodes: 'Owner|Release lead|Approval gate|Editor agent|Publisher agent',
+      topologyEdges: '1>2:Delegate coordination;1>3:Hold owner approval;2>4:Assign draft;2>5:Coordinate package;3>5:Owner approval required'
+    }, false, translateAst)))
+    const vis = visibleText(m)
+    assert(vis.includes('Owner → Release lead · Delegate coordination'))
+    assert(vis.includes('Owner → Approval gate · Hold owner approval'))
+    assert(vis.includes('Approval gate → Publisher agent · Owner approval required'))
+    const graphSvg = descendants(m).find(n => n.tag === 'svg' && n.attributes.role === 'img')
+    assert.equal(descendants(graphSvg).filter(n => n.tag === 'rect').length, 5)
+    assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 10)
+  }
+
+  // 4. Roles supplied WITHOUT verified links (including inconsistent or single-role evidence): table only, NO diagram
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Roles observed, links unverified',
+      gapBadge: 'Links conflicting / unknown',
+      showTopology: 0,
+      showRoles: 1,
+      rolesLabel: 'Observed roles and link conflicts',
+      roleColumns: 'Role|Scope|Link evidence',
+      roleRows: 'Owner|Stated approver|No verified handoff receipt;Build worker|Runs tests|Conflicting docs: link unverified;Audit bot|Reads logs|Unlinked (unknown)'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, 'Graph must stay hidden when links are missing/conflicting')
+    assert.equal(shows[1].hidden, false, 'Roles evidence table must be visible')
+    assert.equal(shows[2].hidden, false, 'No-links note must accompany unlinked role table')
+    const vis = visibleText(m)
+    assert(vis.includes('Conflicting docs: link unverified') && vis.includes('Unlinked (unknown)') && vis.includes('no organization chart'))
+  }
+
+  // 5. Partial / disconnected evidence: 3 roles where only 2 have a verified link -> 3 boxes, ONLY 1 arrow (3rd node unlinked)
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Partial verified topology',
+      gapBadge: '1 role unlinked',
+      showTopology: 1,
+      topologyLabel: 'Verified link with disconnected role preserved',
+      topologyNodes: 'Owner|Worker A|Reviewer (unlinked)',
+      topologyEdges: '1>2:Direct report',
+      showRoles: 1,
+      roleColumns: 'Role|Scope|Link evidence',
+      roleRows: 'Owner|Approves|Verified link to Worker A;Worker A|Builds|Verified direct report;Reviewer (unlinked)|Reviews|No verified reporting link (unknown)'
+    }, false, translateAst)))
+    const graphSvg = descendants(m).find(n => n.tag === 'svg' && n.attributes.role === 'img')
+    assert.equal(descendants(graphSvg).filter(n => n.tag === 'rect').length, 3, 'All 3 roles rendered')
+    assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 2, 'Only the 1 verified edge drawn; 3rd node stays disconnected')
+    assert(visibleText(m).includes('Reviewer (unlinked)') && visibleText(m).includes('No verified reporting link (unknown)'))
+  }
+})
+
+test('regression: automation timeline normalizes measured schedules to 1-second exclusive-end intervals across all lane orders and midnight boundaries', () => {
+  const src = load('basic:workspace-automation-timeline')
+
+  // 1. Fractional adjacent boundary (6.1 + 0.2 beside 6.3 + 0.5, plus 12 + 1) across ALL 6 lane orders in EN and ZH -> No overlap
+  const jobs = [
+    ['Job A', 6.1, 0.2],
+    ['Job B', 6.3, 0.5],
+    ['Job C', 12, 1]
+  ]
+  const perms = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]
+  for (const [i, j, k] of perms) {
+    const params = {
+      heading: `Adjacent perm ${i}${j}${k}`,
+      tzBadge: 'Base TZ UTC',
+      jobALabel: jobs[i][0], jobAStart: jobs[i][1], jobADur: jobs[i][2],
+      jobBLabel: jobs[j][0], jobBStart: jobs[j][1], jobBDur: jobs[j][2],
+      jobCLabel: jobs[k][0], jobCStart: jobs[k][1], jobCDur: jobs[k][2]
+    }
+    const enM = mountHtml(renderCompiled(compile(src, params, false, translateAst)))
+    const enVis = visibleText(enM)
+    assert(enVis.includes('3 charted lanes: No overlap'), `EN perm ${i}${j}${k} false overlap: ${enVis}`)
+    assert(!enVis.includes('<0.01 h overlap'), `EN perm ${i}${j}${k} must not report <0.01 h overlap`)
+
+    const zhM = mountHtml(render(src, params))
+    const zhVis = visibleText(zhM)
+    assert(zhVis.includes('已绘 3 轨：无重叠'), `ZH perm ${i}${j}${k} false overlap: ${zhVis}`)
+    assert(!zhVis.includes('<0.01 小时 重叠'))
+
+    if (i === 0 && j === 1 && k === 2) {
+      const rects = descendants(enM).filter(n => n.tag === 'rect')
+      const aRight = Number(rects[3].attributes.x) + Number(rects[3].attributes.width)
+      const bLeft = Number(rects[5].attributes.x)
+      assert(Math.abs(aRight - bLeft) < 1e-9, `Chart geometry must align exactly at boundary: aRight=${aRight} bLeft=${bLeft}`)
+    }
+  }
+
+  // 2. One-second overlap, exact touching, and one-second gap (daytime AND across midnight) in EN and ZH
+  const cases = [
+    ['daytime 1s overlap', { jobAStart: 6.1, jobADur: 0.2 + 1 / 3600, jobBStart: 6.3, jobBDur: 0.5, jobCStart: 12, jobCDur: 1 }, true],
+    ['daytime touching', { jobAStart: 6.1, jobADur: 0.2, jobBStart: 6.3, jobBDur: 0.5, jobCStart: 12, jobCDur: 1 }, false],
+    ['daytime 1s gap', { jobAStart: 6.1, jobADur: 0.2 - 1 / 3600, jobBStart: 6.3, jobBDur: 0.5, jobCStart: 12, jobCDur: 1 }, false],
+    ['third-hour touching', { jobAStart: 1 / 3, jobADur: 2 / 3, jobBStart: 1, jobBDur: 0.5, jobCStart: 12, jobCDur: 1 }, false],
+    ['midnight 1s overlap', { jobAStart: 23, jobADur: 1 + 1 / 3600, jobBStart: 0, jobBDur: 1, jobCStart: 5, jobCDur: 1 }, true],
+    ['midnight touching', { jobAStart: 23, jobADur: 1, jobBStart: 0, jobBDur: 1, jobCStart: 5, jobCDur: 1 }, false],
+    ['midnight 1s gap', { jobAStart: 23, jobADur: 1 - 1 / 3600, jobBStart: 0, jobBDur: 1, jobCStart: 5, jobCDur: 1 }, false],
+    ['23:59:59 2s wrap 1s overlap', { jobAStart: 86399 / 3600, jobADur: 2 / 3600, jobBStart: 0, jobBDur: 10 / 3600, jobCStart: 5, jobCDur: 1 }, true],
+    ['23:59:59 1s touch 00:00:00', { jobAStart: 86399 / 3600, jobADur: 1 / 3600, jobBStart: 0, jobBDur: 10 / 3600, jobCStart: 5, jobCDur: 1 }, false],
+    ['midnight 15s overlap', { jobAStart: 23, jobADur: 1 + 15 / 3600, jobBStart: 0, jobBDur: 1, jobCStart: 5, jobCDur: 1 }, true]
+  ]
+  for (const [label, params, expectOverlap] of cases) {
+    const enVis = visibleText(mountHtml(renderCompiled(compile(src, { heading: label, ...params }, false, translateAst))))
+    const zhVis = visibleText(mountHtml(render(src, { heading: label, ...params })))
+    if (expectOverlap) {
+      assert(enVis.includes('3 charted lanes: <0.01 h overlap'), `${label} (EN) expected <0.01 h overlap, got: ${enVis}`)
+      assert(zhVis.includes('已绘 3 轨：<0.01 小时 重叠'), `${label} (ZH) expected <0.01 小时 重叠, got: ${zhVis}`)
+    } else {
+      assert(enVis.includes('3 charted lanes: No overlap'), `${label} (EN) expected No overlap, got: ${enVis}`)
+      assert(zhVis.includes('已绘 3 轨：无重叠'), `${label} (ZH) expected 无重叠, got: ${zhVis}`)
+    }
+  }
+
+  // 3. Partial lanes: 2 measured lanes with 1s overlap + 1 unknown -> reports <0.01 h overlap AND 1 / 3 Unknown
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Partial 1s collision',
+      jobALabel: 'Archive', jobAStart: 23, jobADur: 1 + 1 / 3600,
+      jobBLabel: 'Index', jobBStart: 0, jobBDur: 1,
+      jobCLabel: 'Digest'
+    }, false, translateAst)))
+    const vis = visibleText(m)
+    assert(vis.includes('3 charted lanes: <0.01 h overlap') && vis.includes('1 / 3 Unknown') && vis.includes('Digest: Unknown'))
+    assert.equal(descendants(m).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 2)
   }
 })

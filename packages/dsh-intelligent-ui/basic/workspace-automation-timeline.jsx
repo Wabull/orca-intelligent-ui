@@ -16,38 +16,38 @@
   <Param name="jobCDur" value={-1}/>
   <Param name="hourUnit" value=" 小时"/>
   <Param name="kIdle" value="空闲时段"/>
-  <Param name="timelineLabel" value="24 小时排程轨道（仅绘制 3 条轨道；未实测轨道不显示为空闲，跨午夜折返，重叠按原始去重时长判定）"/>
+  <Param name="timelineLabel" value="24 小时排程轨道（仅绘制 3 条轨道；按 1 秒精度归一化并采用半开右边界，未实测轨道不显示为空闲，跨午夜折返）"/>
   <Param name="showSchedule" value={0}/>
   <Param name="scheduleColumns" value="任务|窗口与重叠|上次与下次"/>
   <Param name="scheduleRows" value="未提供排程|未知|未知"/>
   <Param name="overlapRow" value={0}/>
-  <Param name="tzFold" value="展开：3 轨范围、跨午夜折返与重叠口径"/>
-  <Param name="tzNote" value="时间轴与重叠徽章仅统计上方 3 条已绘轨道（表格中额外任务不计入此重叠）；未实测轨道明确标为未知而不显示为空闲，跨午夜任务自动折返，碰撞按原始去重时长判定并保留极短正重叠。"/>
+  <Param name="tzFold" value="展开：3 轨范围、1 秒精度边界与重叠口径"/>
+  <Param name="tzNote" value="时间轴与重叠徽章仅统计上方 3 条已绘轨道（表格中额外任务不计入此重叠）；实测排程按 1 秒精度归一化为 [起, 止) 半开区间（首尾相接不计重叠，≥1 秒正重叠保留并去重），未实测轨道明确标为未知而不显示为空闲，跨午夜任务自动折返。"/>
   <Let name="hasA" value={jobAStart>=0&&jobAStart<=24&&jobADur>=0&&jobADur<=24?1:0}/>
   <Let name="hasB" value={jobBStart>=0&&jobBStart<=24&&jobBDur>=0&&jobBDur<=24?1:0}/>
   <Let name="hasC" value={jobCStart>=0&&jobCStart<=24&&jobCDur>=0&&jobCDur<=24?1:0}/>
   <Let name="knownLanes" value={hasA+hasB+hasC}/>
   <Let name="allLanes" value={knownLanes===3?1:0}/>
   <Let name="anyLane" value={knownLanes>0?1:0}/>
-  <Let name="aS" value={hasA?((jobAStart%24)+24)%24:0}/>
-  <Let name="aD" value={hasA?min(24,max(0,jobADur)):0}/>
-  <Let name="a1" value={min(aD,24-aS)}/>
+  <Let name="aS" value={hasA?round(jobAStart*3600)%86400:0}/>
+  <Let name="aD" value={hasA?min(86400,max(0,round(jobADur*3600))):0}/>
+  <Let name="a1" value={min(aD,86400-aS)}/>
   <Let name="a2" value={max(0,aD-a1)}/>
-  <Let name="bS" value={hasB?((jobBStart%24)+24)%24:0}/>
-  <Let name="bD" value={hasB?min(24,max(0,jobBDur)):0}/>
-  <Let name="b1" value={min(bD,24-bS)}/>
+  <Let name="bS" value={hasB?round(jobBStart*3600)%86400:0}/>
+  <Let name="bD" value={hasB?min(86400,max(0,round(jobBDur*3600))):0}/>
+  <Let name="b1" value={min(bD,86400-bS)}/>
   <Let name="b2" value={max(0,bD-b1)}/>
-  <Let name="cS" value={hasC?((jobCStart%24)+24)%24:0}/>
-  <Let name="cD" value={hasC?min(24,max(0,jobCDur)):0}/>
-  <Let name="c1" value={min(cD,24-cS)}/>
+  <Let name="cS" value={hasC?round(jobCStart*3600)%86400:0}/>
+  <Let name="cD" value={hasC?min(86400,max(0,round(jobCDur*3600))):0}/>
+  <Let name="c1" value={min(cD,86400-cS)}/>
   <Let name="c2" value={max(0,cD-c1)}/>
   <Let name="ovAB" value={hasA&&hasB?max(0,min(aS+a1,bS+b1)-max(aS,bS))+max(0,min(aS+a1,b2)-aS)+max(0,min(a2,bS+b1)-bS)+min(a2,b2):0}/>
   <Let name="ovAC" value={hasA&&hasC?max(0,min(aS+a1,cS+c1)-max(aS,cS))+max(0,min(aS+a1,c2)-aS)+max(0,min(a2,cS+c1)-cS)+min(a2,c2):0}/>
   <Let name="ovBC" value={hasB&&hasC?max(0,min(bS+b1,cS+c1)-max(bS,cS))+max(0,min(bS+b1,c2)-bS)+max(0,min(b2,cS+c1)-cS)+min(b2,c2):0}/>
   <Let name="ovABC" value={allLanes?max(0,min(aS+a1,min(bS+b1,cS+c1))-max(aS,max(bS,cS)))+max(0,min(aS+a1,min(bS+b1,c2))-max(aS,bS))+max(0,min(aS+a1,min(b2,cS+c1))-max(aS,cS))+max(0,min(aS+a1,min(b2,c2))-aS)+max(0,min(a2,min(bS+b1,cS+c1))-max(bS,cS))+max(0,min(a2,min(bS+b1,c2))-bS)+max(0,min(a2,min(b2,cS+c1))-cS)+min(a2,min(b2,c2)):0}/>
-  <Let name="rawOverlap" value={ovAB+ovAC+ovBC-2*ovABC}/>
-  <Let name="roundedOverlap" value={round(100*rawOverlap)/100}/>
-  <Let name="hasCollision" value={rawOverlap>0?1:0}/>
+  <Let name="overlapSec" value={ovAB+ovAC+ovBC-2*ovABC}/>
+  <Let name="roundedOverlap" value={round(100*overlapSec/3600)/100}/>
+  <Let name="hasCollision" value={overlapSec>0?1:0}/>
   <Row>
     <Icon name="clock" color={3}/>
     <Badge color={1}>{tzBadge}</Badge>
@@ -84,12 +84,12 @@
       <Rect x={12} y={12} width={hasA?336:0} height={18} color={5} opacity={0.14}/>
       <Rect x={12} y={36} width={hasB?336:0} height={18} color={5} opacity={0.14}/>
       <Rect x={12} y={60} width={hasC?336:0} height={18} color={5} opacity={0.14}/>
-      <Rect x={12+aS*14} y={12} width={a1*14} height={18} color={1}/>
-      <Rect x={12} y={12} width={a2*14} height={18} color={1}/>
-      <Rect x={12+bS*14} y={36} width={b1*14} height={18} color={2}/>
-      <Rect x={12} y={36} width={b2*14} height={18} color={2}/>
-      <Rect x={12+cS*14} y={60} width={c1*14} height={18} color={3}/>
-      <Rect x={12} y={60} width={c2*14} height={18} color={3}/>
+      <Rect x={12+aS*336/86400} y={12} width={a1*336/86400} height={18} color={1}/>
+      <Rect x={12} y={12} width={a2*336/86400} height={18} color={1}/>
+      <Rect x={12+bS*336/86400} y={36} width={b1*336/86400} height={18} color={2}/>
+      <Rect x={12} y={36} width={b2*336/86400} height={18} color={2}/>
+      <Rect x={12+cS*336/86400} y={60} width={c1*336/86400} height={18} color={3}/>
+      <Rect x={12} y={60} width={c2*336/86400} height={18} color={3}/>
       <Label x={180} y={24} text={hasA?"":jobALabel+": "+missingText} color={4} size={10}/>
       <Label x={180} y={48} text={hasB?"":jobBLabel+": "+missingText} color={4} size={10}/>
       <Label x={180} y={72} text={hasC?"":jobCLabel+": "+missingText} color={4} size={10}/>
