@@ -10,6 +10,19 @@ import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {newer} from '../plugin/updates.mjs'
 import {task,orcaItem,itemLink,unwrapItemPage,view,aggregate} from '../intelligent-ui/scripts/orca-boards.mjs'
 
+// Old releases have their own file lists. Read the original blobs without line-ending conversion.
+function seedFromGit(ref,destDir){
+  const git=(...args)=>execFileSync('git',args,{stdio:'pipe'})
+  try{git('cat-file','-e',ref+':intelligent-ui/package.json')}catch{return false}
+  const paths=git('ls-tree','-r','--name-only',ref+':intelligent-ui').toString().trim().split('\n')
+  for(const f of paths){
+    const dest=join(destDir,f)
+    mkdirSync(dirname(dest),{recursive:true})
+    writeFileSync(dest,git('show',ref+':intelligent-ui/'+f))
+  }
+  return true
+}
+
 const one=task({id:'a',title:'Verify | \\ ; details',status:'review',ref:'A-1',description:'- [ ] 用户确认',project:'A'})
 const sample={name:'one',at:1,rows:[one],failed:[],coverage:[],key:'a'.repeat(64)}
 test('scopes merge stable identities and distinguish external review',()=>{
@@ -563,7 +576,7 @@ test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty state
     await main(['configure','orca','off'],{log:()=>{}})
     let calledWhenOff=false
     const trapCli=async()=>{calledWhenOff=true;throw Error('Should not be called')}
-    await assert.rejects(()=>main(['scope','--bot','QuietBot'],{runCli:trapCli,log:()=>{},err:()=>{},write:()=>{}}),/No task source available/)
+    await assert.rejects(()=>main(['scope','--bot','QuietBot'],{runCli:trapCli,log:()=>{},err:()=>{},write:()=>{}}),/Enable Orca for bot queries/)
     assert.equal(calledWhenOff,false)
     // Overview with orca=off and kanso=off falls back to saved scopes without invoking CLI
     const fallback=await main(['overview'],{runCli:trapCli,log:()=>{},err:()=>{},write:()=>{}})
@@ -972,12 +985,7 @@ test('manual installs enable all settings, automatic upgrades preserve opt-outs 
   try{execFileSync('git',['cat-file','-e','bdd0ba6:intelligent-ui/package.json'],{stdio:'ignore'});has480=true}catch{}
   if(has480){
     const shared=join(autoHome,'.agents','skills','intelligent-ui')
-    for(const f of deployFiles){
-      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
-      const dest=join(shared,f)
-      mkdirSync(dirname(dest),{recursive:true})
-      writeFileSync(dest,bytes)
-    }
+    seedFromGit('bdd0ba6',shared)
     execFileSync(process.execPath,[mod,'configure','orca','off'],{env:autoEnv,stdio:'pipe'})
     execFileSync(process.execPath,[mod,'configure','save','off'],{env:autoEnv,stdio:'pipe'})
     // Invoke actual worker.mjs catalog handler with autoSkill=true
@@ -1023,12 +1031,7 @@ test('manual installs enable all settings, automatic upgrades preserve opt-outs 
     const installScript=join(process.cwd(),'install.mjs')
     const instEnv={...process.env,USERPROFILE:instHome,HOME:instHome,ORCA_CLI_COMMAND:process.execPath,FAKE_PLAN:planJson}
     const instShared=join(instHome,'.agents','skills','intelligent-ui')
-    for(const f of deployFiles){
-      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
-      const dest=join(instShared,f)
-      mkdirSync(dirname(dest),{recursive:true})
-      writeFileSync(dest,bytes)
-    }
+    seedFromGit('bdd0ba6',instShared)
     execFileSync(process.execPath,[mod,'configure','orca','off'],{env:instEnv,stdio:'pipe'})
     const upOut=execFileSync(process.execPath,[installScript,'--upgrade'],{cwd:instHome,env:instEnv,encoding:'utf8',stdio:'pipe'})
     assert.match(upOut,/Installed V4/)
@@ -2125,7 +2128,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> current candidat
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.5'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.5')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.6'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.6')
     assert(newer(manifestPkg.version,'4.8.1'))
-    assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
+    assert.equal(newer('4.10.0',manifestPkg.version),true,'Next minor release is newer than candidate')
     assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
     const h=f=>createHash('sha256').update(readFileSync(join('intelligent-ui',f))).digest('hex')
     const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
@@ -2140,18 +2143,6 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> current candidat
     assert(deploySrc.includes("'4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823'"),'Published 4.8.0 fingerprint preserved')
   })
 
-  const seedFromGit=(ref,destDir)=>{
-    try{
-      execFileSync('git',['cat-file','-e',ref+':intelligent-ui/package.json'],{stdio:'ignore'})
-      for(const f of deployFiles){
-        const bytes=execFileSync('git',['show',ref+':intelligent-ui/'+f],{maxBuffer:16*1024*1024})
-        const dest=join(destDir,f)
-        mkdirSync(dirname(dest),{recursive:true})
-        writeFileSync(dest,bytes)
-      }
-      return true
-    }catch{return false}
-  }
   for(const [ref,ver] of [['c18ac59','4.8.1'],['518b30e','4.8.1-rc.7'],['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4'],['7e42415','4.8.1-rc.5'],['421aab5','4.8.1-rc.6']]){
     await t.test('legacy upgrade and restore from '+ver+' ('+ref+')',st=>{
       const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))

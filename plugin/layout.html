@@ -119,7 +119,7 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <p id="tryResult" role="status"></p></details>
 <details id="setup"><summary id="setupTitle"></summary>
 <p id="note"></p><button id="install"></button><p id="next"></p></details>
-<div id="updates"><small>Intelligent UI v4.8.1</small>
+<div id="updates"><small>Intelligent UI v4.9.0-rc.1</small>
 <div class="row"><h3 id="updateTitle"></h3><button id="checkVersion"></button></div>
 <p id="updateResult" role="status"></p><p id="updateChannel" hidden></p>
 <div id="updateRoutes"><button id="releaseNotes" hidden></button><button id="pluginDirectory" hidden></button><button id="manualZip" hidden></button><button id="diagnose" hidden></button><button id="copyRelease" hidden></button></div>
@@ -134,6 +134,7 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <ol><li id="first"></li><li id="inline"></li><li id="start"></li></ol>
 <button id="jump"></button>
 <h3 id="daily"></h3><p id="ask"></p><p id="prompt"></p>
+<h3 id="dataTitle"></h3><p id="dataHelp"></p>
 <h3 id="reuse"></h3><p id="importHelp"></p><p id="exportHelp"></p>
 <h3 id="trouble"></h3><p id="check"></p>
 </details>
@@ -231,11 +232,13 @@ const labels={
   daily:['Using visuals in chat','以后怎么用？'],
   ask:['Ask naturally. No need to reopen the panel. To request a visual explicitly, try this.','平时直接提问，无需打开侧边栏或重复安装。需要指定画图时，可以这样说。'],
   prompt:['Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.','用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数，看什么时候办卡更省钱。'],
+  dataTitle:['Where does the data come from?','任务和工作区分析的数据从哪里来？'],
+  dataHelp:['Overview and Current bot can read open Orca Items without Todo Kanso. Opening the panel only reads saved boards. Workspace views use evidence you or the agent supply, such as logs, usage reports or permissions. Previews show examples. Missing evidence stays unknown.','总览和当前 Bot 可读取未关闭的 Orca 事项，无需 Todo Kanso。打开面板只读取快照。工作区分析使用你或 Agent 提供的日志、用量报表、权限清单等证据，缺失项记为未知。组件预览使用示例数据。'],
   reuse:['Reuse and share','怎样复用和分享？'],
   importHelp:['Personal → Import a template → Fill example → Save to Personal. Then ask the agent to show 80% using project-progress.','切到「个人」，打开「导入个人组件 → 填入示例 → 存入个人区」。再对 Agent 说「用 project-progress 显示 80% 的项目进度」。'],
   exportHelp:['Choose a local template, then Export template. Review defaults before sharing. Paste the full JSX into Import on the other device.','切到「个人」，从下拉框选本机组件，展开「导出组件」，复制源码或另存为文件。先检查默认值，分享时让对方粘贴完整 JSX 导入。'],
   trouble:['No figure?','聊天里没出现图？'],
-  check:['Refresh and check for Skill 4.8.1. Check Inline visuals, then try the prompt in a new chat.','点「刷新」在设置中确认 Skill 4.8.1。检查内联显示开关，再到新聊天试用上面的提问。'],
+  check:['Refresh and check for Skill 4.9.0-rc.1. Check Inline visuals, then try the prompt in a new chat.','点「刷新」在设置中确认 Skill 4.9.0-rc.1。检查内联显示开关，再到新聊天试用上面的提问。'],
   recoverTitle:['Seeing UI code? Preview it here','聊天显示了代码？粘贴恢复预览'],
   recoverHelp:['Paste a complete <UI>…</UI> or Markdown with up to 8 ui blocks of JSX. Pasting previews locally. Switch figures below. No library save or chat edits.','粘贴完整的 <UI>…</UI>，或包含最多 8 段 ui 围栏 JSX 的 Markdown。粘贴后自动在本机预览，多图可在下方切换。不存入组件库，不改原消息。'],
   recover:['Preview','预览'],clear:['Clear preview','清除临时预览'],
@@ -377,7 +380,7 @@ $('manualZip').onclick=run(async()=>{
   if(!$('manualZip').hidden)await orca.shell.openExternal(releasePage+'/download/v'+updateState.latest+'/Intelligent-UI-'+updateState.latest+'.zip')
 })
 $('diagnose').onclick=async()=>{
-  const report=['Intelligent UI 4.8.1',updateState.state,updateState.via||'-',updateState.latest||'-'].join(' | ')
+  const report=['Intelligent UI 4.9.0-rc.1',updateState.state,updateState.via||'-',updateState.latest||'-'].join(' | ')
   try{
     await navigator.clipboard.writeText(report)
     $('updateFeedback').textContent=t('Diagnostics copied.','已复制诊断信息。')
@@ -660,8 +663,21 @@ async function show(next,target,previous,stay=false){
   $('board').hidden=$('usage').hidden=true
   $('description').hidden=false
   if(library){
-    for(const {title,example,tier} of items)if(tier===group)
-      select.add(new Option(title,example.use))
+    const sections=[t('General','通用组件'),t('Task tracking','任务跟踪'),t('Workspace analysis','工作区分析')]
+      .map(label=>Object.assign(document.createElement('optgroup'),{label}))
+    for(const {title,example,tier,id} of items)if(tier===group){
+      const option=new Option(title,example.use)
+      if(tier==='advanced')select.add(option)
+      else{
+        const key=id||example.use.replace(/^basic:/,'')
+        const index=key.startsWith('workspace-')?2:['task-tracker','team-tracker'].includes(key)?1:0
+        sections[index].append(option)
+      }
+    }
+    for(const section of sections)if(section.childElementCount){
+      section.label+=' · '+section.childElementCount
+      select.append(section)
+    }
     $('description').textContent=group==='basic'?
       t('Bundled and ready to use. Select a component to try its parameters.','随安装提供。下方可复制单独调用或组合写法。'):
       t('Personal components saved by you and your agents on this device.','这里收录你和 Agent 在本机创建的组件。')+
@@ -697,7 +713,7 @@ async function refresh(next=group,target=$('items').value,previous){
   first=await orca.settings.get('sample')
   if(n!==serial)return
   const {version,node}=catalog
-  const ready=version==='4.8.1'
+  const ready=version==='4.9.0-rc.1'
   const nodeOK=Number(node?.match(/^v(\d+)/)?.[1])>=22
   $('readiness').textContent=(nodeOK?'✓ ':'⚠ ')+(node?'Node '+node:t('Node 22+ not found','未检测到 Node 22+'))+
     (!nodeOK && node?t(' (22+ required)','（需 22+）'):'')+(ready?' · ✓ Skill':' · ⚠ Skill')+t(' · Check inline visuals',' · 检查内联显示')
@@ -705,7 +721,7 @@ async function refresh(next=group,target=$('items').value,previous){
   $('warning').textContent=ready&&nodeOK?'':t('Check chat setup →','检查聊天接入 →')
   $('skill').textContent=version?'Skill '+version:t('Skill not installed','技能未安装')
   if(!version)$('help').open=true
-  $('setup').open=version!=='4.8.1'
+  $('setup').open=version!=='4.9.0-rc.1'
   const guideOpen=!$('guide').hidden
   await show(next,target || (next==='basic'?'interval-relation':''),previous,screen==='gear'||(screen==='learn'&&next!=='draft'))
   if(guideOpen&&next!=='draft')$('learn').click()

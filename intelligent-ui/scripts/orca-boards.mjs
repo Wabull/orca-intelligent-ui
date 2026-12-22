@@ -696,6 +696,74 @@ function authoritativeOwnerMatches(rawItem,expectedBot,botById){
   if(!botById.has(ownerId)||ownerId!==expectedBot.id)return {ok:false,reason:'mismatch'}
   return {ok:true}
 }
+async function collectBotItems(targets,runCli,{rows,botById,displayNames,failed,coverage}){
+  let orcaItemsSource=false,orcaItemsUnsupported=false,orcaAnyFailed=false
+  const results=new Array(targets.length)
+  let cliDown=false,anyOk=false,nextIndex=0
+  const worker=async()=>{
+    while(true){
+      const idx=nextIndex++
+      if(idx>=targets.length||cliDown)return
+      const res=await fetchBotItems(targets[idx],runCli)
+      results[idx]=res
+      if(res.ok||res.partial)anyOk=true
+      else if(res.unavailable&&!anyOk)cliDown=true
+    }
+  }
+  if(targets.length)await Promise.all(Array.from({length:Math.min(MAX_BOT_CONCURRENCY,targets.length)},worker))
+  else orcaItemsSource=true
+  let orcaLoaded=0,orcaSkipped=0,orcaMismatched=0,unfetched=0
+  for(let i=0;i<targets.length;i++){
+    const b=targets[i],res=results[i]
+    if(!res){unfetched++;continue}
+    if(res.ok||res.partial){
+      orcaItemsSource=true
+      for(const rawItem of res.items){
+        let row
+        try{
+          const check=authoritativeOwnerMatches(rawItem,b,botById)
+          if(!check.ok){
+            if(check.reason==='mismatch')orcaMismatched++
+            else orcaSkipped++
+            continue
+          }
+          row=orcaItem(rawItem,b,botById,displayNames)
+        }catch{orcaSkipped++;continue}
+        const prev=rows.get(row.id)
+        if(!prev||row.at>=prev.at){
+          if(!prev)orcaLoaded++
+          rows.set(row.id,row)
+        }
+      }
+    }
+  }
+  orcaItemsUnsupported=Boolean(targets.length&&!orcaItemsSource&&results.some(r=>r?.unsupported)&&results.every(r=>!r||r.unsupported))
+  if(orcaItemsUnsupported){
+    failed.push('Orca items (unsupported)')
+  }else{
+    for(let i=0;i<targets.length;i++){
+      const b=targets[i],res=results[i]
+      if(!res)continue
+      const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
+      const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
+      if(!res.ok){
+        orcaAnyFailed=true
+        if(!(cliDown&&!orcaItemsSource))failed.push(label)
+      }else if(res.truncated){
+        orcaAnyFailed=true
+        failed.push(label+' (limit)')
+      }
+    }
+    if((cliDown&&!orcaItemsSource)||unfetched>0){
+      orcaAnyFailed=true
+      failed.push('Orca items')
+    }
+  }
+  if(orcaItemsSource)coverage.push('Orca items × '+orcaLoaded)
+  if(orcaMismatched){orcaAnyFailed=true;failed.push('Orca items (owner mismatch × '+orcaMismatched+')')}
+  if(orcaSkipped){orcaAnyFailed=true;failed.push('Orca items (skipped '+orcaSkipped+')')}
+  return {orcaItemsSource,orcaItemsUnsupported,orcaAnyFailed}
+}
 export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSync(0,'utf8')}={}){
   const at=Date.now(),failed=[],coverage=[]
   const get=async(name,...args)=>{
@@ -898,74 +966,9 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   if(todos)coverage.push('Kanso × '+rows.size)
   if(kansoSkipped)failed.push('Todo Kanso (skipped '+kansoSkipped+')')
   if(kansoInvalidLinks)failed.push('Todo Kanso (invalid links × '+kansoInvalidLinks+')')
-  let orcaItemsSource=false,orcaItemsUnsupported=false,orcaAnyFailed=false
-  if(config.orca&&((kind==='bot'&&bot)||(team&&botListValid))){
-    const targets=kind==='bot'?[bot]:bots
-    const results=new Array(targets.length)
-    let cliDown=false,anyOk=false,nextIndex=0
-    const worker=async()=>{
-      while(true){
-        const idx=nextIndex++
-        if(idx>=targets.length||cliDown)return
-        const res=await fetchBotItems(targets[idx],runCli)
-        results[idx]=res
-        if(res.ok||res.partial)anyOk=true
-        else if(res.unavailable&&!anyOk)cliDown=true
-      }
-    }
-    if(targets.length)await Promise.all(Array.from({length:Math.min(MAX_BOT_CONCURRENCY,targets.length)},worker))
-    else orcaItemsSource=true
-    let orcaLoaded=0,orcaSkipped=0,orcaMismatched=0,unfetched=0
-    for(let i=0;i<targets.length;i++){
-      const b=targets[i],res=results[i]
-      if(!res){unfetched++;continue}
-      if(res.ok||res.partial){
-        orcaItemsSource=true
-        for(const rawItem of res.items){
-          let row
-          try{
-            const check=authoritativeOwnerMatches(rawItem,b,botById)
-            if(!check.ok){
-              if(check.reason==='mismatch')orcaMismatched++
-              else orcaSkipped++
-              continue
-            }
-            row=orcaItem(rawItem,b,botById,displayNames)
-          }catch{orcaSkipped++;continue}
-          const prev=rows.get(row.id)
-          if(!prev||row.at>=prev.at){
-            if(!prev)orcaLoaded++
-            rows.set(row.id,row)
-          }
-        }
-      }
-    }
-    orcaItemsUnsupported=Boolean(targets.length&&!orcaItemsSource&&results.some(r=>r?.unsupported)&&results.every(r=>!r||r.unsupported))
-    if(orcaItemsUnsupported){
-      failed.push('Orca items (unsupported)')
-    }else{
-      for(let i=0;i<targets.length;i++){
-        const b=targets[i],res=results[i]
-        if(!res)continue
-        const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
-        const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
-        if(!res.ok){
-          orcaAnyFailed=true
-          if(!(cliDown&&!orcaItemsSource))failed.push(label)
-        }else if(res.truncated){
-          orcaAnyFailed=true
-          failed.push(label+' (limit)')
-        }
-      }
-      if((cliDown&&!orcaItemsSource)||unfetched>0){
-        orcaAnyFailed=true
-        failed.push('Orca items')
-      }
-    }
-    if(orcaItemsSource)coverage.push('Orca items × '+orcaLoaded)
-    if(orcaMismatched){orcaAnyFailed=true;failed.push('Orca items (owner mismatch × '+orcaMismatched+')')}
-    if(orcaSkipped){orcaAnyFailed=true;failed.push('Orca items (skipped '+orcaSkipped+')')}
-  }
+  const targets=config.orca&&bot?[bot]:config.orca&&team&&botListValid?bots:null
+  const {orcaItemsSource,orcaItemsUnsupported,orcaAnyFailed}=targets?
+    await collectBotItems(targets,runCli,{rows,botById,displayNames,failed,coverage}):{}
   const {rows:checkedOrcaRows,dups:dupOrcaNums}=markDuplicateOrcaRefs([...rows.values()])
   if(dupOrcaNums.size){
     rows.clear()

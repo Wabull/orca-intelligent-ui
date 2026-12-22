@@ -366,7 +366,7 @@ async function checkTrackerSettings(page,dir){
     window.orca={locale:'en',settings:{get:async key=>key==='language'?language:key==='theme'?theme:false,
       set:async(key,value)=>{if(key==='language')language=value;if(key==='theme')theme=value}},plugin:{request:async(name,data)=>{
       let value
-      if(name==='catalog')value={node:'v22.0.0',version:'4.8.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
+      if(name==='catalog')value={node:'v22.0.0',version:'4.9.0-rc.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
         items:items.filter(item=>item.example.use==='team-tracker'?values.teamTaskTracker:item.example.use==='task-tracker'?values.singleTaskTracker:true)}
       if(name==='boards'&&Object.values(data).includes(undefined))throw Error('input: Invalid input')
       if(name==='boards')value={stamp:'a',scopes:[],errors:0,enabled:true}
@@ -383,6 +383,9 @@ async function checkTrackerSettings(page,dir){
   orca('goto','--page',page,'--url',pathToFileURL(fixture).href)
   assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('34')"),'passed')
   assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('No snapshot')"),'passed')
+  evalPage("document.getElementById('caption').click()")
+  assert.equal(evalWait("Array.from(document.querySelectorAll('#items optgroup'),g=>g.label).join('|')==='General · 18|Task tracking · 2|Workspace analysis · 14'"),'passed')
+  evalPage("document.getElementById('tasks').click()")
   orca('click','--page',page,'--selector','#gear')
   assert.equal(evalPage("document.querySelectorAll('#optsave,#optkanso,#optorca').length"),'0')
   for(const mode of ['dark','light']){
@@ -437,7 +440,7 @@ async function checkTrackerSettings(page,dir){
   console.log('Board panels 320/360/480/800 passed')
   orca('click','--page',page,'--selector','#caption')
   assert.equal(evalWait("document.querySelector('#board').hidden"),'passed')
-  console.log('Orca panel fixture tracker settings 20/19/18/19/20 and bilingual labels passed')
+  console.log('Orca panel fixture tracker settings 34/33/32/33/34 and bilingual labels passed')
 }
 
 async function trackerExport(kind,download){

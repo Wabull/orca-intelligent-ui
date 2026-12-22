@@ -239,7 +239,8 @@ test('Orca panel Check opens reviewed paths only after an explicit click',async(
   assert.deepEqual(opened,[target])
   assert.equal($('manualZip').hidden,true)
   await $('diagnose').onclick()
-  assert.match(copied[1],/^Intelligent UI [\d.]+ \| git \| web \| 4.10.0$/)
+  const manifest=JSON.parse(readFileSync(new URL('../orca-plugin.json',import.meta.url),'utf8'))
+  assert.equal(copied[1],'Intelligent UI '+manifest.version+' | git | web | 4.10.0')
 })
 
 test('DSH shows updates only in bundle details, confirms exact targets and limits automatic updates',async t=>{
