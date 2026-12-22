@@ -63,9 +63,12 @@ All three plugins include English instructions and an [English JSX guide](intell
 
 ## Updates
 
-Automatic updates are **off by default**. The option applies only to Intelligent UI. When enabled, each client checks on load and while open, at most once every 24 hours. Manual checks are always available.
+Intelligent UI's automatic checks are **off by default**. Manual checks are always available.
 
-- **Orca** · Open **Settings → Version & updates** in the sidebar. **Check for updates** reads the latest stable GitHub release. **Update now** uses the Orca CLI for this plugin only. Use a version tag or the community catalog. Local folders need a one-time Git install. Orca keeps control of approvals, catalog timing and commit pins. After updating, reopen the panel. In automatic mode, known older shared skills are backed up and upgraded on open. In manual mode use **Set up chat**.
+- **In the Orca panel** · Use **Settings → Version & updates** to check the stable GitHub release. If the API is rate-limited or unavailable, the panel can read GitHub's official release-page redirect; it will say that it did not verify the download with the API. With automatic checks on, the open panel checks daily after a normal check and retries after an hour if GitHub or the local CLI could not be verified. If you had this switch on before, it now checks for updates only. The panel does not install plugin code.
+- **Install a catalog update** · Use [Orca Settings → Plugins → Updates](https://orca.dev/docs/plugins/overview#manage-installed-plugins) to review the version offered by the catalog, then choose **Update**. To let Orca apply eligible catalog updates, use **Settings → Plugins → ⋯ → Update plugins automatically**. That is Orca's catalog-wide option, separate from the Intelligent UI toggle. The catalog may lag GitHub. If Orca requests new access, keep the current version until you finish reviewing permissions there.
+- **Review a version from Git or ZIP** · For a Git install, keep the existing reference or copy the release URL into Orca's **Add plugin → From a Git URL** and review the exact version, commit and permissions before installing. The panel cannot tell whether an existing Git source tracks a tag, branch, or pinned commit, and Orca's CLI update does not accept a target version. If you use a local copy, you can also download and extract the official release ZIP, then select the folder containing `orca-plugin.json` via **From a folder**. Never overwrite Orca's managed install directory. Keep the source and version shown by Orca if you did not intend to change them.
+- **Shared skill** · After the plugin updates, reopen the panel. Under **Set up chat**, review the shared skill version and upgrade it if needed. Opening the panel or checking for updates does not install or replace a skill. The [task board settings instructions](#turn-off-task-board-features) apply after any shared-skill upgrade.
 - **DeepSeek Harness** · Open **Plugins → Installed → dsh-intelligent-ui**. In **Version** below the source information, check for updates and expand the release history to see compatibility. Enable Custom Plugin Index and add the index below if needed. Confirm a manual update in place. DSH handles installation for compatible stable releases pinned to commits in this repository. Automatic updates are local to the client. Local links and TGZ files need a one-time switch to the indexed Git source. Older DSH builds without detail sections or the update API can still use the TGZ.
 
 ## Antigravity
@@ -121,7 +124,7 @@ Windows users on 4.4.0 or 4.5.0 who see “Orca CLI unavailable” can install `
 
 ### Turn off task board features
 
-Every install, upgrade (including automatic shared skill upgrades) or reinstall of the shared skill enables local snapshot saving, Todo Kanso queries and Orca activity queries. To turn all three off after installation, run this in PowerShell or bash.
+Every install, upgrade or reinstall of the shared skill enables local snapshot saving, Todo Kanso queries and Orca activity queries. To turn all three off after installation, run this in PowerShell or bash.
 
 ```sh
 node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure all off

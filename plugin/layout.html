@@ -45,7 +45,7 @@ main:empty{display:none}
 #preflight p{margin:5px 0}
 #status{color:var(--sub);margin:6px 0;white-space:pre-wrap}
 #updates code{display:block;user-select:all;overflow-wrap:anywhere}
-#updateNow{background:var(--fg);color:var(--bg)}
+#updateRoutes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #install,#save{background:var(--fg);color:var(--bg)}
 #remove{color:var(--destructive,#de7152)}
@@ -121,8 +121,9 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <p id="note"></p><button id="install"></button><p id="next"></p></details>
 <div id="updates"><small>Intelligent UI v4.8.0</small>
 <div class="row"><h3 id="updateTitle"></h3><button id="checkVersion"></button></div>
-<p id="updateResult" role="status"></p><button id="updateNow" hidden></button>
-<code id="switchSource" hidden></code>
+<p id="updateResult" role="status"></p><p id="updateChannel" hidden></p>
+<div id="updateRoutes"><button id="releaseNotes" hidden></button><button id="pluginDirectory" hidden></button><button id="copyRelease" hidden></button></div>
+<code id="switchSource" hidden></code><p id="updateFeedback" role="status"></p>
 <label class="setting"><span><span id="autoLabel"></span><small id="autoHint"></small></span><input type="checkbox" role="switch" id="automatic"></label>
 </div></div>
 <div id="guide" hidden>
@@ -211,9 +212,10 @@ const labels={
   inlineCheck:['Check manually · Settings → Chat UI → Inline visuals. Open a new chat after setup.','手动确认 · 设置 → 聊天界面 → 内联可视化。接入后新建聊天。'],
   tryCopy:['Copy a test prompt','复制试玩提示词'],
   updateTitle:['Version & updates','版本与更新'],
-  checkVersion:['Check for updates','检查更新'],updateNow:['Update now','立即更新'],
-  autoLabel:['Automatically update stable releases','自动更新正式版'],
-  autoHint:['Checks GitHub daily when this panel opens. Uses Orca to update this plugin and upgrades an existing shared skill on next open. New permissions need approval.','打开面板时每天最多检查一次 GitHub。通过 Orca 更新本插件，下次打开时同步已安装的共享技能。新增权限需手动审批。'],
+  checkVersion:['Check for updates','检查更新'],
+  releaseNotes:['Release notes & downloads','发行说明与下载'],pluginDirectory:['Orca plugin directory','Orca 插件目录'],copyRelease:['Copy Git release URL','复制 Git 发行链接'],
+  autoLabel:['Check stable releases automatically','自动检查正式版'],
+  autoHint:['Checks while this panel is open. For automatic catalog installation, use Orca Settings → Plugins → ⋯. Shared skill upgrades are separate.','面板打开时检查版本。目录版自动安装由 Orca「设置 → 插件 → ⋯」管理。共享技能需要单独升级。'],
   helpTitle:['Help · Setup and everyday use','使用帮助 · 首次接入与日常使用'],
   first:['Demos work immediately. For chat, use Node.js 22+ and choose Set up chat → Install / upgrade skill once.','侧边栏示例可直接体验。要在聊天里用图，请先准备 Node.js 22 或以上版本，再点「设置 → 聊天接入 → 安装或升级共享技能」。'],
   inline:['Enable Inline visuals to place each figure beside its explanation.','开启内联可视化，让每张图紧跟对应的说明。'],
@@ -329,49 +331,67 @@ $('downloads').onchange=async()=>{
 }
 const updateMessages={
   current:['No newer stable release.','没有更新的正式版。'],
-  available:['Update available. Save any drafts before updating.','有新版本，更新前请保存草稿。'],
-  updated:['Updated. Reopen the panel and check the shared skill.','插件已更新，请重新打开面板并检查共享技能。'],
-  pending:['Version unchanged. Check the catalog or pinned Git revision.','尚未确认升级，请检查目录同步或 Git 固定版本。'],
-  source:['Local or unrecognized source. To switch, review this Git install command.','当前来源为本地目录或无法识别。如需切换到官方仓库，请核对下方安装命令。'],
-  approval:['Review permissions in Orca → Plugins.','请在 Orca 插件管理中核对权限。'],
+  catalog:['In Orca Settings → Plugins → Updates, review the version offered for this catalog install. GitHub may publish it before the catalog does.','请到 Orca「设置 → 插件 → 更新」核对目录为当前安装提供的版本。GitHub 的发布可能早于目录同步。'],
+  git:['This panel cannot confirm what the installed Git reference tracks. Keep your pin, or choose Add plugin → From a Git URL to review the release explicitly.','面板无法确认当前安装跟踪的是标签、分支还是提交。可以保留现有固定版本，或用「添加插件 → 从 Git URL」明确核对发行版。'],
+  source:['This installation is local or from an unrecognized source; it was not changed. To switch sources, review the published version in Orca Settings → Plugins.','当前为本地安装或来源无法确认，未更改。若要切换来源，请在 Orca「设置 → 插件」中核对正式版。'],
+  approval:['Review the requested permissions in Orca Settings → Plugins. No fallback installation was attempted.','请在 Orca「设置 → 插件」中核对权限。未尝试备用安装。'],
+  reload:['The running panel and installed version do not match. Reopen the panel and check again.','当前面板和已安装版本不一致，请重新打开面板再检查。'],
   busy:['Another check is in progress.','已有检查正在进行。'],
-  cli:['Orca CLI failed. Open Settings → Plugins and install from Git.','无法调用 Orca CLI。请打开「设置 → 插件」，从 Git 安装。'],
-  failure:['Could not confirm the update. Check GitHub access and the installed version.','未能确认更新结果，请检查 GitHub 连接和已安装版本。']
+  cli:['GitHub returned a release, but the Orca CLI could not confirm the install. Check Settings → Plugins for the installed version and available updates.','已查到 GitHub 正式版，但 Orca CLI 未能核实安装状态。请在「设置 → 插件」中检查已安装版本和可用更新。'],
+  release:['Could not verify a stable release. Try again or check Orca Settings → Plugins → Updates.','未能核实 GitHub 正式版。可以重试，或到 Orca「设置 → 插件 → 更新」查看。'],
+  failure:['Could not complete the version check. Try again or use Orca Settings → Plugins.','未能完成版本检查。可以重试，或到 Orca「设置 → 插件」查看。']
 }
-let updateState
+const releasePage='https://github.com/lyh20073/orca-intelligent-ui/releases'
+let updateState, updateChecking=false, releaseURL=releasePage
 function updateText(){
   if(!updateState)return
-  const {state,latest}=updateState
-  $('updateResult').textContent=(latest?t('Latest ','最新正式版 ')+latest+' · ':'')+t(...(updateMessages[state]??updateMessages.failure))
-  $('updateNow').hidden=state!=='available'
-  const repo='lyh20073/orca-intelligent-ui@v'+latest
-  $('switchSource').hidden=!latest||!['source','cli'].includes(state)
-  $('switchSource').textContent=state==='source'?'orca plugin install '+repo:repo
+  const {state,latest,via}=updateState
+  const valid=/^(0|[1-9]\d{0,8})(\.(0|[1-9]\d{0,8})){2}$/.test(latest)
+  releaseURL=valid?releasePage+'/tag/v'+latest:releasePage
+  $('updateResult').textContent=(valid?t('Latest on GitHub ','GitHub 最新正式版 ')+latest+' · ':'')+t(...(updateMessages[state]??updateMessages.failure))
+  $('updateChannel').hidden=via!=='web'
+  $('updateChannel').textContent=t('Using the official GitHub release page; release assets were not verified by the API.','正在使用 GitHub 官方发行页，未通过 API 核实发行附件。')
+  $('releaseNotes').hidden=state==='busy'
+  $('pluginDirectory').hidden=!['catalog','approval','cli','release'].includes(state)
+  const copy=valid&&['git','source'].includes(state)
+  $('copyRelease').hidden=!copy
+  $('switchSource').hidden=!copy
+  $('switchSource').textContent=copy?releaseURL:''
 }
+$('releaseNotes').onclick=run(async()=>{await orca.shell.openExternal(releaseURL)})
+$('pluginDirectory').onclick=run(async()=>{await orca.shell.openExternal('https://orca.dev/plugins/lyh20073/orca-intelligent-ui')})
+$('copyRelease').onclick=run(async()=>{
+  await navigator.clipboard.writeText(releaseURL)
+  $('updateFeedback').textContent=t('Git release URL copied. Review it in Orca before installing.','已复制 Git 发行链接，安装前请在 Orca 核对。')
+})
 async function checkUpdates(action){
-  const controls=[$('checkVersion'),$('updateNow'),$('automatic')]
-  for(const el of controls)el.disabled=true
-  if(action!=='auto')$('updateResult').textContent=action==='check'?t('Checking…','正在检查…'):t('Updating…','正在更新…')
+  if(updateChecking)return
+  updateChecking=true
+  $('checkVersion').disabled=true
+  $('updateFeedback').textContent=''
+  if(action==='check')$('updateResult').textContent=t('Checking…','正在检查…')
   try{
-    const result=await request('updates',{action,expected:updateState?.latest??null},{timeoutMs:120000})
+    const result=await request('updates',{action},{timeoutMs:35000})
     if(!result)return
     updateState=result
   }catch(e){
-    const state=['approval_required','approval_stale'].includes(e.message)?'approval':e.message
-    updateState={state:Object.hasOwn(updateMessages,state)?state:'failure',latest:action==='install'?updateState?.latest:null}
+    updateState={state:Object.hasOwn(updateMessages,e.message)?e.message:'failure'}
   }finally{
-    for(const el of controls)el.disabled=false
+    $('checkVersion').disabled=false
+    updateChecking=false
   }
   updateText()
-  if(action==='auto' && updateState.state!=='current')$('gear').setAttribute('data-update','')
+  if(action==='auto' && updateState.state!=='current' && updateState.state!=='busy')$('gear').setAttribute('data-update','')
+  else if(updateState.state==='current')$('gear').removeAttribute('data-update')
 }
 $('checkVersion').onclick=()=>checkUpdates('check')
-$('updateNow').onclick=()=>checkUpdates('install')
 $('automatic').onchange=run(async()=>{
-  const box=$('automatic')
-  try{await orca.settings.set('autoUpdate',box.checked)}
-  catch(e){box.checked=!box.checked;throw e}
-  if(box.checked)await checkUpdates('auto')
+  const box=$('automatic'), enabled=box.checked
+  box.disabled=true
+  try{await orca.settings.set('autoUpdate',enabled)}
+  catch(e){box.checked=!enabled;throw e}
+  finally{box.disabled=false}
+  if(enabled)await checkUpdates('auto')
 })
 async function preview(previous){
   const n=++serial
@@ -645,9 +665,8 @@ async function refresh(next=group,target=$('items').value,previous){
   $('readiness').textContent=(nodeOK?'✓ ':'⚠ ')+(node?'Node '+node:t('Node 22+ not found','未检测到 Node 22+'))+
     (!nodeOK && node?t(' (22+ required)','（需 22+）'):'')+(ready?' · ✓ Skill':' · ⚠ Skill')+t(' · Check inline visuals',' · 检查内联显示')
   $('preflight').open=!ready||!nodeOK
-  $('warning').textContent=ready&&nodeOK&&!catalog.retained?'':t('Check chat setup →','检查聊天接入 →')
+  $('warning').textContent=ready&&nodeOK?'':t('Check chat setup →','检查聊天接入 →')
   $('skill').textContent=version?'Skill '+version:t('Skill not installed','技能未安装')
-  if(catalog.retained)status(t('Skill upgrade failed. Review your local files.','共享技能升级失败，请检查本地文件。'))
   if(!version)$('help').open=true
   $('setup').open=version!=='4.8.0'
   const guideOpen=!$('guide').hidden
@@ -765,7 +784,7 @@ $('remove').onclick=run(async()=>{
 run(async()=>{
   await refresh()
   $('automatic').checked=await orca.settings.get('autoUpdate')===true
-  if($('automatic').checked)await checkUpdates('auto')
-  setInterval(()=>{if($('automatic').checked && !$('automatic').disabled)checkUpdates('auto')},86400000)
+  if($('automatic').checked)void checkUpdates('auto')
+  setInterval(()=>{if($('automatic').checked && !$('automatic').disabled)void checkUpdates('auto')},900000)
 })()
 </script></body></html>

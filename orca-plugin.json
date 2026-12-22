@@ -92,7 +92,7 @@
       },
       {
         "key": "autoUpdate",
-        "title": "Auto-update plugin and installed skill / 自动更新插件及已安装的共享技能",
+        "title": "Automatically check for stable plugin releases / 自动检查插件正式版",
         "type": "boolean",
         "default": false
       }
