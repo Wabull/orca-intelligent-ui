@@ -193,7 +193,9 @@ function localizeOutcome(r,en){
     return base
   }
   if(r.source==='kanso'||Object.hasOwn(kansoLabelsEn,r.outcome)){
-    return (en?kansoLabelsEn:kansoLabelsZh)[r.outcome]||r.outcome
+    const base=(en?kansoLabelsEn:kansoLabelsZh)[r.outcome]||r.outcome
+    if(r.inputOutcome)return clean(base+(en?' · Input: ':' · 补充：')+r.inputOutcome,100)
+    return base
   }
   return r.outcome
 }
@@ -214,8 +216,10 @@ function localizeEvidence(r,en){
     if(r.annotated)return clean(base+(en?' · +Input':' · 含补充'),100)
     return base
   }
-  if(r.source==='kanso'&&r.inputEvidence){
-    return clean((r.evidence||'Kanso')+(en?' · Input: ':' · 补充：')+r.inputEvidence,100)
+  if(r.source==='kanso'){
+    if(r.inputEvidence)return clean((r.evidence||'Kanso')+(en?' · Input: ':' · 补充：')+r.inputEvidence,100)
+    if(r.annotated)return clean((r.evidence||'Kanso')+(en?' · +Input':' · 含补充'),100)
+    return r.evidence
   }
   if(r.source==='input'){
     const ev=r.evidence||''
@@ -253,6 +257,7 @@ function localizeMetaEntry(text,en){
   if((m=/^Bot chats × (\d+)$/.exec(s)))return en?s:`Bot 会话 × ${m[1]}`
   if(s==='Bot chats')return en?s:'Bot 会话'
   if((m=/^Snapshots × (\d+)$/.exec(s)))return en?`Saved scopes × ${m[1]}`:`已存分项 × ${m[1]}`
+  if(s==='Snapshots')return en?'Saved scopes':'已存分项'
   if((m=/^Input × (\d+)$/.exec(s)))return en?`Supplied × ${m[1]}`:`补充输入 × ${m[1]}`
   if((m=/^Input \(conflict × (\d+)\)$/.exec(s)))return en?`Supplied (${m[1]} conflict)`:`补充输入（${m[1]} 项冲突）`
   if((m=/^Todo Kanso \(skipped (\d+)\)$/.exec(s)))return en?`Todo Kanso (${m[1]} skipped)`:`Todo Kanso（跳过 ${m[1]} 项）`
@@ -262,6 +267,56 @@ function localizeMetaEntry(text,en){
   if(s==='Agents (limit)')return en?s:'会话列表（已达上限）'
   if(s==='Task source')return en?s:'任务来源'
   return s
+}
+function projectMeta(b,rows,filtered){
+  if(!filtered)return {coverage:b.coverage??[],failed:b.failed??[]}
+  const kansoCount=rows.filter(r=>r.source==='kanso').length
+  const orcaCount=rows.filter(r=>r.source==='orca').length
+  const inputCount=rows.filter(r=>r.source==='input'||r.annotated).length
+  const visibleOwners=new Set(rows.map(r=>r.owner).filter(Boolean))
+  const visibleOwnerKeys=new Set([...visibleOwners].map(o=>o.toLowerCase()))
+  const visibleDupNums=new Set(rows.filter(r=>r.source==='orca'&&r.ambiguousRef&&r.itemNumber).map(r=>r.itemNumber))
+  const coverage=[]
+  for(const entry of b.coverage??[]){
+    const s=String(entry??'')
+    if(/^Kanso × \d+$/.test(s))coverage.push('Kanso × '+kansoCount)
+    else if(/^Orca items × \d+$/.test(s))coverage.push('Orca items × '+orcaCount)
+    else if(/^Input × \d+$/.test(s))coverage.push('Input × '+inputCount)
+    else if(/^Bots × \d+$/.test(s))coverage.push('Bots × '+visibleOwners.size)
+    else if(/^Bot chats × \d+$/.test(s))coverage.push('Bot chats')
+    else if(/^Agent × \d+/.test(s))coverage.push('Agents')
+    else if(/^Worktrees × \d+ \(limit\)$/.test(s))coverage.push('Worktrees (limit)')
+    else if(/^Worktrees × \d+$/.test(s))coverage.push('Worktrees')
+    else if(/^Snapshots × \d+$/.test(s))coverage.push('Snapshots')
+    else if(s==='Saved bot pause state unverified'){if(visibleOwners.size)coverage.push(s)}
+    else coverage.push(s)
+  }
+  const failed=[]
+  const pushFail=x=>{if(!failed.includes(x))failed.push(x)}
+  for(const entry of b.failed??[]){
+    const s=String(entry??'')
+    let m
+    if((m=/^Orca items \(duplicate #(\d+)\)$/.exec(s))){
+      if(visibleDupNums.has(Number(m[1])))pushFail(s)
+      continue
+    }
+    if((m=/^Orca items \((.+) limit\)$/.exec(s))){
+      pushFail(visibleOwnerKeys.has(m[1].toLowerCase())?s:'Orca items (limit)')
+      continue
+    }
+    if((m=/^Orca items \((.+)\)$/.exec(s))){
+      if(s==='Orca items (unsupported)'||s==='Orca items (limit)'||
+        /^Orca items \((owner mismatch × \d+|skipped \d+)\)$/.test(s)||
+        visibleOwnerKeys.has(m[1].toLowerCase())){
+        pushFail(s)
+      }else{
+        pushFail('Orca items')
+      }
+      continue
+    }
+    pushFail(s)
+  }
+  return {coverage:uniq(coverage),failed}
 }
 export function view(b,{en=false,project='',part=0,attention=false}={}){
   const team=b.key==='overview', t=(e,c)=>en?e:c
@@ -311,12 +366,17 @@ export function view(b,{en=false,project='',part=0,attention=false}={}){
     nameKeys.add(lower);names.push(bot.name)
   }
   const bots=batch.names.map(n=>esc(n)+(rosterByLower.get(n.toLowerCase())?.paused?'|paused':'')).join(';')
-  const incomplete=b.failed.length>0
+  const filtered=Boolean(project||attention)
+  const projected=projectMeta(b,rows,filtered)
+  const incomplete=projected.failed.length>0
   const label=(b.cached?t('Saved only','仅已保存'):team?t('Local overview','本机总览'):b.name)+(attention?t(' · Needs you',' · 需我处理'):'')
-  const meta=[...b.coverage.map(x=>localizeMetaEntry(x,en)),...b.failed.map(x=>t('Unavailable ','未核实 ')+localizeMetaEntry(x,en))].join(' · ')
+  const meta=[...projected.coverage.map(x=>localizeMetaEntry(x,en)),...projected.failed.map(x=>t('Unavailable ','未核实 ')+localizeMetaEntry(x,en))].join(' · ')
+  const footnoteNote=filtered
+    ?(batches.length>1?t('Read-only · filtered view · counts for this batch','只读快照 · 已筛选 · 统计仅限当前批次'):t('Read-only · filtered view','只读快照 · 已筛选'))
+    :t('Read-only · counts for this page group','只读快照 · 统计仅限当前批次')
   const attrs={scope:label,updated:new Date(b.at).toLocaleString(en?'en-US':'zh-CN',{hour12:false}),
     items:batch.lines.join(';')||'none',mode:team?'team':'single',...(team?{bots:bots||'none'}:{}),
-    footnote:[meta,t('Read-only · counts for this page group','只读快照 · 统计仅限当前批次')].filter(Boolean).join(' · ')}
+    footnote:[meta,footnoteNote].filter(Boolean).join(' · ')}
   const title=label+(incomplete?t(' · Partial',' · 部分覆盖'):'')
   const str=x=>JSON.stringify(x).replaceAll('<','\\u003c')
   const source='<UI title={'+str(title)+'}><TaskTracker '+Object.entries(attrs).map(([k,v])=>k+'={'+str(v)+'}').join(' ')+
@@ -738,18 +798,20 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     }
   }
   const sameBot=s=>s&&(botSessions.has(s.sessionId)||botSessions.has(s.orcaSessionId)||s.workspaceId==='bot:'+bot?.id)
-  const relevant=t=>t&&typeof t==='object'&&(team||(opts.project?t.project===opts.project:bot?sessions(t).some(sameBot):sessions(t).some(s=>s&&ids.includes(s.workspaceId))))
-  const selected=(todos??[]).filter(relevant)
-  if(opts.project&&todos&&!selected.length&&!opts.stdin)throw Error('No matching Kanso project tasks. Check the exact project name.')
+  const relevant=t=>team||(opts.project?t.project===opts.project:bot?sessions(t).some(sameBot):sessions(t).some(s=>s&&ids.includes(s.workspaceId)))
+  const selected=[]
   const rows=new Map()
   let kansoSkipped=0
-  for(const t of selected){
-    try{
-      const row=task(t)
-      if(bot)row.owner=clean(botLabel,26)
-      rows.set(row.id,row)
-    }catch{kansoSkipped++}
+  for(const t of todos??[]){
+    let row
+    try{row=task(t)}
+    catch{kansoSkipped++;continue}
+    if(!relevant(t))continue
+    selected.push(t)
+    if(bot)row.owner=clean(botLabel,26)
+    rows.set(row.id,row)
   }
+  if(opts.project&&todos&&!selected.length&&!kansoSkipped&&!opts.stdin)throw Error('No matching Kanso project tasks. Check the exact project name.')
   if(todos)coverage.push('Kanso × '+rows.size)
   if(kansoSkipped)failed.push('Todo Kanso (skipped '+kansoSkipped+')')
   let orcaItemsSource=false,orcaItemsUnsupported=false,orcaAnyFailed=false
@@ -915,7 +977,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
           status:old.outcome!=='Review · 待核实审核对象'?old.status:item.status,
           next:suppliedNext||old.next||'',
           ...(suppliedEvidence?{inputEvidence:suppliedEvidence}:{}),
-          outcome:old.outcome==='Review · 待核实审核对象'&&suppliedOutcome?suppliedOutcome:old.outcome,
+          ...(suppliedOutcome?{inputOutcome:suppliedOutcome}:{}),
           workers:old.workers||(Number.isInteger(item.workers)&&item.workers>=0&&item.workers<=99?item.workers:0)
         })
       }else{

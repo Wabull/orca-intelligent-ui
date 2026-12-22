@@ -1180,6 +1180,323 @@ test('attention filter uses one filtered projection across figure, summary, coun
   execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
 })
 
+test('malformed Kanso list entries ([null], mixed bad+out-of-scope+valid) are caught before scope filtering and preserve mixed snapshots while valid empty lists succeed',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-kanso-entry-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readFresh=(opts,code)=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel(${JSON.stringify(opts)});const tasks=p.page.ui.children[0].p.tasks;${code}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+
+  const body=`
+    import assert from 'node:assert/strict'
+    import {main,panel} from '${mod}'
+    const now=1700004000000
+    let kansoResp=[{id:'k-1',title:'Saved Kanso Task',status:'doing',ref:'K-1',project:'Alpha',sessions:[{workspaceId:'ws-1'}],updatedAt:now,priority:'high'}]
+    let itemResp={items:[{uid:'uid-50',number:50,title:'Saved Native #50',status:'needs_you',owner:{botId:'b-1',name:'MixBot'},updatedAt:now+100}],nextCursor:null}
+    let itemErr=null
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'MixBot',paused:false}]}
+      if(args[0]==='bot'&&args[1]==='chats')return {chats:[]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[{id:'ws-1',displayName:'ws-1'}]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        if(itemErr)throw itemErr
+        return itemResp
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,log:()=>{},err:()=>{},write:()=>{}}
+
+    // 1. Seed populated mixed Overview (Kanso K-1 + Native #50)
+    const seed=await main(['overview','--en'],io)
+    assert.equal(seed.saved,true)
+    assert.equal(panel({team:true,en:true}).total,2)
+
+    // 2. Kanso returns [null] while native succeeds -> MUST mark partial & retain K-1 + #50
+    kansoResp=[null]
+    const rNull=await main(['overview','--en'],io)
+    assert.equal(rNull.saved,false,'Kanso [null] must NOT overwrite mixed snapshot')
+    assert(rNull.board.failed.includes('Todo Kanso (skipped 1)'),'Malformed null entry must be counted before filtering')
+    assert.equal(rNull.board.sources.kanso,'partial')
+    assert.equal(panel({team:true,en:true}).total,2)
+    assert(panel({team:true,en:true}).page.ui.children[0].p.tasks.some(x=>x.t==='Saved Kanso Task'))
+
+    // 3. Mixed bad entry + valid out-of-scope + valid in-scope in narrow workspace scope: bad entry caught before scope filter
+    await main(['scope','--workspace','ws-1','--en'],{
+      runCli:async(...a)=>a[0]==='plugin'?[{id:'k-1',title:'Saved Kanso Task',status:'doing',ref:'K-1',project:'Alpha',sessions:[{workspaceId:'ws-1'}],updatedAt:now,priority:'high'}]:cliStub(...a),
+      log:()=>{},err:()=>{},write:()=>{}
+    })
+    kansoResp=[
+      {id:'bad-entry',title:'',status:'bogus',sessions:[{workspaceId:'ws-other'}]},
+      {id:'k-other',title:'Out Of Scope Task',status:'doing',ref:'K-OUT',project:'Beta',sessions:[{workspaceId:'ws-other'}],updatedAt:now+200,priority:'low'},
+      {id:'k-in',title:'In Scope Valid Task',status:'doing',ref:'K-IN',project:'Alpha',sessions:[{workspaceId:'ws-1'}],updatedAt:now+200,priority:'med'}
+    ]
+    const rWs=await main(['scope','--workspace','ws-1','--en'],io)
+    assert.equal(rWs.saved,false,'Malformed out-of-scope Kanso entry must prevent replacing saved workspace snapshot')
+    assert(rWs.board.failed.includes('Todo Kanso (skipped 1)'))
+    assert.equal(rWs.board.sources.kanso,'partial')
+    assert(!rWs.board.rows.some(r=>r.title==='Out Of Scope Task'),'Valid out-of-scope Kanso row must not leak into narrow workspace')
+    assert(rWs.board.rows.some(r=>r.title==='In Scope Valid Task'),'Valid in-scope Kanso row kept for display')
+
+    // 4. Reverse direction: native permission denial while Kanso succeeds retains native #50
+    kansoResp=[{id:'k-2',title:'Fresh Kanso During Denial',status:'doing',ref:'K-2',project:'Alpha',updatedAt:now+300,priority:'high'}]
+    itemErr=Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
+    const rDen=await main(['overview','--en'],io)
+    assert.equal(rDen.saved,false,'Permission denial on native items must preserve prior mixed snapshot')
+    assert(panel({team:true,en:true}).page.ui.children[0].p.tasks.some(x=>x.t==='Saved Native #50'))
+    itemErr=null
+
+    // 5. Legitimate empty Kanso list [] with healthy native items saves cleanly across repeated refreshes
+    kansoResp=[]
+    itemResp={items:[{uid:'uid-51',number:51,title:'Fresh Native After Empty Kanso #51',status:'needs_you',owner:{botId:'b-1',name:'MixBot'},updatedAt:now+500}],nextCursor:null}
+    const rEmpty=await main(['overview','--en'],io)
+    assert.equal(rEmpty.saved,true,'Legitimate empty Kanso [] must save cleanly')
+    assert.equal(rEmpty.board.sources.kanso,'ok')
+    assert.equal(rEmpty.board.failed.length,0)
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+  readFresh({team:true,en:true},`
+    assert.equal(p.total,1)
+    assert(tasks.some(x=>x.t==='Fresh Native After Empty Kanso #51'))
+    assert.equal(p.partial,false)
+  `)
+})
+
+test('verified outcome supplied via --stdin survives on ordinary Kanso doing task and unresolved review across figure, chat and reopened snapshot',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-kanso-outcome-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const body=`
+    import assert from 'node:assert/strict'
+    import {readFileSync} from 'node:fs'
+    import {join} from 'node:path'
+    import {main,panel} from '${mod}'
+    const home=${JSON.stringify(home)}
+    const now=1700005000000
+    const fakeCli=async(...args)=>{
+      if(args[0]==='plugin')return [
+        {id:'k-do',title:'Deploy API',status:'doing',ref:'K-1',project:'Ops',updatedAt:now+200,priority:'high'},
+        {id:'k-rev',title:'Review migration plan',status:'review',ref:'K-2',project:'Ops',updatedAt:now+100,priority:'med'}
+      ]
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[
+        {uid:'uid-10',number:10,title:'Native Worker Task',status:'in_progress',owner:{botId:'b-1',name:'OpsBot'},updatedAt:now+50}
+      ],nextCursor:null}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const stdinRows=[
+      {id:'note-k1',ref:'K-1',title:'Ignored',status:'waiting',outcome:'Waiting on staging DB migration',evidence:'Checked deploy logs',next:'Re-run smoke test'},
+      {id:'note-k2',ref:'K-2',title:'Ignored',status:'needs_you',outcome:'Owner sign-off needed on schema',next:'Confirm migration'},
+      {id:'orca-item:uid-10',source:'orca',ref:'item:10',title:'Ignored',status:'waiting',outcome:'MUST_NOT_OVERWRITE_NATIVE',workers:9,next:'Check worker'},
+      {id:'orca-item:stale-uid',ref:'item:10',title:'Stale conflict',status:'waiting',outcome:'MUST_NOT_LAND',next:'STALE_BAD'}
+    ]
+    const io={runCli:fakeCli,readStdin:()=>JSON.stringify(stdinRows),log:()=>{},err:()=>{},write:()=>{}}
+
+    // English run (saves initial snapshot)
+    const resEn=await main(['overview','--stdin','--en'],io)
+    assert.equal(resEn.saved,true)
+    assert(resEn.board.failed.includes('Input (conflict × 1)'),'Stale ID conflict still rejected')
+    const k1Row=resEn.board.rows.find(r=>r.id==='kanso:k-do')
+    assert.equal(k1Row.status,'in_progress','Kanso doing lifecycle remains authoritative')
+    assert.equal(k1Row.inputOutcome,'Waiting on staging DB migration')
+    const k1Summary=resEn.summary.first.find(r=>r.id==='kanso:k-do')
+    assert(k1Summary.outcome.includes('Doing')&&k1Summary.outcome.includes('Input: Waiting on staging DB migration'),'Chat summary preserves verified outcome attributed to input: '+k1Summary.outcome)
+    const k2Summary=resEn.summary.first.find(r=>r.id==='kanso:k-rev')
+    assert.equal(k2Summary.status,'needs_you')
+    assert(k2Summary.outcome.includes('Owner sign-off needed on schema'),'Unresolved review preserves verified outcome: '+k2Summary.outcome)
+    const n10Summary=resEn.summary.first.find(r=>r.id==='orca-item:uid-10')
+    assert.equal(n10Summary.status,'in_progress')
+    assert(!n10Summary.outcome.includes('MUST_NOT_OVERWRITE_NATIVE'),'Native outcome remains authoritative')
+    const enFig=readFileSync(join(home,resEn.output.match(/file="([^"]+)"/)[1]),'utf8')
+    assert(enFig.includes('Waiting on staging DB migration'),'EN figure displays verified Kanso outcome')
+    assert(enFig.includes('Owner sign-off needed on schema'),'EN figure displays unresolved review outcome')
+    assert(!enFig.includes('MUST_NOT_OVERWRITE_NATIVE')&&!enFig.includes('STALE_BAD'))
+
+    // Chinese run (--no-save preview)
+    const resZh=await main(['overview','--stdin','--no-save'],io)
+    const k1Zh=resZh.summary.first.find(r=>r.id==='kanso:k-do')
+    assert(k1Zh.outcome.includes('进行中')&&k1Zh.outcome.includes('补充：Waiting on staging DB migration'),'ZH chat summary attributes verified outcome: '+k1Zh.outcome)
+    const zhFig=readFileSync(join(home,resZh.output.match(/file="([^"]+)"/)[1]),'utf8')
+    assert(zhFig.includes('补充：Waiting on staging DB migration'),'ZH figure attributes verified outcome')
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+  // Reopen in fresh Node process and verify sidebar readback preserves attributed outcomes in EN and ZH
+  execFileSync(process.execPath,['--input-type=module','-e',`
+    import assert from 'node:assert/strict'
+    import {panel} from '${mod}'
+    const pEn=panel({team:true,en:true})
+    const k1En=pEn.page.ui.children[0].p.tasks.find(x=>x.t==='Deploy API')
+    assert(k1En&&k1En.s==='in_progress'&&k1En.o.includes('Doing')&&k1En.o.includes('Input: Waiting on staging DB migration'),'Reopened EN sidebar preserves attributed outcome: '+k1En?.o)
+    const k2En=pEn.page.ui.children[0].p.tasks.find(x=>x.t==='Review migration plan')
+    assert(k2En&&k2En.s==='needs_you'&&k2En.o.includes('Owner sign-off needed on schema'))
+    const pZh=panel({team:true,en:false})
+    const k1Zh=pZh.page.ui.children[0].p.tasks.find(x=>x.t==='Deploy API')
+    assert(k1Zh&&k1Zh.o.includes('进行中')&&k1Zh.o.includes('补充：Waiting on staging DB migration'))
+  `],{env,encoding:'utf8',stdio:'pipe'})
+})
+
+test('attention filter projects metadata, footers and duplicate warnings from the filtered set across empty-with-31-unrelated, mixed, hidden-duplicate, multi-batch and cached views in EN and ZH',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-att-meta-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const body=`
+    import assert from 'node:assert/strict'
+    import {readFileSync} from 'node:fs'
+    import {join} from 'node:path'
+    import {main,panel,view} from '${mod}'
+    import {compile} from './intelligent-ui/engine/compiler.mjs'
+    const home=${JSON.stringify(home)}
+    const now=1700006000000
+
+    // 1. Empty attention case with 31 unrelated open Orca records (incl. duplicate #77 in waiting) + 2 unrelated Kanso doing tasks
+    const unrelated31=[
+      ...Array.from({length:29},(_,i)=>({uid:'u-unrel-'+i,number:101+i,title:'Unrelated Open Task '+i,status:i%2?'in_progress':'waiting',owner:{botId:'b-hid-1',name:'HiddenOwnerA'},updatedAt:now+i})),
+      {uid:'u-dup77-a',number:77,title:'Hidden Dup 77 A',status:'waiting',owner:{botId:'b-hid-1',name:'HiddenOwnerA'},updatedAt:now+100},
+      {uid:'u-dup77-b',number:77,title:'Hidden Dup 77 B',status:'waiting',owner:{botId:'b-hid-2',name:'HiddenOwnerB'},updatedAt:now+101}
+    ]
+    const emptyAttCli=async(...args)=>{
+      if(args[0]==='plugin')return [
+        {id:'k-u1',title:'Unrelated Kanso Doing 1',status:'doing',ref:'K-U1',project:'P',updatedAt:now,priority:'med'},
+        {id:'k-u2',title:'Unrelated Kanso Doing 2',status:'doing',ref:'K-U2',project:'P',updatedAt:now,priority:'low'}
+      ]
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[
+        {id:'b-hid-1',name:'HiddenOwnerA',paused:false},
+        {id:'b-hid-2',name:'HiddenOwnerB',paused:true}
+      ]}
+      if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c1'},{id:'c2'}]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'s1',state:'working'}]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[{id:'w1',displayName:'w1'}]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        return {items:unrelated31.filter(x=>x.owner.botId===id),nextCursor:null}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io1={runCli:emptyAttCli,log:()=>{},err:()=>{},write:()=>{}}
+    const attEmptyEn=await main(['overview','--attention','--en'],io1)
+    assert.equal(attEmptyEn.saved,true,'Full scan saves to disk even when --attention renders empty')
+    assert.equal(attEmptyEn.summary.total,0)
+    assert(attEmptyEn.summary.meta.includes('Orca items × 0'),'Attention meta shows filtered 0 count, not 31: '+attEmptyEn.summary.meta)
+    assert(attEmptyEn.summary.meta.includes('Kanso × 0'),'Attention meta shows filtered Kanso 0 count: '+attEmptyEn.summary.meta)
+    const figEmptyEn=readFileSync(join(home,attEmptyEn.output.match(/file="([^"]+)"/)[1]),'utf8')
+    const figPageEn=JSON.parse(figEmptyEn.slice(figEmptyEn.lastIndexOf('{"ui":'),figEmptyEn.lastIndexOf(',evaluate,')))
+    const {updated:_uEn,...figPropsEn}=figPageEn.ui.children[0].p
+    const payloadEmptyEn=JSON.stringify(attEmptyEn.summary)+figEmptyEn
+    for(const leak of ['Orca items × 31','Kanso × 2','Bots × 2','Duplicate item #77','item:77','#77','HiddenOwnerA','HiddenOwnerB','Unrelated Open Task','Unrelated Kanso Doing']){
+      assert(!payloadEmptyEn.includes(leak),'Empty EN attention leaked unrelated detail: '+leak)
+    }
+    assert(!JSON.stringify(attEmptyEn.summary).includes('31')&&!JSON.stringify(figPropsEn).includes('31'),'Serialized summary and figure props must not contain raw count 31')
+
+    // Chinese empty attention check
+    const attEmptyZh=await main(['overview','--attention','--no-save'],io1)
+    assert(attEmptyZh.summary.meta.includes('Orca 事项 × 0'),'ZH attention meta shows filtered 0 count: '+attEmptyZh.summary.meta)
+    const figEmptyZh=readFileSync(join(home,attEmptyZh.output.match(/file="([^"]+)"/)[1]),'utf8')
+    const figPageZh=JSON.parse(figEmptyZh.slice(figEmptyZh.lastIndexOf('{"ui":'),figEmptyZh.lastIndexOf(',evaluate,')))
+    const {updated:_uZh,...figPropsZh}=figPageZh.ui.children[0].p
+    const payloadEmptyZh=JSON.stringify(attEmptyZh.summary)+figEmptyZh
+    for(const leak of ['Orca 事项 × 31','重复事项编号 #77','item:77','#77','HiddenOwnerA','HiddenOwnerB','Unrelated Open Task']){
+      assert(!payloadEmptyZh.includes(leak),'Empty ZH attention leaked unrelated detail: '+leak)
+    }
+    assert(!JSON.stringify(attEmptyZh.summary).includes('31')&&!JSON.stringify(figPropsZh).includes('31'),'Serialized ZH summary and figure props must not contain raw count 31')
+
+    // Full saved overview on disk STILL retains all 33 records AND duplicate #77 warning
+    const fullDisk=panel({team:true,en:true})
+    assert.equal(fullDisk.total,33,'Full saved board preserves all 33 records')
+    assert(fullDisk.meta.includes('Duplicate item #77'),'Full saved board preserves duplicate #77 warning')
+    // Sidebar attention view ALSO hides #77 and 31
+    const sideAtt=panel({team:true,attention:true,en:true})
+    assert.equal(sideAtt.total,0)
+    assert(!sideAtt.meta.includes('#77')&&!sideAtt.meta.includes('31'))
+
+    // 2. Mixed attention with hidden duplicate #77 (waiting), visible duplicate #88 (needs_you), and failed excluded bot HiddenBrokenBot
+    const mixedMetaCli=async(...args)=>{
+      if(args[0]==='plugin')return [
+        {id:'k-need',title:'Kanso Need',status:'review',ref:'K-1',project:'P',description:'- [ ] your approval',updatedAt:now,priority:'high'},
+        {id:'k-hid',title:'Kanso Hidden',status:'doing',ref:'K-2',project:'P',updatedAt:now,priority:'low'}
+      ]
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[
+        {id:'b-vis',name:'VisibleBot',paused:false},
+        {id:'b-hid',name:'HiddenWaitBot',paused:false},
+        {id:'b-brk',name:'HiddenBrokenBot',paused:false}
+      ]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        if(id==='b-vis')return {items:[
+          {uid:'u-88a',number:88,title:'Visible Dup 88 A',status:'needs_you',owner:{botId:'b-vis',name:'VisibleBot'},updatedAt:now+10},
+          {uid:'u-88b',number:88,title:'Visible Dup 88 B',status:'needs_you',owner:{botId:'b-vis',name:'VisibleBot'},updatedAt:now+11}
+        ],nextCursor:null}
+        if(id==='b-hid')return {items:[
+          {uid:'u-77a',number:77,title:'Hidden Dup 77 A',status:'waiting',owner:{botId:'b-hid',name:'HiddenWaitBot'},updatedAt:now+5},
+          {uid:'u-77b',number:77,title:'Hidden Dup 77 B',status:'waiting',owner:{botId:'b-hid',name:'HiddenWaitBot'},updatedAt:now+6}
+        ],nextCursor:null}
+        if(id==='b-brk')throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const attMixed=await main(['overview','--attention','--no-save','--en'],{runCli:mixedMetaCli,log:()=>{},err:()=>{},write:()=>{}})
+    const figMixed=readFileSync(join(home,attMixed.output.match(/file="([^"]+)"/)[1]),'utf8')
+    const payMixed=JSON.stringify(attMixed.summary)+figMixed
+    assert(attMixed.summary.meta.includes('Orca items × 2'),'Shows filtered Orca count 2, not 4: '+attMixed.summary.meta)
+    assert(attMixed.summary.meta.includes('Kanso × 1'),'Shows filtered Kanso count 1, not 2: '+attMixed.summary.meta)
+    assert(attMixed.summary.meta.includes('Duplicate item #88'),'Keeps duplicate warning for visible #88')
+    assert(attMixed.summary.meta.includes('Unavailable Orca items'),'Keeps truthful source unavailability')
+    for(const leak of ['Duplicate item #77','#77','HiddenWaitBot','HiddenBrokenBot','Kanso Hidden','Orca items × 4','Kanso × 2']){
+      assert(!payMixed.includes(leak),'Mixed attention leaked excluded metadata: '+leak)
+    }
+
+    // 3. Cached + attention hides excluded #77 warning from saved scopes
+    await main(['scope','--bot','b-hid-1','--en'],io1)
+    await main(['scope','--bot','b-hid-2','--en'],io1)
+    const attCached=await main(['cached','--attention','--en'],{log:()=>{},err:()=>{},write:()=>{}})
+    const figCached=readFileSync(join(home,attCached.output.match(/file="([^"]+)"/)[1]),'utf8')
+    assert.equal(attCached.summary.total,0)
+    assert(!(JSON.stringify(attCached.summary)+figCached).includes('#77'),'Cached attention hides excluded duplicate #77')
+
+    // 4. Multi-batch attention (205 needs_you + 31 unrelated waiting incl. #77): footer/meta reflects 205, not 236, and hides #77
+    const bigRows=[
+      ...Array.from({length:205},(_,i)=>({id:'orca-item:n-'+i,source:'orca',itemNumber:1000+i,status:'needs_you',title:'Need item '+(1000+i),owner:'BotA',ref:'item:'+(1000+i),link:'[Need item '+(1000+i)+'](item:'+(1000+i)+')',outcome:'Needs you',next:'',evidence:'Orca',at:now+i,priority:3})),
+      ...Array.from({length:29},(_,i)=>({id:'orca-item:w-'+i,source:'orca',itemNumber:2000+i,status:'waiting',title:'Wait item '+(2000+i),owner:'HiddenBot',ref:'item:'+(2000+i),link:'[Wait item '+(2000+i)+'](item:'+(2000+i)+')',outcome:'Waiting',next:'',evidence:'Orca',at:now+i,priority:1})),
+      {id:'orca-item:d77-1',source:'orca',itemNumber:77,ambiguousRef:true,status:'waiting',title:'Hidden 77 A',owner:'HiddenBot',ref:'item:77',outcome:'Waiting',next:'',evidence:'Orca',at:now+1,priority:1},
+      {id:'orca-item:d77-2',source:'orca',itemNumber:77,ambiguousRef:true,status:'waiting',title:'Hidden 77 B',owner:'HiddenBot',ref:'item:77',outcome:'Waiting',next:'',evidence:'Orca',at:now+2,priority:1}
+    ]
+    const bigBoard={at:now,key:'overview',name:'overview',kind:'overview',prompt:'scan',coverage:['Orca items × 236','Bots × 2'],failed:['Orca items (duplicate #77)'],rows:bigRows,bots:[{name:'BotA',paused:false},{name:'HiddenBot',paused:false}]}
+    const b0=view(bigBoard,{attention:true,en:true,part:0})
+    assert(b0.meta.includes('Orca items × 205'),'Multi-batch attention meta reflects filtered 205, not 236: '+b0.meta)
+    assert(!b0.meta.includes('236')&&!b0.meta.includes('#77'))
+    let sum=0
+    for(let p=0;p<b0.count;p++){
+      const v=view(bigBoard,{attention:true,en:true,part:p})
+      assert(!v.source.includes('236')&&!v.source.includes('#77')&&!v.source.includes('HiddenBot'))
+      sum+=compile(v.source).ui.children[0].p.tasks.length
+    }
+    assert.equal(sum,205)
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+  // Reopen in fresh process: verify full saved board preserved AND sidebar attention view stays clean
+  execFileSync(process.execPath,['--input-type=module','-e',`
+    import assert from 'node:assert/strict'
+    import {panel} from '${mod}'
+    const full=panel({team:true,en:true})
+    assert.equal(full.total,33)
+    assert(full.meta.includes('Duplicate item #77'))
+    const att=panel({team:true,attention:true,en:true})
+    assert.equal(att.total,0)
+    assert(!att.meta.includes('#77')&&!att.meta.includes('31'))
+  `],{env,encoding:'utf8',stdio:'pipe'})
+})
+
 test('real subprocess CLI binds --environment local, strips pairing env, handles ENOENT and real timeout kills',async t=>{
   const home=mkdtempSync(join(tmpdir(),'boards-subproc-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
@@ -1260,7 +1577,7 @@ test('inline board figure pins requested locale regardless of bot name while pre
   assert.throws(()=>runRender('<UI title="Test"><Text>Ok</Text></UI>',['--lang','fr']))
 })
 
-test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.4 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
+test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.5 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
   const deploySrc=readFileSync('deploy.mjs','utf8')
@@ -1271,6 +1588,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.4 -> ne
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.1')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.2'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.2')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.3'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.3')
+    assert.equal(newer(manifestPkg.version,'4.8.1-rc.4'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.4')
     assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
     assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
     assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
@@ -1278,6 +1596,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.4 -> ne
     const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
     const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
     assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+    assert(deploySrc.includes("'4.8.1-rc.4':'0caacd7b5a0b80e70b3976c5c7be00dedbb539e5ced1ade59fbc3323a6c921dc'"),'Previous candidate 4.8.1-rc.4 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.3':'d67937e233f88374c445d970f789ae4264b4185276182f1ca0a114a9bfa52a5c'"),'Previous candidate 4.8.1-rc.3 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.2':'35195431b3a4f20991f16760fb9d6f43d045942a1f44ee643f7522939e586753'"),'Previous candidate 4.8.1-rc.2 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.1':'1eaff0f30f77e1a6d9dd17c39b32de588b83f20532fdcc7a1b4623acfab17f9f'"),'Previous candidate 4.8.1-rc.1 fingerprint preserved')
@@ -1296,7 +1615,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.4 -> ne
       return true
     }catch{return false}
   }
-  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3']]){
+  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4']]){
     await t.test('legacy upgrade and restore from '+ver+' ('+ref+')',st=>{
       const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
       st.after(()=>rmSync(home,{recursive:true,force:true}))
