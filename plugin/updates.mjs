@@ -42,7 +42,9 @@ async function listOrca() {
   return result
 }
 
-async function webRelease(get) {
+const networkError=e=>['AbortError','TimeoutError'].includes(e?.name)?'releaseTimeout':'releaseNetwork'
+
+async function webRelease(get,reason) {
   try{
     // GitHub documents this redirect as the latest published release. Do not follow it:
     // extract a stable tag only from the exact repository's release permalink.
@@ -55,7 +57,7 @@ async function webRelease(get) {
     if(!stable.test(tag) || target.href!==releases+'/tag/'+tag)throw Error()
     return {latest:tag.slice(1),via:'web'}
   }catch{
-    throw Error('release')
+    throw Error(reason)
   }
 }
 
@@ -64,23 +66,26 @@ export async function latestOrcaRelease(get=fetch) {
   try{
     response=await get('https://api.github.com/repos/'+repo+'/releases/latest',
       {signal:AbortSignal.timeout(8000),redirect:'manual'})
-  }catch{
-    return webRelease(get)
+  }catch(e){
+    return webRelease(get,networkError(e))
   }
   if(!response.ok){
     // A transport outage or explicit rate limit warrants a second public read.
     // Do not bypass an access denial or override a missing/invalid release.
     if(response.status>=500 || response.status===429 ||
       response.status===403 && (response.headers?.get('x-ratelimit-remaining')==='0' ||
-        response.headers?.get('retry-after')))return webRelease(get)
-    throw Error('release')
+        response.headers?.get('retry-after')))return webRelease(get,response.status>=500?'releaseServer':'releaseLimit')
+    throw Error(response.status===403?'releaseDenied':'release')
   }
   let release
-  try{release=await response.json()}catch{throw Error('release')}
+  try{release=await response.json()}catch(e){
+    if(e instanceof TypeError||['AbortError','TimeoutError'].includes(e?.name))return webRelease(get,networkError(e))
+    throw Error('releaseInvalid')
+  }
   const tag=release?.tag_name
   if(typeof tag!=='string' || !stable.test(tag) || release.draft!==false || release.prerelease!==false ||
     !Array.isArray(release.assets) || !release.assets.some(a=>a?.name==='Intelligent-UI-'+tag.slice(1)+'.zip'))
-    throw Error('release')
+    throw Error('releaseInvalid')
   return {latest:tag.slice(1),via:'api'}
 }
 
@@ -117,14 +122,14 @@ export function orcaUpdateHandler(settings,current,check=checkOrcaUpdate,clock=D
       if(action==='check')return await check(current)
       if(await settings.get('autoUpdate')!==true)return null
       const now=clock()
-      if(recent(await settings.get('lastAutoCheck'),now,autoCheckInterval) ||
+      if(recent(await settings.get('lastAutoSuccess'),now,autoCheckInterval) ||
         recent(await settings.get('lastAutoAttempt'),now,autoRetryInterval))return null
       // Persist the attempt before making requests so repeated panel opens or a
       // worker reload can't hammer GitHub when it is unavailable.
       await settings.set('lastAutoAttempt',now)
       const result=await check(current)
       if(await settings.get('autoUpdate')!==true)return null
-      if(result.via==='api' && result.state!=='cli')await settings.set('lastAutoCheck',clock())
+      if(result.via==='api' && result.state!=='cli')await settings.set('lastAutoSuccess',clock())
       return result
     }finally{checking=false}
   }

@@ -31,6 +31,8 @@ test('Windows worker selects the bundled CLI instead of launching the desktop ex
 
 test('Orca uses only the official stable release page on transport failure or rate limiting',async()=>{
   for(const outage of [
+    ()=>({ok:true,json:async()=>{throw new DOMException('timeout','TimeoutError')}}),
+    ()=>({ok:true,json:async()=>{throw TypeError('terminated')}}),
     ()=>{throw Error('network')},()=>({status:503}),()=>({status:429}),
     ()=>({status:403,headers:header('x-ratelimit-remaining','0')})
   ]){
@@ -63,6 +65,14 @@ test('Orca uses only the official stable release page on transport failure or ra
     }),/release/)
   }
   assert.deepEqual(await latestOrcaRelease(release('4.10.0')),{latest:'4.10.0',via:'api'})
+})
+
+test('Orca separates release failures without returning raw errors',async()=>{
+  for(const [apiResult,reason] of [[{status:403},'releaseDenied'],[{status:429},'releaseLimit'],[{status:502},'releaseServer'],[{ok:true,json:()=>{throw SyntaxError()}},'releaseInvalid']]){
+    await assert.rejects(latestOrcaRelease(async href=>href===api?apiResult:null),{message:reason})
+  }
+  await assert.rejects(latestOrcaRelease(async()=>{throw new DOMException('timeout','TimeoutError')}),{message:'releaseTimeout'})
+  await assert.rejects(latestOrcaRelease(async()=>{throw TypeError('offline')}),{message:'releaseNetwork'})
 })
 
 test('Orca check reports safe, source-specific native paths without any install call',async()=>{
@@ -100,7 +110,7 @@ test('Orca check reports safe, source-specific native paths without any install 
 })
 
 test('Orca worker manual checks are read-only and independent of auto cooldown',async t=>{
-  const methods={},settings={autoUpdate:false,lastAutoCheck:Date.now()},writes=[]
+  const methods={},settings={autoUpdate:false,lastAutoSuccess:Date.now()},writes=[]
   t.mock.method(globalThis,'fetch',async href=>{
     assert.equal(href,api)
     return release('4.8.0')()
@@ -123,7 +133,7 @@ test('Orca worker manual checks are read-only and independent of auto cooldown',
 
 test('Orca auto check retries a failure after one hour and throttles normal checks for one day',async()=>{
   let now=1000000000,checks=0,mode='throw'
-  const values={autoUpdate:true}
+  const values={autoUpdate:true,lastAutoCheck:now-1000}
   const settings={get:key=>values[key],set:(key,value)=>{values[key]=value}}
   const check=async()=>{
     checks++
@@ -142,15 +152,15 @@ test('Orca auto check retries a failure after one hour and throttles normal chec
   now++
   mode='cli'
   assert.equal((await auto()).state,'cli')
-  assert.equal(values.lastAutoCheck,undefined)
+  assert.equal(values.lastAutoSuccess,undefined)
   now+=autoRetryInterval
   mode='web'
   assert.equal((await auto()).via,'web')
-  assert.equal(values.lastAutoCheck,undefined)
+  assert.equal(values.lastAutoSuccess,undefined)
   now+=autoRetryInterval
   mode='ok'
   assert.equal((await auto()).state,'catalog')
-  assert.equal(values.lastAutoCheck,now)
+  assert.equal(values.lastAutoSuccess,now)
   now+=autoCheckInterval-1
   assert.equal(await auto(),null)
   now++
@@ -170,7 +180,7 @@ test('Orca serializes concurrent update checks and respects disabling while a ch
   values.autoUpdate=false
   finish({via:'api',state:'catalog'})
   assert.equal(await first,null)
-  assert.equal(values.lastAutoCheck,undefined)
+  assert.equal(values.lastAutoSuccess,undefined)
 })
 
 test('Opening the catalog leaves older Skill and board settings intact with legacy auto opt-in',t=>{
@@ -193,7 +203,7 @@ test('Opening the catalog leaves older Skill and board settings intact with lega
     import activate from ${JSON.stringify(worker)}
     const methods={}
     activate({panels:{handle:(key,fn)=>methods[key]=fn},settings:{
-      get:()=>assert.fail('Catalog is independent of legacy autoUpdate')
+      get:key=>{assert.equal(key,'autoSkill');return false}
     }})
     const result=await methods.catalog({lang:'en'})
     assert.equal(result.ok,true,result.error)
@@ -227,6 +237,9 @@ test('Orca panel Check opens reviewed paths only after an explicit click',async(
   await $('releaseNotes').onclick()
   assert.deepEqual(copied,[target])
   assert.deepEqual(opened,[target])
+  assert.equal($('manualZip').hidden,true)
+  await $('diagnose').onclick()
+  assert.match(copied[1],/^Intelligent UI [\d.]+ \| git \| web \| 4.10.0$/)
 })
 
 test('DSH shows updates only in bundle details, confirms exact targets and limits automatic updates',async t=>{

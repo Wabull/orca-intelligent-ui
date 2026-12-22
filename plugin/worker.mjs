@@ -11,7 +11,7 @@ import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
 import {configureDownloads} from '../intelligent-ui/scripts/chat-download.mjs'
 import {readPreferences,writePreferences} from '../intelligent-ui/scripts/orca-preferences.mjs'
 import {deploy} from '../deploy.mjs'
-import {orcaUpdateHandler} from './updates.mjs'
+import {newer,orcaUpdateHandler} from './updates.mjs'
 
 const manifest=JSON.parse(readFileSync(new URL('../orca-plugin.json',import.meta.url),'utf8'))
 const {enum:samples,enumLabels}=manifest.contributes.settings.find(s=>s.key==='sample')
@@ -48,12 +48,17 @@ export default function activate(orca) {
       try{downloads=await configureDownloads();downloadError=undefined}
       catch(e){downloadError=e.message;downloads=false}
     }
+    const installed=version()
+    let retained=false
+    if(installed && newer(manifest.version,installed) && await orca.settings?.get('autoSkill')===true){
+      try{deploy(homedir(),'--upgrade',{preserveBoards:true})}catch{retained=true}
+    }
     const trackerPreferences=readPreferences()
     const items=list('',Infinity,undefined,trackerPreferences.values)
     if(lang==='en')for(const item of items)if(item.tier==='basic')item.title=english[item.title]??item.title
     const node=await promisify(execFile)('node',['--version'],{timeout:3000,windowsHide:true})
       .then(({stdout})=>stdout.trim(),()=>null)
-    return {node,downloads,downloadError:downloadError??null,version:version(),samples,enumLabels,items,trackerPreferences}
+    return {node,downloads,retained,downloadError:downloadError??null,version:version(),samples,enumLabels,items,trackerPreferences}
   })
   handle('preview',({id,sample,basic,params,lang})=>{
     if(sample && !samples.includes(id)) throw Error('Unknown example')
