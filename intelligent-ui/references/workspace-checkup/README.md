@@ -8,15 +8,14 @@ Every template below is a bundled, parameterized native Intelligent UI view. Rep
 
 Start with **`workspace-checkup`** when the user asks broadly for a workspace overview. Show two clear sections (**Understanding** and **Optimization**), short titles with plain questions, one-line outcomes tagged `[Issue]`, `[Unknown]`, or `[Clear]`, reconciled counts (`confirmedCount + unverifiedCount + clearCount = totalTopics`, with `waitingCount` kept distinct), and an expandable per-topic panel showing the evidence gap and a natural question the user can ask to open the corresponding detailed view. Do not show raw internal template IDs (`workspace-*`) as user-facing columns.
 
-**Computed fields**: `totalTopics` is computed automatically as `confirmedCount + unverifiedCount + clearCount`, and the reconciliation line updates automatically from those numeric params. **Caller-supplied fields**: supply `scopeBadge`, `uRows`, `uTopicDetails`, `oRows`, `oTopicDetails`, and the numeric counts so every topic row reconciles with the summary totals.
+**Computed fields**: `totalTopics` is computed automatically as `confirmedCount + unverifiedCount + clearCount`, and the reconciliation line updates automatically from those numeric params. **Caller-supplied fields**: supply `scopeBadge`, split bounded overview tables (`uRowsA`/`uRowsB` for the 6 Understanding topics, `oRowsA`/`oRowsB` for the 7 Optimization topics) and split expandable details (`uDetailsA`/`uDetailsB`, `oDetailsA`/`oDetailsB`), keeping each portion within the standard 512-character Param limit while preserving all 13 topics and full evidence outcomes.
 
 ```json
 {
   "use": "workspace-checkup",
   "params": {
     "heading": "Workspace checkup",
-    "scopeBadge": "Read-only checkup",
-    "subtitle": "Sample data · Read-only checkup across Understanding and Optimization; never scans outside scope or runs actions",
+    "scopeBadge": "Read-only checkup · In-scope only, no actions",
     "confirmedCount": 7,
     "unverifiedCount": 6,
     "clearCount": 0,
@@ -26,18 +25,19 @@ Start with **`workspace-checkup`** when the user asks broadly for a workspace ov
     "unverifiedLabel": "Unknowns",
     "clearLabel": "Clear",
     "waitingLabel": "Waiting on owner",
-    "sectionsLabel": "Workspace sections",
     "sectionOptions": "Understanding (6)|Optimization (7)",
     "topicColumns": "Topic & question|One-line outcome",
-    "uTableLabel": "Understanding · Roles, rules, dependencies, permissions, proof & diffs",
-    "uRows": "Hierarchy · Who owns each step?|[Issue] Editor drafts, publisher sends, no owner OK;Context · Which rules reached it?|[Issue] 2 conflicts, 1 dup, release policy unknown;Dependencies · What breaks?|[Unknown] Validator shared by 3 flows, dynamic unverified;Permissions · Who can send/spend?|[Unknown] 2 granted, 3 restricted, 2 unknown;Completion · What does done mean?|[Issue] Built, tested, deployed, phone check missing;Run diff · What changed?|[Unknown] 3 setup diffs, cause not isolated",
-    "expandLabel": "Expand topic: evidence gap & question to ask",
-    "uTopicNames": "Hierarchy|Context|Dependencies|Permissions|Completion|Run diff",
-    "uTopicDetails": "Issue: No owner approval receipt (separate from release lead). Ask: \"Who owns each step?\";Issue: 2 conflicts, release policy unverified. Ask: \"Which rules reached the agent?\";Unknown: Dynamic runtime calls unverified. Ask: \"What breaks if I remove this tool?\";Unknown: Publish & spend unverified. Ask: \"Which agents can publish or spend?\";Issue: Export not tested on phone. Ask: \"What does done mean here?\";Unknown: 3 diffs, cause unisolated. Ask: \"What changed since it worked?\"",
-    "oTableLabel": "Optimization · Resources, schedules, history, handoffs, cost, backlog & cleanup",
-    "oRows": "Resources · PC usage?|[Unknown] 58 GB cache (1x), 60 GB free, procs unassigned;Automation · Overnight?|[Issue] 2 nightly jobs overlap 1h, mixed TZ;Work history · Time split?|[Issue] 22% rework, offline unlogged;Handoffs · Where stalled?|[Issue] 190m queue wait (88%), check recipient;Cost & pools · Pool use?|[Unknown] Premium pool 74%, 2 sessions unpriced;Decisions · Waiting on me?|[Issue] 3 waits block 4 unique tasks;Cleanup · Worth review?|[Unknown] 18 GB disk est., old branches unclear",
-    "oTopicNames": "Resources|Automation|Work history|Handoffs|Cost & pools|Decisions|Cleanup",
-    "oTopicDetails": "Unknown: 6.2 GB RAM unassigned. Ask: \"What consumes my PC?\";Issue: 2 nightly jobs overlap 1h. Ask: \"What runs overnight?\";Issue: 22% rework, offline unlogged. Ask: \"Where did agents spend time?\";Issue: 190m wait dominates drafting. Ask: \"Where did work stall?\";Unknown: 2 external sessions unbilled. Ask: \"What uses my model pool?\";Issue: 3 waits block 4 unique tasks. Ask: \"What decisions wait on me?\";Unknown: Old branches & idle proc unclear. Ask: \"What deserves cleanup?\""
+    "detailColumns": "Topic & status|Evidence gap & question to ask",
+    "expandLabel": "Expand: Evidence gaps & questions to ask",
+    "moreTopicsLabel": "More topics",
+    "uRowsA": "Hierarchy · Who owns each step?|[Issue] Editor drafts, publisher sends, no owner OK;Context · Which rules reached it?|[Issue] 2 conflicts, 1 dup, release policy unknown;Dependencies · What breaks?|[Unknown] Validator shared by 3 flows, dynamic unverified",
+    "uRowsB": "Permissions · Who can send/spend?|[Unknown] 2 granted, 3 restricted, 2 unknown;Completion · What does done mean?|[Issue] Built, tested, deployed, phone check missing;Run diff · What changed?|[Unknown] 3 setup diffs, cause not isolated",
+    "uDetailsA": "Hierarchy · Issue|No owner approval receipt (separate from release lead). Ask: \"Who owns each step?\";Context · Issue|2 conflicts, release policy unverified. Ask: \"Which rules reached the agent?\";Dependencies · Unknown|Dynamic runtime calls unverified. Ask: \"What breaks if I remove this tool?\"",
+    "uDetailsB": "Permissions · Unknown|Publish & spend unverified. Ask: \"Which agents can publish or spend?\";Completion · Issue|Export not tested on phone. Ask: \"What does done mean here?\";Run diff · Unknown|3 diffs, cause unisolated. Ask: \"What changed since it worked?\"",
+    "oRowsA": "Resources · PC usage?|[Unknown] 58 GB cache (1x), 60 GB free, procs unassigned;Automation · Overnight?|[Issue] 2 nightly jobs overlap 1h, mixed TZ;Work history · Time split?|[Issue] 22% rework, offline unlogged;Handoffs · Where stalled?|[Issue] 190m queue wait (88%), check recipient",
+    "oRowsB": "Cost & pools · Pool use?|[Unknown] Premium pool 74%, 2 sessions unpriced;Decisions · Waiting on me?|[Issue] 3 waits block 4 unique tasks;Cleanup · Worth review?|[Unknown] 18 GB disk est., old branches unclear",
+    "oDetailsA": "Resources · Unknown|6.2 GB RAM unassigned. Ask: \"What consumes my PC?\";Automation · Issue|2 nightly jobs overlap 1h. Ask: \"What runs overnight?\";Work history · Issue|22% rework, offline unlogged. Ask: \"Where did agents spend time?\";Handoffs · Issue|190m wait dominates drafting. Ask: \"Where did work stall?\"",
+    "oDetailsB": "Cost & pools · Unknown|2 external sessions unbilled. Ask: \"What uses my model pool?\";Decisions · Issue|3 waits block 4 unique tasks. Ask: \"What decisions wait on me?\";Cleanup · Unknown|Old branches & idle proc unclear. Ask: \"What deserves cleanup?\""
   }
 }
 ```

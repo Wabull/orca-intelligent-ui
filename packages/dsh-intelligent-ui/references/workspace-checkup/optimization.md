@@ -150,7 +150,7 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Authorized handoff timestamps: work start, handoff/request sent, recipient pickup, feedback returned, and owner confirmation.
 - Separate active **Drafting effort**, **Queue wait (to pickup)**, **Active review**, and **Confirmation**; pass `-1` for any pending or missing-receipt phase so it renders explicitly as **Unknown** without implying a duration, queue share, or end-to-end total.
 
-**Computed vs caller fields**: When all four durations (`draftMin`, `queueMin`, `reviewMin`, `confirmMin`) are `>= 0`, end-to-end total (`rawTotal`), queue-wait share (`waitPct`), top badges, stacked bar segment widths, and the summary ratio note update automatically. Whenever any phase is `-1` (pending or missing receipt), that phase renders as `missingText`, the stacked bar and ratio note are hidden in favor of `pendingBadge`, `{missingCount} / 4 {missingText}`, and `pendingNote`, and no elapsed total or queue share is implied. Callers supply `eventRows`, `seqNodes`, `seqEdges`, and `takeaway` (state any speedup assumption explicitly if citing savings).
+**Computed vs caller fields**: When all four durations (`draftMin`, `queueMin`, `reviewMin`, `confirmMin`) are `>= 0`, end-to-end total (`rawTotal`), queue-wait share (`waitPct`), top badges, stacked bar segment widths, and the summary ratio note update automatically. Whenever any phase is `-1` (pending or missing receipt), that phase renders as `missingText`, the stacked bar and ratio note are hidden in favor of `pendingBadge`, `{missingCount} / 4 {missingText}`, and `pendingNote`, and no elapsed total or queue share is implied. Set `hasEventLog: 1` whenever supplying real `eventRows`, `seqNodes`, and `seqEdges` for a custom or partial handoff; when `hasEventLog` is omitted (`-1`) and timings differ from the bundled demo, the sample events and sequence are omitted automatically and the default `takeaway` stays neutral so completed sample claims never leak.
 
 **Fictional sample call**
 
@@ -173,11 +173,11 @@ All examples below use **fictional sample data**. Replace parameters with author
     "kQueue": "Queue wait (to pickup)",
     "kReview": "Active review",
     "kConfirm": "Confirmation",
+    "hasEventLog": 1,
     "eventsLabel": "Handoff timestamps",
     "eventColumns": "Time & stage|Event & actor",
     "eventRows": "09:00 · Drafting|Draft started · Author agent;09:08 · Queued|Review requested · Author agent;12:18 · Picked up (wait ended)|Reviewer took ownership · Reviewer agent;12:30 · Active review done|Feedback returned · Reviewer agent;12:36 · Confirmed|Owner confirmed · Owner",
     "stallRow": 3,
-    "seqFold": "Expand: Handoff message sequence",
     "seqLabel": "Handoff request and receipt flow",
     "seqNodes": "Author agent|Queue|Reviewer agent|Owner",
     "seqEdges": "1>2:09:08 Submit review;2>3:12:18 Pick up (190m wait);3>1:12:30 Return feedback (12m review);1>4:12:36 Owner confirms",
@@ -196,8 +196,9 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Local usage exports, billing statements, or session logs already provided by the user.
 - **Never** make provider API calls from the view.
 - Keep **Confirmed charges**, **Unbilled estimates**, **Included pool limits**, and **Unknowns** separate on both metrics and table rows.
+- Pass `poolPct: -1` when no premium-pool export is available so the top badge and metric show **Unknown** and the utilization `<Band>` is hidden while preserving valid billed charges and estimates; pass `poolPct: 0` only for measured 0% utilization.
 
-**Computed vs caller fields**: The top pool badge and allowance `<Band>` bar update automatically from numeric `poolPct`. Callers supply separate values for `chargeValue`, `estimateValue`, `poolPct`, `unpricedValue`, and `usageRows`.
+**Computed vs caller fields**: When `poolPct >= 0` (including measured `0`), the top pool badge, allowance metric, and `<Band>` bar update automatically from `poolPct`. When `poolPct < 0` (`-1`), `poolMissingBadge`, `poolMissingText`, and `poolMissingNote` are shown and the `<Band>` bar is hidden so no 0% or sample percentage is implied. Set `hasUsageTable: 1` when supplying custom `usageRows`; when `hasUsageTable` is omitted (`-1`) and `poolPct` differs from the bundled demo (`74`), the sample usage table is hidden automatically so fictional pool rows never leak.
 
 **Fictional sample call**
 
@@ -207,6 +208,7 @@ All examples below use **fictional sample data**. Replace parameters with author
   "params": {
     "heading": "Cost and model usage",
     "poolBadgePrefix": "Premium pool ",
+    "poolMissingBadge": "Premium pool: Unknown",
     "unpricedBadge": "1 unpriced category",
     "chargeLabel": "Confirmed charges",
     "chargeValue": "18.40 USD",
@@ -214,9 +216,12 @@ All examples below use **fictional sample data**. Replace parameters with author
     "estimateValue": "~6.20 USD",
     "poolLabel": "Premium allowance used",
     "poolPct": 74,
+    "poolMissingText": "Unknown",
+    "poolMissingNote": "No premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.",
     "unpricedLabel": "Unpriced or unknown",
     "unpricedValue": "2 external sessions",
     "allowanceLabel": "Premium model allowance utilization",
+    "hasUsageTable": 1,
     "usageLabel": "Usage by work type and pool: charges, estimates, limits and unknowns separated",
     "usageColumns": "Work & pool|Amount|Basis & notes",
     "usageRows": "Design review · Premium|42% of pool|Plan limit · 3 long reviews;Refactor · Premium|32% of pool|Plan limit · 2 rework passes;Log digest · Standard|18.40 USD|Billed · Verified cycle;Nightly fix · Standard|~6.20 USD|Estimate · Unbilled tokens;External · Unknown|Unknown|Unknown · No metering export",

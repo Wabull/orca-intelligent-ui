@@ -243,8 +243,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
   {
     const m = mountHtml(render(load('basic:workspace-checkup'), {
       heading: 'Staging workspace checkup',
-      scopeBadge: 'Staging read-only checkup',
-      subtitle: 'Staging snapshot · Read-only checkup across Understanding and Optimization',
+      scopeBadge: 'Staging read-only checkup · In-scope only, no actions',
       confirmedCount: 2,
       unverifiedCount: 3,
       clearCount: 8,
@@ -254,18 +253,19 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       unverifiedLabel: 'Unknowns',
       clearLabel: 'Clear',
       waitingLabel: 'Waiting on owner',
-      sectionsLabel: 'Workspace sections',
       sectionOptions: 'Understanding (6)|Optimization (7)',
       topicColumns: 'Topic & question|One-line outcome',
-      uTableLabel: 'Understanding · Staging roles, rules, deps, permissions, proof & diff',
-      uRows: 'Hierarchy · Who owns steps?|[Clear] Owner signs off every staging release;Context · Rules loaded?|[Issue] 1 stale local override in staging;Dependencies · Shared tools?|[Clear] Dedicated staging tooling only;Permissions · Scopes?|[Unknown] Deploy token scope unverified;Completion · Proof?|[Clear] All 4 staging stages verified;Run diff · Changes?|[Clear] Identical to last green staging run',
+      detailColumns: 'Topic|Evidence gap & question to ask',
       expandLabel: 'Expand staging topic: gap & follow-up question',
-      uTopicNames: 'Hierarchy|Context|Dependencies|Permissions|Completion|Run diff',
-      uTopicDetails: 'Clear: Owner approval receipt logged. Ask: "Who owns staging steps?";Issue: 1 stale local override found. Ask: "Which staging rules loaded?";Clear: No shared runtime risk found. Ask: "What staging tools are shared?";Unknown: Deploy token scope needs read-only check. Ask: "What can staging deployers do?";Clear: Phone check passed for staging. Ask: "What staging proof is recorded?";Clear: Zero diffs since last green run. Ask: "Did anything change in staging?"',
-      oTableLabel: 'Optimization · Staging resources, schedule, history, handoffs, cost, backlog & cleanup',
-      oRows: 'Resources · PC usage?|[Clear] 210 GB free, 0 unassigned procs;Automation · Overnight?|[Clear] 0h overlap across staging jobs;Work history · Time split?|[Clear] 10% rework across 10 h logged;Handoffs · Where stalled?|[Clear] 10m queue wait (20%), fast pickup;Cost & pools · Pool use?|[Unknown] 1 unbilled batch to confirm;Decisions · Waiting on me?|[Issue] 1 owner tag decision blocks 2 tasks;Cleanup · Worth review?|[Unknown] 1 archive branch to verify first',
-      oTopicNames: 'Resources|Automation|Work history|Handoffs|Cost & pools|Decisions|Cleanup',
-      oTopicDetails: 'Clear: 210 GB free, all procs assigned. Ask: "What uses staging resources?";Clear: 0h overlap across jobs. Ask: "Do staging jobs overlap?";Clear: 10% rework in 10h. Ask: "Where did staging time go?";Clear: 10m wait vs 35m work. Ask: "Where did handoffs wait?";Unknown: 1 staging batch unbilled. Ask: "What used staging pools?";Issue: Approve tag waits 3h, blocks 2 tasks. Ask: "What decision waits on me?";Unknown: 1 archive branch unverified. Ask: "What deserves cleanup?"'
+      moreTopicsLabel: 'More topics',
+      uRowsA: 'Hierarchy · Who owns steps?|[Clear] Owner signs off every staging release;Context · Rules loaded?|[Issue] 1 stale local override in staging;Dependencies · Shared tools?|[Clear] Dedicated staging tooling only',
+      uRowsB: 'Permissions · Scopes?|[Unknown] Deploy token scope unverified;Completion · Proof?|[Clear] All 4 staging stages verified;Run diff · Changes?|[Clear] Identical to last green staging run',
+      uDetailsA: 'Hierarchy|Clear: Owner approval receipt logged. Ask: "Who owns staging steps?";Context|Issue: 1 stale local override found. Ask: "Which staging rules loaded?";Dependencies|Clear: No shared runtime risk found. Ask: "What staging tools are shared?"',
+      uDetailsB: 'Permissions|Unknown: Deploy token scope needs read-only check. Ask: "What can staging deployers do?";Completion|Clear: Phone check passed for staging. Ask: "What staging proof is recorded?";Run diff|Clear: Zero diffs since last green run. Ask: "Did anything change in staging?"',
+      oRowsA: 'Resources · PC usage?|[Clear] 210 GB free, 0 unassigned procs;Automation · Overnight?|[Clear] 0h overlap across staging jobs;Work history · Time split?|[Clear] 10% rework across 10 h logged;Handoffs · Where stalled?|[Clear] 10m queue wait (20%), fast pickup',
+      oRowsB: 'Cost & pools · Pool use?|[Unknown] 1 unbilled batch to confirm;Decisions · Waiting on me?|[Issue] 1 owner tag decision blocks 2 tasks;Cleanup · Worth review?|[Unknown] 1 archive branch to verify first',
+      oDetailsA: 'Resources|Clear: 210 GB free, all procs assigned. Ask: "What uses staging resources?";Automation|Clear: 0h overlap across jobs. Ask: "Do staging jobs overlap?";Work history|Clear: 10% rework in 10h. Ask: "Where did staging time go?";Handoffs|Clear: 10m wait vs 35m work. Ask: "Where did handoffs wait?"',
+      oDetailsB: 'Cost & pools|Unknown: 1 staging batch unbilled. Ask: "What used staging pools?";Decisions|Issue: Approve tag waits 3h, blocks 2 tasks. Ask: "What decision waits on me?";Cleanup|Unknown: 1 archive branch unverified. Ask: "What deserves cleanup?"'
     }))
     const txt = allText(m)
     assert(txt.includes('Confirmed issues: 2 + Unknowns: 3 + Clear: 8 = 13'))
@@ -585,11 +585,11 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       kQueue: 'Queue wait (to pickup)',
       kReview: 'Active review',
       kConfirm: 'Confirmation',
+      hasEventLog: 1,
       eventsLabel: 'Fast handoff timestamps',
       eventColumns: 'Time & stage|Event & actor',
       eventRows: '10:00 · Drafting|Draft started · Author;10:20 · Queued|Review requested · Author;10:30 · Active review|Picked up · Reviewer;10:45 · Review done|Approved · Reviewer;10:50 · Confirmed|Owner confirmed · Owner',
       stallRow: 3,
-      seqFold: 'Expand: Fast handoff sequence',
       seqLabel: 'Fast handoff flow',
       seqNodes: 'Author|Queue|Reviewer|Owner',
       seqEdges: '1>2:10:20 Submit;2>3:10:30 Pick up (10m);3>1:10:45 Feedback (15m);1>4:10:50 Confirm',
@@ -597,6 +597,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     }))
     const txt = visibleText(m)
     assert(txt.includes('10 min (20%) queue wait') && txt.includes('50 min end-to-end'))
+    assert(txt.includes('10:30 · Active review') && txt.includes('Fast handoff flow'))
     assert(!txt.includes('190 min') && !txt.includes('12:18') && !txt.includes('Handoff pending'))
     const meter = descendants(m).find(n => n.tag === 'svg' && n.attributes.viewBox === '0 0 360 24')
     const rects = descendants(meter).filter(n => n.tag === 'rect')
@@ -608,6 +609,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     const m = mountHtml(render(load('basic:workspace-cost-usage'), {
       heading: 'Light week model usage',
       poolBadgePrefix: 'Premium pool ',
+      poolMissingBadge: 'Premium pool: Unknown',
       unpricedBadge: '0 unpriced categories',
       chargeLabel: 'Confirmed charges',
       chargeValue: '4.10 USD',
@@ -615,9 +617,12 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       estimateValue: '~0.90 USD',
       poolLabel: 'Premium allowance used',
       poolPct: 28,
+      poolMissingText: 'Unknown',
+      poolMissingNote: 'No premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.',
       unpricedLabel: 'Unpriced or unknown',
       unpricedValue: '0 sessions',
       allowanceLabel: 'Light week premium allowance utilization',
+      hasUsageTable: 1,
       usageLabel: 'Light week usage by work type',
       usageColumns: 'Work & pool|Amount|Basis & notes',
       usageRows: 'Bug triage · Premium|28% of pool|Plan limit · 2 short sessions;Unit tests · Standard|4.10 USD|Billed · Verified export;Doc check · Standard|~0.90 USD|Estimate · Current day',
@@ -625,9 +630,9 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       caveatFold: 'Expand: Light week billing basis',
       caveatBody: 'All sessions were metered from local exports; billed charges, estimates and pool limits stay separate.'
     }))
-    const txt = allText(m)
-    assert(txt.includes('Premium pool 28%') && txt.includes('4.10 USD') && txt.includes('0 sessions'))
-    assert(!txt.includes('74%') && !txt.includes('18.40 USD'))
+    const txt = visibleText(m)
+    assert(txt.includes('Premium pool 28%') && txt.includes('4.10 USD') && txt.includes('0 sessions') && txt.includes('Bug triage · Premium'))
+    assert(!txt.includes('74%') && !txt.includes('18.40 USD') && !txt.includes('Premium pool: Unknown'))
   }
 
   // 13. workspace-decision-backlog: complete 1-decision queue with ZERO filler
@@ -1005,8 +1010,8 @@ test('regression: run diff handles mixed missing rows, entirely unknown baseline
   }
 })
 
-test('regression: handoff delays represents pending phases and missing timing values explicitly without implying total or queue share', () => {
-  // Pending handoff: 8 min draft completed, pickup / review / confirmation not yet recorded (-1)
+test('regression: handoff delays represents pending phases and missing timing values without leaking completed sample events or 190m claims', () => {
+  // Pending handoff with real event log: 8 min draft completed, pickup / review / confirmation pending (-1)
   {
     const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
       heading: 'Pending pickup handoff',
@@ -1024,21 +1029,22 @@ test('regression: handoff delays represents pending phases and missing timing va
       kQueue: 'Queue wait (to pickup)',
       kReview: 'Active review',
       kConfirm: 'Confirmation',
+      hasEventLog: 1,
       eventsLabel: 'Handoff timestamps',
       eventColumns: 'Time & stage|Event & actor',
       eventRows: '09:00 · Drafting|Draft started · Author agent;09:08 · Awaiting pickup|Review requested · Author agent;Unknown · Pending|Pickup receipt · Reviewer agent;Unknown · Pending|Feedback returned · Reviewer agent;Unknown · Pending|Owner confirmed · Owner',
       stallRow: 2,
-      seqFold: 'Expand: Pending handoff sequence',
       seqLabel: 'Pending handoff flow',
       seqNodes: 'Author agent|Queue|Reviewer agent|Owner',
       seqEdges: '1>2:09:08 Review requested;2>3:Awaiting pickup (unknown)',
       takeaway: 'Drafting took 8 min; pickup has not occurred yet so queue wait, queue share, and end-to-end duration remain unknown.'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows.length, 3)
+    assert.equal(shows.length, 4)
     assert.equal(shows[0].hidden, true, 'Stacked end-to-end bar must be hidden when any phase is unknown')
     assert.equal(shows[1].hidden, false, 'Pending explanation box must be visible when any phase is unknown')
     assert.equal(shows[2].hidden, true, 'Ratio summary note must be hidden when any phase is unknown')
+    assert.equal(shows[3].hidden, false, 'Caller-supplied pending event log must be visible when hasEventLog=1')
     const vis = visibleText(m)
     assert(vis.includes('Handoff pending · Total unknown'))
     assert(vis.includes('3 / 4 Unknown'))
@@ -1046,20 +1052,21 @@ test('regression: handoff delays represents pending phases and missing timing va
     assert(vis.includes('Queue wait (to pickup) Unknown'))
     assert(vis.includes('Active review Unknown'))
     assert(vis.includes('Confirmation Unknown'))
-    assert(!vis.includes('min end-to-end') && !vis.includes('0% queue wait') && !vis.includes('216 min') && !vis.includes('0 min'))
-    // Hidden SVG rects must still stay finite and non-negative
+    assert(vis.includes('09:08 · Awaiting pickup'))
+    assert(!vis.includes('min end-to-end') && !vis.includes('0% queue wait') && !vis.includes('216 min') && !vis.includes('0 min') && !vis.includes('190') && !vis.includes('12:18'))
     for (const rect of descendants(m).filter(n => n.tag === 'rect')) {
       assert(Number.isFinite(Number(rect.attributes.width)) && Number(rect.attributes.width) >= 0)
       assert(Number.isFinite(Number(rect.attributes.x)) && Number(rect.attributes.x) >= 0)
     }
   }
 
-  // Partially completed: draft 8 min + pickup after 45 min, review & confirm still pending
-  {
-    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+  // Partially completed (45m queue wait) WITHOUT supplying eventRows/seqEdges/takeaway — EN and ZH must never leak 190m or 12:18/12:30/12:36!
+  for (const [label, params, mustHave] of [
+    ['EN minimal partial', {
       heading: 'In-review handoff',
       pendingBadge: 'Handoff pending · Total unknown',
       missingText: 'Unknown',
+      pendingNote: 'End-to-end total and queue share remain unknown while any phase is pending or missing a receipt.',
       draftMin: 8,
       queueMin: 45,
       reviewMin: -1,
@@ -1067,17 +1074,49 @@ test('regression: handoff delays represents pending phases and missing timing va
       kDraft: 'Drafting effort',
       kQueue: 'Queue wait (to pickup)',
       kReview: 'Active review',
-      kConfirm: 'Confirmation'
-    }))
+      kConfirm: 'Confirmation',
+      takeaway: 'Focus on the largest verified bottleneck first; keep end-to-end total and queue share unknown until every phase receipt is recorded.'
+    }, ['2 / 4 Unknown', 'Drafting effort 8 min', 'Queue wait (to pickup) 45 min', 'Active review Unknown', 'Confirmation Unknown']],
+    ['ZH minimal partial', {
+      heading: '交接等待分析（评审中）',
+      draftMin: 8,
+      queueMin: 45,
+      reviewMin: -1,
+      confirmMin: -1
+    }, ['交接未完成 · 总耗时未知', '2 / 4 未知', '起草执行 8 min', '队列等待（至接手） 45 min', '实际评审 未知', '结果确认 未知']]
+  ]) {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), params))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true)
-    assert.equal(shows[1].hidden, false)
-    assert.equal(shows[2].hidden, true)
+    assert.equal(shows[0].hidden, true, label + ': stacked bar must be hidden')
+    assert.equal(shows[1].hidden, false, label + ': pending note must be visible')
+    assert.equal(shows[2].hidden, true, label + ': ratio note must be hidden')
+    assert.equal(shows[3].hidden, true, label + ': sample completed event table and sequence must be hidden when not provided')
     const vis = visibleText(m)
-    assert(vis.includes('2 / 4 Unknown'))
-    assert(vis.includes('Drafting effort 8 min') && vis.includes('Queue wait (to pickup) 45 min'))
-    assert(vis.includes('Active review Unknown') && vis.includes('Confirmation Unknown'))
-    assert(!vis.includes('53 min') && !vis.includes('85%'))
+    for (const s of mustHave) assert(vis.includes(s), label + ' missing: ' + s)
+    for (const forbidden of ['190', '12:18', '12:30', '12:36', '216', '53 min', '85%']) {
+      assert(!vis.includes(forbidden), label + ' leaked completed sample claim: ' + forbidden)
+    }
+  }
+
+  // Partially completed (45m queue wait) WITH real caller-supplied events & takeaway in BOTH EN and ZH
+  {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: '交接等待分析（评审中实测）',
+      draftMin: 8,
+      queueMin: 45,
+      reviewMin: -1,
+      confirmMin: -1,
+      hasEventLog: 1,
+      eventRows: '09:00 · 起草执行|开始准备草稿 · 作者 Agent;09:08 · 进入队列|发送评审请求 · 作者 Agent;09:53 · 已接手（等 45m）|评审者接手 · 评审 Agent;未知 · 进行中|返回意见 · 评审 Agent;未知 · 待确认|负责人确认 · 负责人',
+      stallRow: 3,
+      seqEdges: '1>2:09:08 提交评审;2>3:09:53 接手（等 45m）;3>1:评审进行中（未知）',
+      takeaway: '起草耗时 8 分钟、等待接手 45 分钟；实际评审与结果确认尚无回执，总耗时与等待占比保持未知。'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('09:53 · 已接手（等 45m）') && vis.includes('等待接手 45 分钟'))
+    for (const forbidden of ['190', '12:18', '12:30', '12:36', '216', '53 min', '85%']) {
+      assert(!vis.includes(forbidden), 'ZH full partial leaked completed sample claim: ' + forbidden)
+    }
   }
 
   // All four timestamps missing (-1, -1, -1, -1)
@@ -1099,8 +1138,167 @@ test('regression: handoff delays represents pending phases and missing timing va
     assert(vis.includes('4 / 4 Unknown'))
     assert(vis.includes('Drafting effort Unknown') && vis.includes('Queue wait (to pickup) Unknown'))
     assert(vis.includes('Active review Unknown') && vis.includes('Confirmation Unknown'))
-    assert(!vis.includes('0 min') && !vis.includes('0%'))
+    assert(!vis.includes('0 min') && !vis.includes('0%') && !vis.includes('190') && !vis.includes('12:18'))
   }
+})
+
+test('regression: cost usage distinguishes missing premium pool (-1), measured 0%, and known nonzero independently of valid billed charges', () => {
+  // 1. Missing premium pool (-1) with valid billed charges and no custom usageRows -> hides fictional 42%/32% rows and Band, keeps charges
+  {
+    const m = mountHtml(render(load('basic:workspace-cost-usage'), {
+      heading: 'Billing only snapshot',
+      poolBadgePrefix: 'Premium pool ',
+      poolMissingBadge: 'Premium pool: Unknown',
+      unpricedBadge: 'Premium pool unexported',
+      chargeLabel: 'Confirmed charges',
+      chargeValue: '24.80 USD',
+      estimateLabel: 'Unbilled estimate',
+      estimateValue: '~3.10 USD',
+      poolLabel: 'Premium allowance used',
+      poolPct: -1,
+      poolMissingText: 'Unknown',
+      poolMissingNote: 'No premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.',
+      unpricedLabel: 'Unpriced or unknown',
+      unpricedValue: 'No pool export',
+      allowanceLabel: 'Premium model allowance utilization'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows.length, 3)
+    assert.equal(shows[0].hidden, true, 'Allowance Band must be hidden when poolPct < 0')
+    assert.equal(shows[1].hidden, false, 'Missing-pool explanation box must be visible when poolPct < 0')
+    assert.equal(shows[2].hidden, true, 'Sample usage table must be hidden when poolPct differs from demo without hasUsageTable=1')
+    const vis = visibleText(m)
+    assert(vis.includes('Premium pool: Unknown'))
+    assert(vis.includes('Confirmed charges 24.80 USD') && vis.includes('Unbilled estimate ~3.10 USD'))
+    assert(vis.includes('Premium allowance used Unknown'))
+    assert(!vis.includes('74%') && !vis.includes('42%') && !vis.includes('32%') && !vis.includes('0%'))
+  }
+
+  // 2. Missing premium pool (-1) WITH real caller-supplied usage rows (ZH and EN)
+  {
+    const m = mountHtml(render(load('basic:workspace-cost-usage'), {
+      heading: '仅账单导出（高阶池缺失）',
+      chargeValue: '24.80 USD',
+      estimateValue: '~3.10 USD',
+      poolPct: -1,
+      unpricedBadge: '高阶池未导出',
+      unpricedValue: '无高阶池导出',
+      hasUsageTable: 1,
+      usageRows: '标准池账单|24.80 USD|已出账 · 周期已核对;当日估算|~3.10 USD|估算 · 按令牌未出账;高阶额度池|未知|未知 · 缺导出计量'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, false)
+    assert.equal(shows[2].hidden, false)
+    const vis = visibleText(m)
+    assert(vis.includes('高阶额度池：未知') && vis.includes('24.80 USD') && vis.includes('高阶包含额度已用 未知'))
+    assert(!vis.includes('74%') && !vis.includes('42%') && !vis.includes('32%') && !vis.includes('0%'))
+  }
+
+  // 3. Measured 0% premium pool with valid billed charges -> shows 0% badge, metric, and Band without Unknown or 74%
+  {
+    const m = mountHtml(render(load('basic:workspace-cost-usage'), {
+      heading: 'Standard-only billing week',
+      poolBadgePrefix: 'Premium pool ',
+      poolMissingBadge: 'Premium pool: Unknown',
+      unpricedBadge: '0 unpriced categories',
+      chargeLabel: 'Confirmed charges',
+      chargeValue: '12.40 USD',
+      estimateLabel: 'Unbilled estimate',
+      estimateValue: '0.00 USD',
+      poolLabel: 'Premium allowance used',
+      poolPct: 0,
+      poolMissingText: 'Unknown',
+      unpricedLabel: 'Unpriced or unknown',
+      unpricedValue: '0 sessions',
+      allowanceLabel: 'Premium model allowance utilization',
+      hasUsageTable: 1,
+      usageRows: 'Standard pool · Billed|12.40 USD|Verified export;Premium pool · Measured|0% of pool|Plan limit · 0 premium runs'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false, 'Allowance Band must be visible for measured 0%')
+    assert.equal(shows[1].hidden, true, 'Missing-pool explanation must stay hidden for measured 0%')
+    assert.equal(shows[2].hidden, false)
+    const vis = visibleText(m)
+    assert(vis.includes('Premium pool 0%') && vis.includes('Confirmed charges 12.40 USD') && vis.includes('Premium allowance used 0%'))
+    assert(!vis.includes('74%') && !vis.includes('Premium pool: Unknown'))
+  }
+})
+
+test('regression: workspace checkup preserves all 13 topics and longer bilingual outcomes under the generic 512-char param limit', () => {
+  // Generic 512-char Param guard stays intact on each bounded portion
+  assert.throws(() => compile(load('basic:workspace-checkup'), {oRowsA: 'x'.repeat(513)}), /Invalid parameter oRowsA/)
+
+  // Exact 523-char English Optimization outcome example (exceeded 512 when packed in one Param) + longer bilingual details
+  const oRowsA = 'Resources · PC usage?|[Unknown] 58 GB cache (1x), 60 GB free, some processes remain unassigned to a workspace;Automation · Overnight?|[Issue] 2 nightly jobs overlap 1h, mixed TZ;Work history · Time split?|[Issue] 22% rework, offline unlogged;Handoffs · Where stalled?|[Issue] 190m queue wait (88%), check recipient'
+  const oRowsB = 'Cost & pools · Pool use?|[Unknown] Premium pool 74%, 2 sessions unpriced;Decisions · Waiting on me?|[Issue] 3 waits block 4 unique tasks;Cleanup · Worth review?|[Unknown] 18 GB disk est., old branches unclear'
+  assert.equal((oRowsA + ';' + oRowsB).length, 523, 'Combined Optimization rows must reproduce the exact 523-char case')
+  assert(oRowsA.length <= 512 && oRowsB.length <= 512)
+
+  // Realistic even longer English input (~630 chars combined across Optimization outcomes and ~620 chars across details)
+  const longORowsA = 'Resources · Which apps use disk and RAM?|[Unknown] 58 GB shared cache (counted once), 60 GB free, and some background processes remain unassigned to a workspace;Automation · What runs overnight?|[Issue] Two nightly indexing and audit jobs overlap by 1 hour with mixed time zones;Work history · Where did agent hours go?|[Issue] 22% rework from spec drift while offline checks remain unlogged;Handoffs · Where did work wait?|[Issue] 45m queue wait before pickup, active review pending'
+  const longORowsB = 'Cost & pools · What used my premium pool?|[Unknown] Confirmed 24.80 USD billed on standard pool while premium pool export is missing;Decisions · What waits on owner approval?|[Issue] Three pending owner decisions block four unique downstream tasks without due dates;Cleanup · What deserves safe review?|[Unknown] 18 GB unique duplicate builds estimated while three old branches need log checks'
+  assert((longORowsA + ';' + longORowsB).length > 800, 'Long realistic English Optimization rows should exceed 800 chars combined')
+  assert(longORowsA.length <= 512 && longORowsB.length <= 512)
+
+  const m = mountHtml(render(load('basic:workspace-checkup'), {
+    heading: 'Long English workspace checkup',
+    scopeBadge: 'Read-only checkup · In-scope only, no actions',
+    confirmedCount: 6,
+    unverifiedCount: 5,
+    clearCount: 2,
+    waitingCount: 3,
+    topicsLabel: 'Topics reviewed',
+    confirmedLabel: 'Confirmed issues',
+    unverifiedLabel: 'Unknowns',
+    clearLabel: 'Clear',
+    waitingLabel: 'Waiting on owner',
+    sectionOptions: 'Understanding (6)|Optimization (7)',
+    topicColumns: 'Topic & question|One-line outcome',
+    detailColumns: 'Topic|Evidence gap & question to ask',
+    expandLabel: 'Expand: Evidence gaps & questions to ask',
+    moreTopicsLabel: 'More topics',
+    uRowsA: 'Hierarchy · Who owns each step?|[Issue] Editor drafts and publisher sends without a recorded owner approval receipt;Context · Which rules actually reached the agent?|[Issue] Two conflicting approval policies and one duplicate local guide;Dependencies · What breaks if a tool is removed?|[Unknown] Shared validator feeds three flows while dynamic calls stay unverified',
+    uRowsB: 'Permissions · Which agents can write, publish, or spend?|[Unknown] Two granted scopes, three restricted or denied, two unknown;Completion · Where does verified proof stop?|[Clear] All four release stages including device verification carry receipts;Run diff · What changed since the last green run?|[Clear] Five core dimensions matched the verified baseline snapshots',
+    uDetailsA: 'Hierarchy|Issue: Separate release lead coordination from final owner approval. Ask: "Who owns each step?";Context|Issue: Confirm governing scope precedence before editing guides. Ask: "Which rules reached the agent?";Dependencies|Unknown: Static config cannot prove dynamic runtime calls. Ask: "What breaks if I remove this tool?"',
+    uDetailsB: 'Permissions|Unknown: Verify actual publish and billing config directly. Ask: "Which agents can publish or spend?";Completion|Clear: Build, test, deploy and device checks all have recorded receipts. Ask: "What does done mean here?";Run diff|Clear: Baseline and current snapshots match across all five dimensions. Ask: "What changed since it worked?"',
+    oRowsA: longORowsA,
+    oRowsB: longORowsB,
+    oDetailsA: 'Resources|Unknown: Confirm workspace ownership of unassigned memory before cleanup. Ask: "What consumes my PC?";Automation|Issue: Stagger overlapping overnight runs in one base time zone. Ask: "What runs overnight?";Work history|Issue: Track offline verification separately without inflating logged hours. Ask: "Where did agents spend time?";Handoffs|Issue: Keep end-to-end totals unknown until active review and confirmation complete. Ask: "Where did work stall?"',
+    oDetailsB: 'Cost & pools|Unknown: Keep billed standard charges separate from unexported premium pool telemetry. Ask: "What uses my model pool?";Decisions|Issue: Resolve the oldest owner gate first to unblock unique downstream tasks. Ask: "What decisions wait on me?";Cleanup|Unknown: Verify git logs and active sessions before removing branches or stopping processes. Ask: "What deserves cleanup?"'
+  }))
+  const txt = allText(m)
+  assert(txt.includes('Confirmed issues: 6 + Unknowns: 5 + Clear: 2 = 13 · Waiting on owner: 3'))
+  // Verify all 13 topics appear in exact order
+  const ordered = [
+    'Hierarchy ·', 'Context ·', 'Dependencies ·', 'Permissions ·', 'Completion ·', 'Run diff ·',
+    'Resources ·', 'Automation ·', 'Work history ·', 'Handoffs ·', 'Cost & pools ·', 'Decisions ·', 'Cleanup ·'
+  ]
+  let pos = -1
+  for (const marker of ordered) {
+    const next = txt.indexOf(marker, pos + 1)
+    assert(next > pos, 'Topic out of order or missing: ' + marker)
+    pos = next
+  }
+  assert(txt.includes('some background processes remain unassigned to a workspace'))
+  assert(txt.includes('Confirmed 24.80 USD billed on standard pool while premium pool export is missing'))
+
+  // Also verify exact 523-char sample renders cleanly
+  const m523 = mountHtml(render(load('basic:workspace-checkup'), {
+    heading: '523-char Optimization check',
+    oRowsA,
+    oRowsB
+  }))
+  assert(allText(m523).includes('some processes remain unassigned to a workspace'))
+
+  // Realistic longer Chinese input renders cleanly with all 13 topics preserved
+  const zhLong = mountHtml(render(load('basic:workspace-checkup'), {
+    heading: '较长中文工作区体检总览',
+    oRowsA: '资源监控 · 哪些进程与目录占用了本机磁盘与内存？|[未知] 共享缓存 58 GB 仅计一次、磁盘剩余 60 GB，另有部分后台进程尚未归属到明确工作区;排程时间轴 · 夜间定时任务是否存在跨午夜重叠？|[问题] 两项夜间索引与依赖扫描任务在同一基准时区重叠 1 小时;工作历史 · 本周 Agent 实测工时如何分布？|[问题] 返工占已记录工时的 22%，离线核对无时间戳不并入总计;交接等待 · 任务流转具体卡在哪个交接环节？|[问题] 评审接手前队列等待 45 分钟，当前仍在评审中',
+    oRowsB: '模型额度 · 高阶额度池与已出账费用如何拆分？|[未知] 标准池已出账 24.80 USD，但缺少高阶额度池导出数据故保持未知;决策积压 · 目前有哪些事项在等待负责人拍板？|[问题] 3 项待决事项阻塞 4 个去重后的下游任务且缺少明确截止时间;清理候选 · 哪些旧分支、重复构建与闲置进程值得核查？|[未知] 唯一磁盘可回收估算 18 GB，旧分支需先核对提交记录后再决定'
+  }))
+  assert(allText(zhLong).includes('另有部分后台进程尚未归属到明确工作区'))
+  assert(allText(zhLong).includes('缺少高阶额度池导出数据故保持未知'))
 })
 
 test('regression: work history derives bar denominator strictly from the 4 logged activity hours', () => {
