@@ -30,11 +30,28 @@
   <Let name="vChanged" value={hasChanged?changedCount:0}/>
   <Let name="vUnchanged" value={hasUnchanged?unchangedCount:0}/>
   <Let name="vMissing" value={hasMissing?missingCount:0}/>
-  <Let name="verifiedCount" value={hasChanged&&hasUnchanged?vChanged+vUnchanged:0}/>
-  <Let name="checkedCount" value={allCounts?verifiedCount+vMissing:0}/>
+  <Let name="knownVerified" value={vChanged+vUnchanged}/>
+  <Let name="bothVerifiedKnown" value={hasChanged&&hasUnchanged?1:0}/>
+  <Let name="confirmedNoBaseline" value={bothVerifiedKnown&&knownVerified===0?1:0}/>
+  <Let name="allUnknown" value={hasChanged===0&&hasUnchanged===0&&hasMissing===0?1:0}/>
+  <Let name="checkedCount" value={allCounts?knownVerified+vMissing:0}/>
   <Row>
-    <Icon name="clock" color={verifiedCount>0?1:4}/>
-    <Badge color={verifiedCount>0?2:4}>{verifiedCount>0?vChanged+diffSuffix:noBaselineBadge}</Badge>
+    <Icon name="clock" color={knownVerified>0?1:4}/>
+    <Show when={allUnknown>0||confirmedNoBaseline>0}>
+      <Badge color={4}>{noBaselineBadge}</Badge>
+    </Show>
+    <Show when={hasChanged>0&&confirmedNoBaseline===0}>
+      <Badge color={vChanged>0?2:1}>{vChanged+diffSuffix}</Badge>
+    </Show>
+    <Show when={hasChanged===0&&hasUnchanged>0}>
+      <Badge color={vUnchanged>0?5:4}>{unchangedLabel+": "+vUnchanged}</Badge>
+    </Show>
+    <Show when={hasChanged===0&&allUnknown===0}>
+      <Badge color={4}>{changedLabel+": "+missingText}</Badge>
+    </Show>
+    <Show when={hasUnchanged===0&&hasChanged>0}>
+      <Badge color={4}>{unchangedLabel+": "+missingText}</Badge>
+    </Show>
     <Show when={hasMissing>0}>
       <Badge color={vMissing>0?4:5}>{vMissing+missingSuffix}</Badge>
     </Show>
@@ -46,10 +63,10 @@
     <Metric label={unchangedLabel} value={hasUnchanged?vUnchanged:missingText} color={5}/>
     <Metric label={missingLabel} value={hasMissing?vMissing:missingText} color={4}/>
   </Grid>
-  <Show when={showDetails>0&&verifiedCount>0}>
+  <Show when={showDetails>0&&knownVerified>0}>
     <Comparison label={comparisonLabel} columns={comparisonColumns} rows={comparisonRows}/>
   </Show>
-  <Show when={verifiedCount===0}>
+  <Show when={allUnknown>0||confirmedNoBaseline>0}>
     <Box>
       <Text>{noVerifiedNote}</Text>
     </Box>

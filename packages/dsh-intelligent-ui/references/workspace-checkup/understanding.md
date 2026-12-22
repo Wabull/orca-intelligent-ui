@@ -2,7 +2,7 @@
 
 Six reusable native report templates for answering who owns each step, which rules reached an agent, what breaks if a component is removed, what each agent is allowed to do, what completion evidence exists, and what changed since the last good run.
 
-All templates default to neutral **Unknown** values and keep optional detail tables, comparisons, graphs, sequences, and checklists hidden (`show*: 0`). Every JSON block below is an **isolated labeled fictional example** (`Sample · ...`); for a real workspace report, supply only authorized read-only observations, leave unmeasured metrics at `-1` (`Unknown`), and set `show*: 1` only when passing real detail rows.
+All templates default to neutral **Unknown** values and keep optional detail tables, comparisons, graphs, sequences, and checklists hidden (`show*: 0`). Every JSON block below is an **isolated labeled fictional example** (`Sample · ...`); for a real workspace report, supply only authorized read-only observations, leave unmeasured metrics at `-1` (`Unknown`), and set each independent `show*: 1` gate only for sections backed by real evidence. For English reports over CLI, MCP, DSH, or Antigravity (which compile without sidebar locale translation), pass English text for every visible string parameter.
 
 ---
 
@@ -16,7 +16,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Run logs, approval receipts, and delivery timestamps from the authorized task record (observed run).
 - Never infer reporting lines from list order, names, or adjacency. If no verified links exist (or links are missing, single-role, or inconsistent), keep `showTopology: 0` and pass `showRoles: 1` with `roleRows` as an evidence list naming each observed role and its link state (`Unknown`, `Unlinked`, or `Conflicting`). If an approval receipt is absent, record `No receipt` and note that offline approval may still exist.
 
-**Computed vs caller fields**: All optional sections default hidden (`showTopology: 0`, `showRoles: 0`, `showDetails: 0`) so an empty report draws **no** organization chart and invents no coordinator or extra workers. Set `showTopology: 1` only when supplying verified `topologyNodes` and `topologyEdges` (supports direct 2-node `Owner -> Worker`, explicit split delegation/approval graphs, and partial/disconnected nodes); set `showRoles: 1` to list observed roles and link evidence; set `showDetails: 1` for the three-perspective table, `<Comparison>` (`Changed X / Y` computed automatically from `diffRows`), and handoff `<Sequence>`.
+**Computed vs caller fields**: All five optional sections have completely independent gates defaulting to `0` (`showTopology`, `showRoles`, `showLanes`, `showDiff`, `showSequence`) so an empty report draws **no** organization chart and enabling an evidence table or comparison never fabricates a placeholder sequence. Set `showTopology: 1` only with verified `topologyNodes`/`topologyEdges` (supports direct 2-node `Owner -> Worker`, explicit split delegation/approval, and partial/disconnected nodes); set `showRoles: 1` for observed roles and link evidence; set `showLanes: 1` for the three-perspective table; set `showDiff: 1` for `<Comparison>` (`Changed X / Y` computed automatically from `diffRows`); set `showSequence: 1` only when supplying verified `handoffNodes`/`handoffEdges`.
 
 **Isolated labeled example (fictional data)**
 
@@ -26,7 +26,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
   "params": {
     "heading": "Sample · Workflow hierarchy",
     "gapBadge": "Sample · Approval gap",
-    "scopeNote": "Sample data · Compare owner intent, agent plan and observed run; owner approval stays distinct from release lead coordination",
+    "noLinksNote": "No verified reporting or approval links were supplied, so no organization chart is drawn and no hierarchy is inferred from order, names or adjacency.",
     "showTopology": 1,
     "topologyLabel": "Verified delegation and separate owner approval topology",
     "topologyNodes": "Owner|Release lead|Approval gate|Editor agent|Publisher agent",
@@ -35,19 +35,19 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "rolesLabel": "Observed roles and link evidence",
     "roleColumns": "Role|Scope|Link evidence",
     "roleRows": "Owner|Approval authority|Verified direct link to approval gate & release lead;Release lead|Coordinates scope (no approval)|Verified delegation to editor & publisher;Editor agent|Drafts & checks|Verified assignment from release lead;Publisher agent|Packages & sends|Verified separate owner approval gate (no receipt in run)",
-    "noLinksNote": "No verified reporting or approval links were supplied, so no organization chart is drawn and no hierarchy is inferred from order, names or adjacency.",
-    "showDetails": 1,
+    "showLanes": 1,
     "lanesLabel": "Three-perspective step comparison",
     "laneColumns": "View|Draft & check|Approval & send",
     "laneRows": "Owner intent|Draft, run checks|Owner OK then publish;Agent plan|Draft, run checks|Auto-send on pass;Observed run|Drafted, checked|No receipt, sent",
-    "gapRow": 3,
+    "showDiff": 1,
     "diffLabel": "Intent versus observed differences",
     "diffColumns": "Step|Owner intent|Agent or run record",
     "diffRows": "Drafting|Editor prepares|Editor prepares;Checks|Checks passed|Checks passed;Approval gate|Explicit owner OK|Auto-send assumed, no receipt;Send|Send after approval|Sent without receipt",
+    "showSequence": 1,
     "handoffFold": "Expand: Handoff and approval sequence",
     "handoffNodes": "Owner|Release lead|Editor agent|Publisher agent",
     "handoffEdges": "1>2:Set scope;2>3:Delegate draft;3>4:Pass checked draft;4>1:No approval request;4>4:Sent directly",
-    "takeaway": "Clarify approval rules before the next run. Release lead coordinates checks but does not approve on the owner's behalf; logs show no receipt, though offline confirmation remains possible."
+    "takeaway": "Sample data · Clarify approval rules before the next run. Release lead coordinates checks but does not approve on the owner's behalf; logs show no receipt, though offline confirmation remains possible."
   }
 }
 ```
@@ -64,7 +64,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Tool/read traces (what was **Read**).
 - Output verification evidence (whether a rule was **Applied** — never assume read implies applied; mark missing proof **Unknown**).
 
-**Computed vs caller fields**: All counts default to `-1` (`Unknown`), badges appear only for supplied counts (`>= 0`), and the inventory table and conflict comparison fold stay hidden until `showSources: 1` is passed (with the conflict fold shown only when `conflictCount > 0`).
+**Computed vs caller fields**: All six counts (`conflictCount`, `unverifiedCount`, `availableCount`, `loadedCount`, `readCount`, `appliedCount`) are numeric and default to `-1` (`Unknown`). Badges appear only for supplied counts (`>= 0`), and the inventory table and conflict comparison fold stay hidden until `showSources: 1` is passed (with the conflict fold shown only when `conflictCount > 0`).
 
 **Isolated labeled example (fictional data)**
 
@@ -85,7 +85,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "readLabel": "Read",
     "readCount": 1,
     "appliedLabel": "Verified applied",
-    "appliedCount": "0 (unknown)",
+    "appliedCount": -1,
     "ladderSteps": "Available on disk|Loaded in session|Read in trace|Applied in output",
     "showSources": 1,
     "sourcesLabel": "Markdown sources, scope, precedence and evidence state",
@@ -250,7 +250,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - When **no dimension** has both snapshots (entirely unknown baseline), pass `changedCount: 0`, `unchangedCount: 0`, `missingCount` equal to the missing dimensions, `showDetails: 1`, and `missingRows` — `<Comparison>` stays hidden automatically while `noBaselineBadge`, `noVerifiedNote`, and the unknown-snapshot table render with zero filler rows.
 - Present differences without inferring root cause; recommend the smallest read-only isolating check first.
 
-**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `checkedCount` is computed only when `changedCount`, `unchangedCount`, and `missingCount` are all `>= 0`. `<Comparison>` appears only when `showDetails: 1` and `verifiedCount > 0`; the unknown-snapshot `<Table>` appears only when `showDetails: 1` and `missingCount > 0`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `checkedCount` is computed only when `changedCount`, `unchangedCount`, and `missingCount` are all `>= 0` (otherwise `Unknown`). Partial verified tallies (for example, `unchangedCount: 1` with `changedCount: -1`, or `changedCount: 2` with `unchangedCount: -1`) keep the known tally and paired `<Comparison>` rows visible while keeping the omitted tally and total `Unknown` — `noBaselineBadge` and `noVerifiedNote` appear only when all three counts are `-1` or when both `changedCount` and `unchangedCount` are confirmed `0`. The unknown-snapshot `<Table>` appears when `showDetails: 1` and `missingCount > 0`.
 
 **Isolated labeled example (fictional data)**
 

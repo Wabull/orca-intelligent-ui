@@ -12,7 +12,7 @@
   <Param name="readLabel" value="已读取"/>
   <Param name="readCount" value={-1}/>
   <Param name="appliedLabel" value="已验证生效"/>
-  <Param name="appliedCount" value="未知"/>
+  <Param name="appliedCount" value={-1}/>
   <Param name="ladderSteps" value="磁盘可用|会话已加载|轨迹已读取|结果已生效"/>
   <Param name="showSources" value={0}/>
   <Param name="sourcesLabel" value="Markdown 指令来源、作用域、优先级与证据状态"/>
@@ -28,6 +28,7 @@
   <Let name="hasAvailable" value={availableCount>=0?1:0}/>
   <Let name="hasLoaded" value={loadedCount>=0?1:0}/>
   <Let name="hasRead" value={readCount>=0?1:0}/>
+  <Let name="hasApplied" value={appliedCount>=0?1:0}/>
   <Row>
     <Icon name="layers" color={3}/>
     <Show when={hasConflict>0}>
@@ -44,7 +45,7 @@
     <Metric label={availableLabel} value={hasAvailable?availableCount:missingText} color={5}/>
     <Metric label={loadedLabel} value={hasLoaded?loadedCount:missingText} color={1}/>
     <Metric label={readLabel} value={hasRead?readCount:missingText} color={3}/>
-    <Metric label={appliedLabel} value={appliedCount} color={2}/>
+    <Metric label={appliedLabel} value={hasApplied?appliedCount:missingText} color={2}/>
   </Grid>
   <Flow steps={ladderSteps} color={3}/>
   <Show when={showSources>0}>

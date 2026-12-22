@@ -1,10 +1,11 @@
 <UI title={heading}>
   <Param name="heading" value="自动化排程时间轴"/>
   <Param name="tzBadge" value="基准时区：未知"/>
-  <Param name="overlapPrefix" value="已绘 3 轨："/>
+  <Param name="overlapPrefix" value="实测轨道 "/>
   <Param name="overlapSuffix" value=" 重叠"/>
-  <Param name="noOverlapText" value="已绘 3 轨：无重叠"/>
+  <Param name="noOverlapText" value="无重叠"/>
   <Param name="missingText" value="未知"/>
+  <Param name="absentText" value="无任务"/>
   <Param name="jobALabel" value="任务 A"/>
   <Param name="jobAStart" value={-1}/>
   <Param name="jobADur" value={-1}/>
@@ -16,18 +17,25 @@
   <Param name="jobCDur" value={-1}/>
   <Param name="hourUnit" value=" 小时"/>
   <Param name="kIdle" value="空闲时段"/>
-  <Param name="timelineLabel" value="24 小时排程轨道（仅绘制 3 条轨道；按 1 秒精度归一化并采用半开右边界，未实测轨道不显示为空闲，跨午夜折返）"/>
+  <Param name="timelineLabel" value="24 小时排程轨道（按 1 秒精度归一化并采用半开右边界；区分实测、无任务与未知轨道，跨午夜折返）"/>
   <Param name="showSchedule" value={0}/>
   <Param name="scheduleColumns" value="任务|窗口与重叠|上次与下次"/>
   <Param name="scheduleRows" value="未提供排程|未知|未知"/>
-  <Param name="overlapRow" value={0}/>
-  <Param name="tzFold" value="展开：3 轨范围、1 秒精度边界与重叠口径"/>
-  <Param name="tzNote" value="时间轴与重叠徽章仅统计上方 3 条已绘轨道（表格中额外任务不计入此重叠）；实测排程按 1 秒精度归一化为 [起, 止) 半开区间（首尾相接不计重叠，≥1 秒正重叠保留并去重），未实测轨道明确标为未知而不显示为空闲，跨午夜任务自动折返。"/>
+  <Param name="tzFold" value="展开：轨道口径、1 秒精度边界与重叠说明"/>
+  <Param name="tzNote" value="时间轴与重叠徽章仅统计上方已实测轨道（表格中额外任务不计入此重叠）；实测排程按 1 秒精度归一化为 [起, 止) 半开区间（首尾相接不计重叠，≥1 秒正重叠保留并去重），显式空槽位（-2）标为无任务，未实测轨道（-1）标为未知且不显示为空闲，跨午夜任务自动折返。"/>
+  <Let name="isAbsA" value={jobAStart===-2?1:0}/>
+  <Let name="isAbsB" value={jobBStart===-2?1:0}/>
+  <Let name="isAbsC" value={jobCStart===-2?1:0}/>
   <Let name="hasA" value={jobAStart>=0&&jobAStart<=24&&jobADur>=0&&jobADur<=24?1:0}/>
   <Let name="hasB" value={jobBStart>=0&&jobBStart<=24&&jobBDur>=0&&jobBDur<=24?1:0}/>
   <Let name="hasC" value={jobCStart>=0&&jobCStart<=24&&jobCDur>=0&&jobCDur<=24?1:0}/>
+  <Let name="isUnkA" value={hasA===0&&isAbsA===0?1:0}/>
+  <Let name="isUnkB" value={hasB===0&&isAbsB===0?1:0}/>
+  <Let name="isUnkC" value={hasC===0&&isAbsC===0?1:0}/>
   <Let name="knownLanes" value={hasA+hasB+hasC}/>
+  <Let name="unknownLanes" value={isUnkA+isUnkB+isUnkC}/>
   <Let name="allLanes" value={knownLanes===3?1:0}/>
+  <Let name="noUnknowns" value={unknownLanes===0?1:0}/>
   <Let name="anyLane" value={knownLanes>0?1:0}/>
   <Let name="aS" value={hasA?round(jobAStart*3600)%86400:0}/>
   <Let name="aD" value={hasA?min(86400,max(0,round(jobADur*3600))):0}/>
@@ -51,9 +59,9 @@
   <Row>
     <Icon name="clock" color={3}/>
     <Badge color={1}>{tzBadge}</Badge>
-    <Badge color={hasCollision?4:(allLanes?1:4)}>{hasCollision?overlapPrefix+(roundedOverlap>0?roundedOverlap:"<0.01")+hourUnit+overlapSuffix:(allLanes?noOverlapText:overlapPrefix+missingText)}</Badge>
-    <Show when={allLanes===0}>
-      <Badge color={4}>{(3-knownLanes)+" / 3 "+missingText}</Badge>
+    <Badge color={hasCollision?4:(noUnknowns?1:4)}>{hasCollision?overlapPrefix+knownLanes+": "+(roundedOverlap>0?roundedOverlap:"<0.01")+hourUnit+overlapSuffix:(noUnknowns?overlapPrefix+knownLanes+": "+noOverlapText:overlapPrefix+knownLanes+": "+missingText)}</Badge>
+    <Show when={unknownLanes>0}>
+      <Badge color={4}>{unknownLanes+" / 3 "+missingText}</Badge>
     </Show>
   </Row>
   <Show when={allLanes>0}>
@@ -66,9 +74,9 @@
   </Show>
   <Show when={anyLane>0&&allLanes===0}>
     <Row>
-      <Badge color={hasA?1:4}>{hasA?jobALabel:jobALabel+": "+missingText}</Badge>
-      <Badge color={hasB?2:4}>{hasB?jobBLabel:jobBLabel+": "+missingText}</Badge>
-      <Badge color={hasC?3:4}>{hasC?jobCLabel:jobCLabel+": "+missingText}</Badge>
+      <Badge color={hasA?1:(isAbsA?5:4)}>{hasA?jobALabel:(isAbsA?jobALabel+": "+absentText:jobALabel+": "+missingText)}</Badge>
+      <Badge color={hasB?2:(isAbsB?5:4)}>{hasB?jobBLabel:(isAbsB?jobBLabel+": "+absentText:jobBLabel+": "+missingText)}</Badge>
+      <Badge color={hasC?3:(isAbsC?5:4)}>{hasC?jobCLabel:(isAbsC?jobCLabel+": "+absentText:jobCLabel+": "+missingText)}</Badge>
     </Row>
     <Legend>
       <Key mark="empty" label={kIdle}/>
@@ -90,9 +98,9 @@
       <Rect x={12} y={36} width={b2*336/86400} height={18} color={2}/>
       <Rect x={12+cS*336/86400} y={60} width={c1*336/86400} height={18} color={3}/>
       <Rect x={12} y={60} width={c2*336/86400} height={18} color={3}/>
-      <Label x={180} y={24} text={hasA?"":jobALabel+": "+missingText} color={4} size={10}/>
-      <Label x={180} y={48} text={hasB?"":jobBLabel+": "+missingText} color={4} size={10}/>
-      <Label x={180} y={72} text={hasC?"":jobCLabel+": "+missingText} color={4} size={10}/>
+      <Label x={180} y={24} text={hasA?"":(isAbsA?jobALabel+": "+absentText:jobALabel+": "+missingText)} color={isAbsA?5:4} size={10}/>
+      <Label x={180} y={48} text={hasB?"":(isAbsB?jobBLabel+": "+absentText:jobBLabel+": "+missingText)} color={isAbsB?5:4} size={10}/>
+      <Label x={180} y={72} text={hasC?"":(isAbsC?jobCLabel+": "+absentText:jobCLabel+": "+missingText)} color={isAbsC?5:4} size={10}/>
       <Label x={12} y={96} text="00:00" color={5} size={10}/>
       <Label x={96} y={96} text="06:00" color={5} size={10}/>
       <Label x={180} y={96} text="12:00" color={5} size={10}/>
@@ -106,7 +114,7 @@
     </Box>
   </Show>
   <Show when={showSchedule>0}>
-    <Table label={heading} columns={scheduleColumns} rows={scheduleRows} active={overlapRow} filter/>
+    <Table label={heading} columns={scheduleColumns} rows={scheduleRows} filter/>
   </Show>
   <Fold label={tzFold}>
     <Text>{tzNote}</Text>

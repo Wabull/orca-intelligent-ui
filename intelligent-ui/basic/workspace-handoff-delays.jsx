@@ -18,9 +18,9 @@
   <Param name="eventsLabel" value="交接节点时间记录"/>
   <Param name="eventColumns" value="时间与阶段|事件与参与方"/>
   <Param name="eventRows" value="时间 · 未知|未提供交接时间记录"/>
-  <Param name="stallRow" value={0}/>
+  <Param name="showSequence" value={0}/>
   <Param name="seqLabel" value="交接请求与回执流转顺序"/>
-  <Param name="seqNodes" value="作者|队列|评审|负责人"/>
+  <Param name="seqNodes" value="未提供角色 A|未提供角色 B"/>
   <Param name="seqEdges" value="1>2:未知"/>
   <Param name="takeaway" value="优先关注已核实的等待或阻塞环节；若存在待完成或缺失回执的阶段，端到端总耗时与队列等待占比保持未知，总耗时为 0 时省略无定义占比。"/>
   <Let name="hasDraft" value={draftMin>=0?1:0}/>
@@ -71,7 +71,9 @@
     <Note>{kQueue+": "+qVal+" / "+rawTotal+" min ("+waitPct+"%) · "+kDraft+": "+dVal+" min · "+kReview+": "+rVal+" min"}</Note>
   </Show>
   <Show when={showEvents>0}>
-    <Table label={eventsLabel} columns={eventColumns} rows={eventRows} active={stallRow}/>
+    <Table label={eventsLabel} columns={eventColumns} rows={eventRows}/>
+  </Show>
+  <Show when={showSequence>0}>
     <Fold label={seqLabel}>
       <Sequence label={seqLabel} nodes={seqNodes} edges={seqEdges}/>
     </Fold>

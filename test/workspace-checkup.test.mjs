@@ -275,12 +275,12 @@ test('all 14 isolated labeled fictional examples compile, label themselves as Sa
       assert(rendered.includes('Audited actions 7'), 'Permission total must reconcile 2+3+2=7')
     }
     if (sample.use === 'workspace-automation-timeline') {
-      assert(rendered.includes('3 charted lanes: 1 h overlap'), 'Automation overlap badge must preserve 3-lane scope')
+      assert(rendered.includes('Measured lanes 3: 1 h overlap'), 'Automation overlap badge must report measured lane count')
     }
     if (sample.use === 'workspace-decision-backlog') {
       assert(rendered.includes('Unlocks unique tasks: 4'), 'Blocked downstream tasks must not double-count shared targets')
-      assert(rendered.includes('node and table row') && !rendered.includes('downstream edges'),
-        'Decision backlog highlighting wording must match actual node + row behavior')
+      assert(rendered.includes('row and drawn node') && !rendered.includes('downstream edges'),
+        'Decision backlog highlighting wording must match actual row + drawn node behavior')
     }
     if (sample.use === 'workspace-cleanup') {
       assert(rendered.includes('~18 GB unique disk est.') && rendered.includes('3.4 GB'), 'Cleanup must separate disk GB from idle RAM GB')
@@ -296,7 +296,7 @@ test('all 14 isolated labeled fictional examples compile, label themselves as Sa
 
   const optGuide = read('intelligent-ui/references/workspace-checkup/optimization.md')
   assert(!optGuide.includes('downstream edges'), 'optimization.md must not claim selection highlights downstream edges')
-  assert(optGuide.includes('node and table row'), 'optimization.md must state selection highlights node and table row')
+  assert(optGuide.includes('row and drawn node'), 'optimization.md must state selection highlights row and drawn node')
 })
 
 test('all 14 views stay internally consistent across tables, expanded details, badges, and chart marks on complete second inputs', () => {
@@ -347,12 +347,11 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     assert(!pVis.includes('Unknown + Unknown'))
   }
 
-  // 2. workspace-workflow-hierarchy (explicit verified topology + role evidence + details)
+  // 2. workspace-workflow-hierarchy (explicit verified topology + role evidence + independent lanes/diff/sequence)
   {
     const m = mountHtml(render(load('basic:workspace-workflow-hierarchy'), {
       heading: 'Docs release hierarchy',
       gapBadge: 'Pending sign-off receipt',
-      scopeNote: 'Compare owner intent, docs coordinator plan and observed staging run',
       showTopology: 1,
       topologyLabel: 'Verified docs delegation and sign-off topology',
       topologyNodes: 'Product owner|Docs coordinator|Writer bot|Site deployer',
@@ -361,14 +360,15 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       rolesLabel: 'Observed docs roles and link evidence',
       roleColumns: 'Role|Scope|Link evidence',
       roleRows: 'Product owner|Final sign-off|Verified direct approval link;Docs coordinator|Schedules build (no sign-off)|Verified delegation to writer & deployer;Writer bot|Drafts & lints|Verified assignment;Site deployer|Stages preview|Waiting on owner sign-off receipt',
-      showDetails: 1,
+      showLanes: 1,
       lanesLabel: 'Three-perspective docs workflow comparison',
       laneColumns: 'View|Draft & lint|Sign-off & stage',
       laneRows: 'Owner intent|Writer drafts & lints|Owner sign-off then stage;Agent plan|Writer drafts & lints|Request owner sign-off;Observed run|Drafted & lint passed|Waiting on owner receipt',
-      gapRow: 3,
+      showDiff: 1,
       diffLabel: 'Docs intent versus observed differences',
       diffColumns: 'Step|Owner intent|Observed record',
       diffRows: 'Draft|Writer bot|Writer bot;Checks|Lint pass|Lint pass;Approval|Owner sign-off|Pending receipt',
+      showSequence: 1,
       handoffFold: 'Expand: Docs handoff sequence',
       handoffNodes: 'Product owner|Docs coordinator|Writer bot|Site deployer',
       handoffEdges: '1>2:Set scope;2>3:Assign docs;3>4:Hand off build;4>1:Request sign-off',
@@ -379,7 +379,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     assert(!txt.includes('Publisher agent') && !txt.includes('Auto-send'))
   }
 
-  // 3. workspace-context-audit (0 conflicts hides conflict comparison fold cleanly)
+  // 3. workspace-context-audit (0 conflicts hides conflict comparison fold cleanly; numeric appliedCount)
   {
     const m = mountHtml(render(load('basic:workspace-context-audit'), {
       heading: 'Clean repo context audit',
@@ -395,7 +395,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       readLabel: 'Read',
       readCount: 2,
       appliedLabel: 'Verified applied',
-      appliedCount: '2 verified',
+      appliedCount: 2,
       ladderSteps: 'Available on disk|Loaded in session|Read in trace|Applied in output',
       showSources: 1,
       sourcesLabel: 'Staging Markdown guides and evidence state',
@@ -593,15 +593,16 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     assert.deepEqual(rects.map(r => Number(r.attributes.width)), [180, 72, 18, 90])
   }
 
-  // 9. workspace-automation-timeline: complete staggered nightly schedule (3 charted lanes: No overlap)
+  // 9. workspace-automation-timeline: complete staggered nightly schedule (Measured lanes 3: No overlap)
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Staggered nightly schedule',
       tzBadge: 'Base TZ UTC',
-      overlapPrefix: '3 charted lanes: ',
+      overlapPrefix: 'Measured lanes ',
       overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
+      noOverlapText: 'No overlap',
       missingText: 'Unknown',
+      absentText: 'Absent',
       jobALabel: 'Backup',
       jobAStart: 0,
       jobADur: 2,
@@ -617,12 +618,11 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       showSchedule: 1,
       scheduleColumns: 'Job|Window & overlap|Last vs next',
       scheduleRows: 'Backup|00:00-02:00 UTC · None|OK (18m) · Next 00:00;Index|03:00-05:00 UTC · None|OK (22m) · Next 03:00;Digest|06:00-07:00 UTC · None|OK (5m) · Next 06:00',
-      overlapRow: 0,
       tzFold: 'Expand: UTC schedule note',
-      tzNote: 'All three charted jobs run in UTC with at least a 1-hour gap between windows.'
+      tzNote: 'All three measured jobs run in UTC with at least a 1-hour gap between windows.'
     }))
     const vis = visibleText(m)
-    assert(vis.includes('3 charted lanes: No overlap') && vis.includes('Backup') && vis.includes('Digest'))
+    assert(vis.includes('Measured lanes 3: No overlap') && vis.includes('Backup') && vis.includes('Digest'))
     assert(!vis.includes('Repo index') && !vis.includes('1 h overlap'))
   }
 
@@ -679,7 +679,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       eventsLabel: 'Fast handoff timestamps',
       eventColumns: 'Time & stage|Event & actor',
       eventRows: '10:00 · Drafting|Draft started · Author;10:20 · Queued|Review requested · Author;10:30 · Active review|Picked up · Reviewer;10:45 · Review done|Approved · Reviewer;10:50 · Confirmed|Owner confirmed · Owner',
-      stallRow: 3,
+      showSequence: 1,
       seqLabel: 'Fast handoff flow',
       seqNodes: 'Author|Queue|Reviewer|Owner',
       seqEdges: '1>2:10:20 Submit;2>3:10:30 Pick up (10m);3>1:10:45 Feedback (15m);1>4:10:50 Confirm',
@@ -737,7 +737,8 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       oldestLabel: 'Oldest wait',
       oldestWait: '3h',
       showDetails: 1,
-      focusLabel: 'Highlight decision node and row (or all)',
+      showGraph: 1,
+      focusLabel: 'Highlight decision row and graph (if shown)',
       focusOptions: 'All decisions|Approve tag',
       graphLabel: 'Single waiting decision and its 2 unlocked release tasks',
       nodes: 'Approve tag|Publish zip|Post changelog',
@@ -784,16 +785,17 @@ test('all 14 views stay internally consistent across tables, expanded details, b
   }
 })
 
-test('regression: overnight automation timeline wraps across midnight, deduplicates 3-way overlaps, and scopes to 3 charted lanes', () => {
-  // 1. Overnight wrap + 4-row schedule: 23:00 for 2h overlaps 00:00 for 1h -> 3 charted lanes: 1 h overlap + wrapped rects
+test('regression: overnight automation timeline wraps across midnight, deduplicates 3-way overlaps, and distinguishes measured, absent and unknown lanes', () => {
+  // 1. Overnight wrap + 4-row schedule: 23:00 for 2h overlaps 00:00 for 1h -> Measured lanes 3: 1 h overlap + wrapped rects
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Overnight wrap + 4-row schedule',
       tzBadge: 'Base TZ UTC',
-      overlapPrefix: '3 charted lanes: ',
+      overlapPrefix: 'Measured lanes ',
       overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
+      noOverlapText: 'No overlap',
       missingText: 'Unknown',
+      absentText: 'Absent',
       hourUnit: ' h',
       jobALabel: 'Nightly archive',
       jobAStart: 23,
@@ -809,7 +811,7 @@ test('regression: overnight automation timeline wraps across midnight, deduplica
       scheduleRows: 'Nightly archive|23:00-01:00|OK;Midnight indexer|00:00-01:00|OK;Morning digest|05:00-06:00|OK;Extra job 4|05:30-06:30|Outside 3-lane chart'
     }))
     const txt = visibleText(m)
-    assert(txt.includes('3 charted lanes: 1 h overlap'), 'Expected 3 charted lanes: 1 h overlap, got: ' + txt)
+    assert(txt.includes('Measured lanes 3: 1 h overlap'), 'Expected Measured lanes 3: 1 h overlap, got: ' + txt)
     assert(!txt.includes('No overlap'))
     const rects = descendants(m).filter(n => n.tag === 'rect')
     assert.equal(Number(rects[3].attributes.x), 12 + 23 * 14)
@@ -821,73 +823,73 @@ test('regression: overnight automation timeline wraps across midnight, deduplica
     assert.equal(Number(rects[6].attributes.width), 0)
   }
 
-  // 2. Midnight boundary touching without overlap: 22:00 for 2h + 00:00 for 2h -> 3 charted lanes: No overlap
+  // 2. Midnight boundary touching without overlap: 22:00 for 2h + 00:00 for 2h -> Measured lanes 3: No overlap
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Midnight touch check',
-      overlapPrefix: '3 charted lanes: ',
+      overlapPrefix: 'Measured lanes ',
       overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
+      noOverlapText: 'No overlap',
       hourUnit: ' h',
       jobAStart: 22, jobADur: 2,
       jobBStart: 0, jobBDur: 2,
       jobCStart: 6, jobCDur: 1
     }))
-    assert(visibleText(m).includes('3 charted lanes: No overlap'))
+    assert(visibleText(m).includes('Measured lanes 3: No overlap'))
   }
 
   // 3. 3-way simultaneous overlap: 1..3 x 3 -> 2 h unique overlap (not 6 h)
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Three-way overlap check',
-      overlapPrefix: '3 charted lanes: ',
+      overlapPrefix: 'Measured lanes ',
       overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
+      noOverlapText: 'No overlap',
       hourUnit: ' h',
       jobAStart: 1, jobADur: 2,
       jobBStart: 1, jobBDur: 2,
       jobCStart: 1, jobCDur: 2
     }))
     const txt = visibleText(m)
-    assert(txt.includes('3 charted lanes: 2 h overlap') && !txt.includes('6 h overlap'))
+    assert(txt.includes('Measured lanes 3: 2 h overlap') && !txt.includes('6 h overlap'))
   }
 
   // 4. Staggered concurrent pairs: 1..4, 2..5, 3..6 -> unique overlapped clock hours [2,5] = 3 h (NOT 5 h)
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Staggered overlap check',
-      overlapPrefix: '3 charted lanes: ',
+      overlapPrefix: 'Measured lanes ',
       overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
+      noOverlapText: 'No overlap',
       hourUnit: ' h',
       jobAStart: 1, jobADur: 3,
       jobBStart: 2, jobBDur: 3,
       jobCStart: 3, jobCDur: 3
     }))
     const txt = visibleText(m)
-    assert(txt.includes('3 charted lanes: 3 h overlap') && !txt.includes('5 h overlap'))
+    assert(txt.includes('Measured lanes 3: 3 h overlap') && !txt.includes('5 h overlap'))
   }
 
   // 5. 3-way overnight wrap: 23:00 for 3h x 3 -> 3 h unique overlap
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Three-way overnight check',
-      overlapPrefix: '3 charted lanes: ',
+      overlapPrefix: 'Measured lanes ',
       overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
+      noOverlapText: 'No overlap',
       hourUnit: ' h',
       jobAStart: 23, jobADur: 3,
       jobBStart: 23, jobBDur: 3,
       jobCStart: 23, jobCDur: 3
     }))
-    assert(visibleText(m).includes('3 charted lanes: 3 h overlap'))
+    assert(visibleText(m).includes('Measured lanes 3: 3 h overlap'))
   }
 
-  // 6. Invalid out-of-range hour input -> 3 charted lanes: Unknown + 1 / 3 Unknown, only 2 idle tracks drawn
+  // 6. Invalid out-of-range hour input -> Measured lanes 2: Unknown + 1 / 3 Unknown, only 2 idle tracks drawn
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Invalid hour input',
-      overlapPrefix: '3 charted lanes: ',
+      overlapPrefix: 'Measured lanes ',
       missingText: 'Unknown',
       jobALabel: 'Broken job',
       jobAStart: 28, jobADur: 2,
@@ -895,66 +897,86 @@ test('regression: overnight automation timeline wraps across midnight, deduplica
       jobCLabel: 'Digest', jobCStart: 5, jobCDur: 1
     }))
     const vis = visibleText(m)
-    assert(vis.includes('3 charted lanes: Unknown') && vis.includes('1 / 3 Unknown') && vis.includes('Broken job: Unknown'))
+    assert(vis.includes('Measured lanes 2: Unknown') && vis.includes('1 / 3 Unknown') && vis.includes('Broken job: Unknown'))
     assert(!vis.includes('No overlap'))
     assert.equal(descendants(m).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 2)
   }
 
-  // 7. 0, 1, 2 (no overlap), 2 (confirmed collision), real idle (0h dur), and 15-second overlaps (daytime & midnight)
+  // 7. 0, 1, 2 (no overlap), 2 (confirmed collision), explicit absent (-2), real idle (0h dur), and 15-second overlaps
   {
     // 0 known lanes: diagram hidden, 3 / 3 Unknown
     const z = mountHtml(render(load('basic:workspace-automation-timeline'), {
-      heading: 'Zero measured lanes', overlapPrefix: '3 charted lanes: ', missingText: 'Unknown'
+      heading: 'Zero measured lanes', overlapPrefix: 'Measured lanes ', missingText: 'Unknown'
     }))
-    assert(visibleText(z).includes('3 charted lanes: Unknown') && visibleText(z).includes('3 / 3 Unknown'))
-    assert.equal(descendants(z).filter(n => n.tag === 'svg' && !n.hidden && !n.closestHidden).length >= 0, true)
+    assert(visibleText(z).includes('Measured lanes 0: Unknown') && visibleText(z).includes('3 / 3 Unknown'))
     assert.equal(descendants(z).filter(n => n.className === 'show')[3].hidden, true, 'Diagram must stay hidden when 0 lanes are measured')
 
     // 1 known lane: ONLY 1 idle track (width=336), lanes B & C explicitly marked Unknown (never idle)
     const one = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'One measured lane', tzBadge: 'Base TZ UTC',
-      overlapPrefix: '3 charted lanes: ', overlapSuffix: ' overlap', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown',
+      overlapPrefix: 'Measured lanes ', overlapSuffix: ' overlap', noOverlapText: 'No overlap', missingText: 'Unknown',
       jobALabel: 'Archive', jobAStart: 23, jobADur: 2,
       jobBLabel: 'Index', jobCLabel: 'Digest'
     }))
     const oneVis = visibleText(one)
-    assert(oneVis.includes('3 charted lanes: Unknown') && oneVis.includes('2 / 3 Unknown') && oneVis.includes('Index: Unknown') && oneVis.includes('Digest: Unknown'))
+    assert(oneVis.includes('Measured lanes 1: Unknown') && oneVis.includes('2 / 3 Unknown') && oneVis.includes('Index: Unknown') && oneVis.includes('Digest: Unknown'))
     assert(!oneVis.includes('No overlap'))
     assert.equal(descendants(one).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 1, 'Only the 1 measured lane may draw an idle track')
 
     // 2 known lanes with NO overlap + 1 unmeasured -> overall outcome stays Unknown (never No overlap)
     const twoClean = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Two non-overlapping lanes + 1 unknown',
-      overlapPrefix: '3 charted lanes: ', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown',
+      overlapPrefix: 'Measured lanes ', noOverlapText: 'No overlap', missingText: 'Unknown',
       jobALabel: 'Backup', jobAStart: 1, jobADur: 1,
       jobBLabel: 'Scan', jobBStart: 4, jobBDur: 1,
       jobCLabel: 'Digest'
     }))
     const tcVis = visibleText(twoClean)
-    assert(tcVis.includes('3 charted lanes: Unknown') && tcVis.includes('1 / 3 Unknown') && tcVis.includes('Digest: Unknown') && !tcVis.includes('No overlap'))
+    assert(tcVis.includes('Measured lanes 2: Unknown') && tcVis.includes('1 / 3 Unknown') && tcVis.includes('Digest: Unknown') && !tcVis.includes('No overlap'))
     assert.equal(descendants(twoClean).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 2)
 
-    // 2 known lanes WITH confirmed 1 h collision + 1 unmeasured -> reports confirmed collision AND 1 / 3 Unknown!
+    // 2 known lanes WITH confirmed 1 h collision + 1 unmeasured -> reports Measured lanes 2: 1 h overlap AND 1 / 3 Unknown!
     const twoHit = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Two colliding lanes + 1 unknown',
-      overlapPrefix: '3 charted lanes: ', overlapSuffix: ' overlap', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown', hourUnit: ' h',
+      overlapPrefix: 'Measured lanes ', overlapSuffix: ' overlap', noOverlapText: 'No overlap', missingText: 'Unknown', hourUnit: ' h',
       jobALabel: 'Index', jobAStart: 1, jobADur: 2,
       jobBLabel: 'Scan', jobBStart: 2, jobBDur: 2,
       jobCLabel: 'Digest'
     }))
     const thVis = visibleText(twoHit)
-    assert(thVis.includes('3 charted lanes: 1 h overlap') && thVis.includes('1 / 3 Unknown') && thVis.includes('Digest: Unknown'))
-    assert(!thVis.includes('No overlap'))
+    assert(thVis.includes('Measured lanes 2: 1 h overlap') && thVis.includes('1 / 3 Unknown') && thVis.includes('Digest: Unknown'))
+    assert(!thVis.includes('3 charted lanes') && !thVis.includes('No overlap'))
+
+    // 2 known non-overlapping lanes + 1 explicitly absent slot (-2) -> Measured lanes 2: No overlap, ZERO Unknown badge, 2 idle tracks
+    const twoAbsent = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Two scheduled jobs + absent slot',
+      overlapPrefix: 'Measured lanes ', noOverlapText: 'No overlap', missingText: 'Unknown', absentText: 'Absent',
+      jobALabel: 'Backup', jobAStart: 1, jobADur: 1,
+      jobBLabel: 'Scan', jobBStart: 4, jobBDur: 1,
+      jobCLabel: 'Slot 3', jobCStart: -2, jobCDur: 0
+    }))
+    const taVis = visibleText(twoAbsent)
+    assert(taVis.includes('Measured lanes 2: No overlap') && taVis.includes('Slot 3: Absent') && !taVis.includes('1 / 3 Unknown'))
+    assert.equal(descendants(twoAbsent).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 2)
+
+    // 0 scheduled jobs (all 3 slots explicitly absent -2) -> Measured lanes 0: No overlap, ZERO Unknown badge
+    const allAbsent = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'All slots absent',
+      overlapPrefix: 'Measured lanes ', noOverlapText: 'No overlap', missingText: 'Unknown', absentText: 'Absent',
+      jobAStart: -2, jobBStart: -2, jobCStart: -2
+    }))
+    const aaVis = visibleText(allAbsent)
+    assert(aaVis.includes('Measured lanes 0: No overlap') && !aaVis.includes('3 / 3 Unknown'))
 
     // Real measured idle lane (dur=0) alongside 2 non-overlapping jobs -> all 3 idle tracks drawn, No overlap
     const realIdle = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Real measured idle lane',
-      overlapPrefix: '3 charted lanes: ', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown',
+      overlapPrefix: 'Measured lanes ', noOverlapText: 'No overlap', missingText: 'Unknown',
       jobALabel: 'Idle job', jobAStart: 1, jobADur: 0,
       jobBLabel: 'Index', jobBStart: 3, jobBDur: 2,
       jobCLabel: 'Digest', jobCStart: 6, jobCDur: 1
     }))
-    assert(visibleText(realIdle).includes('3 charted lanes: No overlap') && !visibleText(realIdle).includes('Unknown'))
+    assert(visibleText(realIdle).includes('Measured lanes 3: No overlap') && !visibleText(realIdle).includes('Unknown'))
     assert.equal(descendants(realIdle).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 3)
 
     // 15-second overlap (daytime AND across midnight) -> <0.01 h overlap, NEVER No overlap or 0 h
@@ -963,21 +985,21 @@ test('regression: overnight automation timeline wraps across midnight, deduplica
       ['15s midnight', { jobAStart: 23, jobADur: 1 + 15 / 3600, jobBStart: 0, jobBDur: 1, jobCStart: 5, jobCDur: 1 }]
     ]) {
       const m15 = mountHtml(render(load('basic:workspace-automation-timeline'), {
-        heading: lbl, overlapPrefix: '3 charted lanes: ', overlapSuffix: ' overlap', noOverlapText: '3 charted lanes: No overlap', hourUnit: ' h',
+        heading: lbl, overlapPrefix: 'Measured lanes ', overlapSuffix: ' overlap', noOverlapText: 'No overlap', hourUnit: ' h',
         ...params
       }))
       const v15 = visibleText(m15)
-      assert(v15.includes('3 charted lanes: <0.01 h overlap'), `${lbl} must display <0.01 h overlap, got: ${v15}`)
+      assert(v15.includes('Measured lanes 3: <0.01 h overlap'), `${lbl} must display Measured lanes 3: <0.01 h overlap, got: ${v15}`)
       assert(!v15.includes('No overlap') && !v15.includes('0 h overlap'), `${lbl} must stay distinct from zero`)
     }
   }
 })
 
-test('regression: decision backlog supports 1 real decision without filler, 0 decisions empty queue, and accurate node+row wording', () => {
-  // 1-decision queue: option 0 is All decisions (no row highlighted), option 1 highlights row 1
+test('regression: decision backlog supports 1 real decision with or without links, unknown totals, 0 decisions empty queue, and zero placeholders', () => {
+  // 1a. 1-decision queue WITH verified links (showDetails=1, showGraph=1)
   {
     const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
-      heading: 'One waiting decision',
+      heading: 'One waiting decision with links',
       waitingSuffix: ' waiting on owner',
       unlockPrefix: 'Unlocks unique tasks: ',
       clearBadge: 'No waiting decisions',
@@ -985,11 +1007,16 @@ test('regression: decision backlog supports 1 real decision without filler, 0 de
       blockedCount: 2,
       oldestWait: '3h',
       showDetails: 1,
+      showGraph: 1,
       focusOptions: 'All decisions|Approve tag',
       nodes: 'Approve tag|Publish zip|Post changelog',
       edges: '1>2:Allows zip;1>3:Allows notes',
       backlogRows: 'Approve tag|3h · Owner|Publish zip, changelog|Waiting'
     }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false, 'Choice visible')
+    assert.equal(shows[1].hidden, false, 'Graph visible when showGraph=1')
+    assert.equal(shows[2].hidden, false, 'Table visible when showDetails=1')
     const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
     assert.equal(btns.length, 2)
     assert.equal(btns[0].textContent, 'All decisions')
@@ -1001,7 +1028,50 @@ test('regression: decision backlog supports 1 real decision without filler, 0 de
     assert.equal(rows[0].classList.has('selected'), true)
   }
 
-  // 0-decision empty queue: Choice, Graph and Table stay hidden, explicit empty state visible
+  // 1b. 1-decision queue with ZERO / UNKNOWN downstream links (showDetails=1, showGraph=0): selector + row work, NO placeholder graph
+  {
+    const m = mountHtml(renderCompiled(compile(load('basic:workspace-decision-backlog'), {
+      heading: 'Single decision without links',
+      waitingCount: 1,
+      blockedCount: 0,
+      oldestWait: '2h',
+      showDetails: 1,
+      focusOptions: 'All decisions|Approve policy',
+      backlogRows: 'Approve policy|2h · Owner|None verified|Waiting'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false, 'Choice selector must remain usable without graph')
+    assert.equal(shows[1].hidden, true, 'Graph must stay hidden when showGraph=0')
+    assert.equal(shows[2].hidden, false, 'Real backlog row must be visible')
+    const vis = visibleText(m)
+    assert(vis.includes('Approve policy') && vis.includes('None verified') && vis.includes('Unlocks unique tasks: 0'))
+    assert(!vis.includes('Decision A') && !vis.includes('Task A') && !vis.includes('→'), 'Must not leak placeholder graph edge: ' + vis)
+    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
+    btns[1].click()
+    assert.equal(rows[0].classList.has('selected'), true, 'Selector must highlight real row even when graph is hidden')
+  }
+
+  // 1c. Known backlog row when total waitingCount is unknown (-1): independent evidence stays visible
+  {
+    const m = mountHtml(renderCompiled(compile(load('basic:workspace-decision-backlog'), {
+      heading: 'Partial queue with unknown total',
+      waitingCount: -1,
+      blockedCount: -1,
+      oldestWait: 'Unknown',
+      showDetails: 1,
+      focusOptions: 'All decisions|Confirm retention',
+      backlogRows: 'Confirm retention|Unknown · Owner|Unknown|Waiting'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false)
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, false)
+    const vis = visibleText(m)
+    assert(vis.includes('Waiting decisions: Unknown') && vis.includes('Confirm retention') && !vis.includes('Decision A'))
+  }
+
+  // 2. 0-decision empty queue (even if showDetails/showGraph passed): Choice, Graph and Table stay hidden, explicit empty state visible
   {
     const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
       heading: 'Empty decision queue',
@@ -1014,12 +1084,16 @@ test('regression: decision backlog supports 1 real decision without filler, 0 de
       blockedCount: 0,
       oldestLabel: 'Oldest wait',
       oldestWait: 'None',
+      showDetails: 1,
+      showGraph: 1,
       emptyNote: 'No decisions are waiting on the owner right now.'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows.length, 2)
-    assert.equal(shows[0].hidden, true, 'Choice/Graph/Table wrapper must be hidden when waitingCount is 0')
-    assert.equal(shows[1].hidden, false, 'Empty-queue notice must be visible when waitingCount is 0')
+    assert.equal(shows.length, 4)
+    assert.equal(shows[0].hidden, true, 'Choice hidden when waitingCount is 0')
+    assert.equal(shows[1].hidden, true, 'Graph hidden when waitingCount is 0')
+    assert.equal(shows[2].hidden, true, 'Table hidden when waitingCount is 0')
+    assert.equal(shows[3].hidden, false, 'Empty-queue notice must be visible when waitingCount is 0')
     const vis = visibleText(m)
     assert(vis.includes('0 waiting on owner') && vis.includes('No waiting decisions') && vis.includes('No decisions are waiting on the owner right now.'))
     assert(!vis.includes('确认发布范围') && !vis.includes('Approve scope'))
@@ -1108,14 +1182,15 @@ test('regression: completion evidence drives each stage independently across gap
   }
 })
 
-test('regression: run diff handles default unknown, mixed missing rows, unknown baseline, and zero verified rows without filler', () => {
+test('regression: run diff handles default unknown, partial tallies in both directions, mixed missing rows, unknown baseline, and zero verified rows without filler', () => {
+  // Show order in workspace-run-diff: [0..5] badge shows, [6] Comparison, [7] noVerifiedNote Box, [8] missing Table
   // 1. Default report (all -1, showDetails=0): Comparison & unknown table hidden, no-verified box visible
   {
     const m = mountHtml(render(load('basic:workspace-run-diff')))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[1].hidden, true, 'Comparison must be hidden by default')
-    assert.equal(shows[2].hidden, false, 'No-verified box visible by default')
-    assert.equal(shows[3].hidden, true, 'Unknown table hidden when showDetails=0')
+    assert.equal(shows[6].hidden, true, 'Comparison must be hidden by default')
+    assert.equal(shows[7].hidden, false, 'No-verified box visible by default')
+    assert.equal(shows[8].hidden, true, 'Unknown table hidden when showDetails=0')
   }
 
   // 2. Mixed missing snapshots (1 changed, 2 unchanged, 2 missing, showDetails=1): 3 verified pairs + 2 unknown rows
@@ -1136,10 +1211,10 @@ test('regression: run diff handles default unknown, mixed missing rows, unknown 
       missingRows: 'Permissions · Unknown|No previous permission snapshot;Instructions · Unknown|Current load trace missing'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[1].hidden, false)
-    assert.equal(shows[2].hidden, true)
-    assert.equal(shows[3].hidden, false)
-    const pairs = descendants(shows[1]).filter(n => n.className.split(' ').includes('pair'))
+    assert.equal(shows[6].hidden, false)
+    assert.equal(shows[7].hidden, true)
+    assert.equal(shows[8].hidden, false)
+    const pairs = descendants(shows[6]).filter(n => n.className.split(' ').includes('pair'))
     assert.equal(pairs.length, 3, 'Comparison must only contain the 3 verified dimensions')
     const vis = visibleText(m)
     assert(vis.includes('Changed 1 / 3') && vis.includes('Permissions · Unknown') && vis.includes('Instructions · Unknown') && vis.includes('2 unknown snapshots'))
@@ -1166,9 +1241,9 @@ test('regression: run diff handles default unknown, mixed missing rows, unknown 
       missingRows: 'Model · Unknown|No baseline snapshot;Instructions · Unknown|No baseline snapshot;Tools · Unknown|No baseline snapshot;Permissions · Unknown|No baseline snapshot;Input · Unknown|No baseline snapshot'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[1].hidden, true)
-    assert.equal(shows[2].hidden, false)
-    assert.equal(shows[3].hidden, false)
+    assert.equal(shows[6].hidden, true)
+    assert.equal(shows[7].hidden, false)
+    assert.equal(shows[8].hidden, false)
     const vis = visibleText(m)
     assert(vis.includes('No verified baseline · All unknown') && vis.includes('5 unknown snapshots') && vis.includes('Dimensions checked 5') && vis.includes('Model · Unknown') && !vis.includes('Changed '))
   }
@@ -1185,15 +1260,88 @@ test('regression: run diff handles default unknown, mixed missing rows, unknown 
       noVerifiedNote: 'No snapshots were recorded for either run.'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[1].hidden, true)
-    assert.equal(shows[2].hidden, false)
-    assert.equal(shows[3].hidden, true)
+    assert.equal(shows[6].hidden, true)
+    assert.equal(shows[7].hidden, false)
+    assert.equal(shows[8].hidden, true)
     assert(visibleText(m).includes('No snapshots were recorded for either run.'))
+  }
+
+  // 5. Partial tallies: unchangedCount=1 with changedCount=-1 -> keeps Unchanged: 1 and paired row visible, NEVER claims all unknown
+  {
+    const m = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
+      heading: 'Partial unchanged tally',
+      unchangedCount: 1,
+      showDetails: 1,
+      comparisonRows: 'Model|Same model|Same model'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[6].hidden, false, 'Paired comparison must stay visible when unchangedCount=1')
+    assert.equal(shows[7].hidden, true, 'No-verified box must stay hidden when unchangedCount=1')
+    const vis = visibleText(m)
+    assert(vis.includes('Unchanged: 1') && vis.includes('Differences found: Unknown') && vis.includes('Dimensions checked Unknown') && vis.includes('Same model'))
+    assert(!vis.includes('No verified baseline') && !vis.includes('All unknown'), 'Partial tally must not force all-unknown claim: ' + vis)
+  }
+
+  // 6. Reverse partial tally: changedCount=2 with unchangedCount=-1 -> keeps 2 diffs and paired rows visible, Unchanged stays Unknown
+  {
+    const m = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
+      heading: 'Partial changed tally',
+      changedCount: 2,
+      showDetails: 1,
+      comparisonRows: 'Tools|v1|v2;Permissions|RW|RO'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[6].hidden, false)
+    assert.equal(shows[7].hidden, true)
+    const vis = visibleText(m)
+    assert(vis.includes('2 diffs · Cause uninferred') && vis.includes('Unchanged: Unknown') && vis.includes('Dimensions checked Unknown') && vis.includes('Permissions'))
+    assert(!vis.includes('No verified baseline') && !vis.includes('All unknown'))
+  }
+
+  // 7. Partial zero-changed (changed=0, unchanged=-1) and partial missing-only (changed=-1, unchanged=-1, missing=2)
+  {
+    const zc = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
+      heading: 'Zero changed, unknown unchanged',
+      changedCount: 0
+    }, false, translateAst)))
+    const zcVis = visibleText(zc)
+    assert(zcVis.includes('0 diffs · Cause uninferred') && zcVis.includes('Unchanged: Unknown') && !zcVis.includes('No verified baseline'))
+
+    const mo = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
+      heading: 'Missing only',
+      missingCount: 2,
+      showDetails: 1,
+      missingRows: 'Model · Unknown|Missing baseline;Tools · Unknown|Missing current'
+    }, false, translateAst)))
+    const moShows = descendants(mo).filter(n => n.className === 'show')
+    assert.equal(moShows[6].hidden, true, 'No placeholder comparison rows when neither changed nor unchanged > 0')
+    assert.equal(moShows[8].hidden, false, 'Missing table visible')
+    const moVis = visibleText(mo)
+    assert(moVis.includes('2 unknown snapshots') && moVis.includes('Model · Unknown') && !moVis.includes('No verified baseline'))
+  }
+
+  // 8. Mixed partial: unchanged=1, changed=-1, missing=2 -> BOTH paired comparison AND missing table visible, Checked Unknown
+  {
+    const mx = mountHtml(renderCompiled(compile(load('basic:workspace-run-diff'), {
+      heading: 'Mixed partial diff',
+      unchangedCount: 1,
+      missingCount: 2,
+      showDetails: 1,
+      comparisonRows: 'Model|Same|Same',
+      missingRows: 'Tools · Unknown|No log;Permissions · Unknown|No log'
+    }, false, translateAst)))
+    const mxShows = descendants(mx).filter(n => n.className === 'show')
+    assert.equal(mxShows[6].hidden, false)
+    assert.equal(mxShows[7].hidden, true)
+    assert.equal(mxShows[8].hidden, false)
+    const mxVis = visibleText(mx)
+    assert(mxVis.includes('Unchanged: 1') && mxVis.includes('2 unknown snapshots') && mxVis.includes('Dimensions checked Unknown') && mxVis.includes('Same') && mxVis.includes('Tools · Unknown'))
+    assert(!mxVis.includes('No verified baseline'))
   }
 })
 
-test('regression: handoff delays handles pending/partial EN and ZH reports and 8/190/12/6 collisions without leaking sample receipts', () => {
-  // 1. Pending handoff with real event log: 8 min draft completed, pickup/review/confirm pending (-1)
+test('regression: handoff delays handles pending/partial EN and ZH reports, independent event table vs sequence, and 8/190/12/6 collisions', () => {
+  // 1. Pending handoff with real event log AND verified sequence: 8 min draft completed, pickup/review/confirm pending (-1)
   {
     const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
       heading: 'Pending pickup handoff',
@@ -1208,7 +1356,7 @@ test('regression: handoff delays handles pending/partial EN and ZH reports and 8
       eventsLabel: 'Handoff timestamps',
       eventColumns: 'Time & stage|Event & actor',
       eventRows: '09:00 · Drafting|Draft started · Author agent;09:08 · Awaiting pickup|Review requested · Author agent;Unknown · Pending|Pickup receipt · Reviewer agent',
-      stallRow: 2,
+      showSequence: 1,
       seqLabel: 'Pending handoff flow',
       seqNodes: 'Author agent|Queue|Reviewer agent|Owner',
       seqEdges: '1>2:09:08 Review requested;2>3:Awaiting pickup (unknown)',
@@ -1219,9 +1367,25 @@ test('regression: handoff delays handles pending/partial EN and ZH reports and 8
     assert.equal(shows[1].hidden, false, 'Pending box visible')
     assert.equal(shows[2].hidden, true, 'Ratio note hidden while pending')
     assert.equal(shows[3].hidden, false, 'Caller-supplied event log visible when showEvents=1')
+    assert.equal(shows[4].hidden, false, 'Sequence visible when showSequence=1')
     const vis = visibleText(m)
     assert(vis.includes('Handoff pending · Total unknown') && vis.includes('3 / 4 Unknown') && vis.includes('Drafting effort 8 min') && vis.includes('Queue wait (to pickup) Unknown') && vis.includes('09:08 · Awaiting pickup'))
     assert(!vis.includes('min end-to-end') && !vis.includes('190') && !vis.includes('12:18'))
+  }
+
+  // 1b. Event list ONLY (showEvents=1, showSequence=0): renders table with ZERO sequence fold or placeholder roles
+  {
+    const m = mountHtml(renderCompiled(compile(load('basic:workspace-handoff-delays'), {
+      heading: 'Events without sequence',
+      draftMin: 10, queueMin: 20, reviewMin: 5, confirmMin: 2,
+      showEvents: 1,
+      eventRows: '09:00|Draft started;09:10|Queued for review'
+    }, false, translateAst)))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[3].hidden, false, 'Event table must render when showEvents=1')
+    assert.equal(shows[4].hidden, true, 'Sequence fold must stay hidden when showSequence=0')
+    const vis = visibleText(m)
+    assert(vis.includes('Draft started') && !vis.includes('Unspecified role A') && !vis.includes('Handoff request and receipt flow'))
   }
 
   // 2. Partial (8/45/-1/-1) WITHOUT events in BOTH EN and ZH -> never leaks 190m or 12:18/12:30/12:36
@@ -1246,6 +1410,7 @@ test('regression: handoff delays handles pending/partial EN and ZH reports and 8
     assert.equal(shows[1].hidden, false, label)
     assert.equal(shows[2].hidden, true, label)
     assert.equal(shows[3].hidden, true, label)
+    assert.equal(shows[4].hidden, true, label)
     const vis = visibleText(m)
     for (const s of mustHave) assert(vis.includes(s), label + ' missing: ' + s)
     for (const forbidden of ['190', '12:18', '12:30', '12:36', '216', '53 min', '85%']) {
@@ -1253,20 +1418,18 @@ test('regression: handoff delays handles pending/partial EN and ZH reports and 8
     }
   }
 
-  // 3. Partial (8/45/-1/-1) WITH caller-supplied events in ZH -> shows 09:53, never 190/12:18
+  // 3. Partial (8/45/-1/-1) WITH caller-supplied events (no sequence) in ZH -> shows 09:53, never 190/12:18
   {
     const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
       heading: '交接等待分析（评审中实测）',
       draftMin: 8, queueMin: 45, reviewMin: -1, confirmMin: -1,
       showEvents: 1,
       eventRows: '09:00 · 起草执行|开始准备草稿 · 作者 Agent;09:08 · 进入队列|发送评审请求 · 作者 Agent;09:53 · 已接手（等 45m）|评审者接手 · 评审 Agent;未知 · 进行中|返回意见 · 评审 Agent',
-      stallRow: 3,
-      seqEdges: '1>2:09:08 提交评审;2>3:09:53 接手（等 45m）;3>1:评审进行中（未知）',
       takeaway: '起草耗时 8 分钟、等待接手 45 分钟；实际评审与结果确认尚无回执，总耗时与等待占比保持未知。'
     }))
     const vis = visibleText(m)
     assert(vis.includes('09:53 · 已接手（等 45m）') && vis.includes('等待接手 45 分钟'))
-    for (const forbidden of ['190', '12:18', '12:30', '12:36', '216', '53 min', '85%']) assert(!vis.includes(forbidden))
+    for (const forbidden of ['190', '12:18', '12:30', '12:36', '216', '53 min', '85%', '未提供角色 A']) assert(!vis.includes(forbidden))
   }
 
   // 4. All four timestamps missing (-1, -1, -1, -1)
@@ -1832,30 +1995,33 @@ test('edge cases: escaping, zero denominators, long permission labels, duplicate
     showTopology: 1,
     topologyNodes: 'Owner (Primary)|Release Lead (Coord)|Reviewer Agent (A)|Reviewer Agent (B)',
     topologyEdges: '1>2:Scope;2>3:Assign first review;2>4:Assign second review',
-    showDetails: 1,
+    showSequence: 1,
     handoffNodes: 'Owner|Release Lead|Reviewer Agent (A)|Reviewer Agent (B)',
     handoffEdges: '1>2:Scope;2>3:Assign draft;3>4:Second review;4>1:No receipt'
   }))
   assert(allText(dupActors).includes('Reviewer Agent (A)') && allText(dupActors).includes('Reviewer Agent (B)'))
 
-  // 5. Conflicting rules and 5-state ambiguous evidence in context audit
+  // 5. Conflicting rules, 5-state ambiguous evidence, and numeric appliedCount in context audit
   const conflict = mountHtml(render(load('basic:workspace-context-audit'), {
     heading: 'Conflicting rules and unknown load state',
-    conflictCount: 1, unverifiedCount: 1, showSources: 1,
+    conflictCount: 1, unverifiedCount: 1, appliedCount: 0, showSources: 1,
     sourceRows: 'Org Policy (Org P1) · Loaded|Block send;Repo Guide (Repo P1) · Read|Auto send (tie);Shadow Copy (Dir P2) · Duplicate|Old copy;Task Brief (Task P1) · Unknown|No receipt;Stale Doc (Repo P3) · Available|Never loaded'
   }))
   const conflictText = visibleText(conflict)
   for (const state of ['Loaded', 'Read', 'Duplicate', 'Unknown', 'Available']) {
     assert(conflictText.includes(state), 'Missing evidence state: ' + state)
   }
+  assert.throws(() => compile(load('basic:workspace-context-audit'), { appliedCount: '0 (unknown)' }), /Invalid parameter appliedCount/)
+  const unkApplied = mountHtml(renderCompiled(compile(load('basic:workspace-context-audit'), { appliedCount: -1 }, false, translateAst)))
+  assert(visibleText(unkApplied).includes('Verified applied Unknown'))
 })
 
-test('regression: workflow hierarchy gates topology on verified links and never invents roles or reporting lines', () => {
+test('regression: workflow hierarchy gates topology, roles, lanes, diff and sequence independently without inventing roles or links', () => {
   const src = load('basic:workspace-workflow-hierarchy')
 
-  // Removed hardcoded 4-role params must be rejected cleanly
-  for (const legacy of ['ownerLabel', 'leadLabel', 'workerALabel', 'workerBLabel', 'hierarchyLabel']) {
-    assert.throws(() => compile(src, {[legacy]: 'x'}), new RegExp('Unknown parameter ' + legacy))
+  // Removed hardcoded 4-role and coupled showDetails params must be rejected cleanly
+  for (const legacy of ['ownerLabel', 'leadLabel', 'workerALabel', 'workerBLabel', 'hierarchyLabel', 'showDetails']) {
+    assert.throws(() => compile(src, {[legacy]: legacy === 'showDetails' ? 1 : 'x'}), new RegExp('Unknown parameter ' + legacy))
   }
   // Invalid edge reference must fail compilation rather than inventing defaults
   assert.throws(() => compile(src, {
@@ -1864,14 +2030,18 @@ test('regression: workflow hierarchy gates topology on verified links and never 
     topologyEdges: '1>3:Invalid target'
   }), /1-based edges/)
 
-  // 1. Empty report (EN and ZH): zero invented org chart, zero coordinator/workers
+  // 1. Empty report (EN and ZH): zero invented org chart, zero coordinator/workers, all 5 optional sections hidden
   for (const [lang, html] of [['EN', renderCompiled(compile(src, {}, false, translateAst))], ['ZH', render(src)]]) {
     const m = mountHtml(html)
     const vis = visibleText(m)
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, `${lang} Graph must stay hidden when showTopology=0`)
-    assert.equal(shows[1].hidden, true, `${lang} Role evidence table must stay hidden when showRoles=0`)
-    assert.equal(shows[3].hidden, false, `${lang} Empty no-links box must be visible`)
+    assert.equal(shows[0].hidden, true, `${lang} Graph hidden`)
+    assert.equal(shows[1].hidden, true, `${lang} Roles table hidden`)
+    assert.equal(shows[2].hidden, true, `${lang} Inline note hidden when empty`)
+    assert.equal(shows[3].hidden, false, `${lang} Empty no-links box visible`)
+    assert.equal(shows[5].hidden, true, `${lang} Lanes table hidden`)
+    assert.equal(shows[6].hidden, true, `${lang} Diff comparison hidden`)
+    assert.equal(shows[7].hidden, true, `${lang} Sequence fold hidden`)
     assert.equal(descendants(m).filter(n => n.className.includes('network')).length, 0, `${lang} Must not render hardcoded Network`)
     assert(!vis.includes('Coordinator') && !vis.includes('Worker A') && !vis.includes('Worker B') && !vis.includes('协调角色') && !vis.includes('执行角色'), `${lang} Default must not invent roles: ${vis}`)
     assert(vis.includes(lang === 'EN' ? 'no organization chart' : '不绘制组织结构图'), `${lang} Must explain no org chart drawn`)
@@ -1919,7 +2089,7 @@ test('regression: workflow hierarchy gates topology on verified links and never 
     assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 10)
   }
 
-  // 4. Roles supplied WITHOUT verified links (including inconsistent or single-role evidence): table only, NO diagram
+  // 4. Roles supplied WITHOUT verified links (including inconsistent or single-role evidence): table only, NO diagram or sequence
   {
     const m = mountHtml(renderCompiled(compile(src, {
       heading: 'Roles observed, links unverified',
@@ -1931,9 +2101,12 @@ test('regression: workflow hierarchy gates topology on verified links and never 
       roleRows: 'Owner|Stated approver|No verified handoff receipt;Build worker|Runs tests|Conflicting docs: link unverified;Audit bot|Reads logs|Unlinked (unknown)'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, 'Graph must stay hidden when links are missing/conflicting')
-    assert.equal(shows[1].hidden, false, 'Roles evidence table must be visible')
-    assert.equal(shows[2].hidden, false, 'No-links note must accompany unlinked role table')
+    assert.equal(shows[0].hidden, true, 'Graph hidden')
+    assert.equal(shows[1].hidden, false, 'Roles table visible')
+    assert.equal(shows[2].hidden, false, 'No-links note visible')
+    assert.equal(shows[5].hidden, true, 'Lanes hidden')
+    assert.equal(shows[6].hidden, true, 'Diff hidden')
+    assert.equal(shows[7].hidden, true, 'Sequence hidden')
     const vis = visibleText(m)
     assert(vis.includes('Conflicting docs: link unverified') && vis.includes('Unlinked (unknown)') && vis.includes('no organization chart'))
   }
@@ -1955,6 +2128,36 @@ test('regression: workflow hierarchy gates topology on verified links and never 
     assert.equal(descendants(graphSvg).filter(n => n.tag === 'rect').length, 3, 'All 3 roles rendered')
     assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 2, 'Only the 1 verified edge drawn; 3rd node stays disconnected')
     assert(visibleText(m).includes('Reviewer (unlinked)') && visibleText(m).includes('No verified reporting link (unknown)'))
+  }
+
+  // 6. One-optional-section-at-a-time isolation: lanes-only, diff-only, lanes+diff WITHOUT sequence (zero placeholder sequence!)
+  {
+    const lanesDiff = mountHtml(renderCompiled(compile(src, {
+      heading: 'Intent and diff without sequence',
+      showLanes: 1,
+      laneRows: 'Owner intent|Draft & check|Owner OK;Observed run|Drafted|No receipt',
+      showDiff: 1,
+      diffRows: 'Approval|Owner OK|No receipt'
+    }, false, translateAst)))
+    const shows = descendants(lanesDiff).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, 'Topology hidden')
+    assert.equal(shows[1].hidden, true, 'Roles hidden')
+    assert.equal(shows[5].hidden, false, 'Lanes visible')
+    assert.equal(shows[6].hidden, false, 'Diff visible')
+    assert.equal(shows[7].hidden, true, 'Sequence MUST stay hidden when showSequence=0')
+    const vis = visibleText(lanesDiff)
+    assert(vis.includes('Owner intent') && vis.includes('Changed 1 / 1') && !vis.includes('Unspecified role A') && !vis.includes('Handoff and approval sequence'))
+
+    const diffOnly = mountHtml(renderCompiled(compile(src, {
+      heading: 'Diff only',
+      showDiff: 1,
+      diffRows: 'Send|Wait for OK|Sent directly'
+    }, false, translateAst)))
+    const dShows = descendants(diffOnly).filter(n => n.className === 'show')
+    assert.equal(dShows[5].hidden, true, 'Lanes hidden when only showDiff=1')
+    assert.equal(dShows[6].hidden, false, 'Diff visible when showDiff=1')
+    assert.equal(dShows[7].hidden, true, 'Sequence hidden when only showDiff=1')
+    assert(!visibleText(diffOnly).includes('Unspecified role A'))
   }
 })
 
@@ -1978,12 +2181,12 @@ test('regression: automation timeline normalizes measured schedules to 1-second 
     }
     const enM = mountHtml(renderCompiled(compile(src, params, false, translateAst)))
     const enVis = visibleText(enM)
-    assert(enVis.includes('3 charted lanes: No overlap'), `EN perm ${i}${j}${k} false overlap: ${enVis}`)
+    assert(enVis.includes('Measured lanes 3: No overlap'), `EN perm ${i}${j}${k} false overlap: ${enVis}`)
     assert(!enVis.includes('<0.01 h overlap'), `EN perm ${i}${j}${k} must not report <0.01 h overlap`)
 
     const zhM = mountHtml(render(src, params))
     const zhVis = visibleText(zhM)
-    assert(zhVis.includes('已绘 3 轨：无重叠'), `ZH perm ${i}${j}${k} false overlap: ${zhVis}`)
+    assert(zhVis.includes('实测轨道 3: 无重叠'), `ZH perm ${i}${j}${k} false overlap: ${zhVis}`)
     assert(!zhVis.includes('<0.01 小时 重叠'))
 
     if (i === 0 && j === 1 && k === 2) {
@@ -2011,15 +2214,15 @@ test('regression: automation timeline normalizes measured schedules to 1-second 
     const enVis = visibleText(mountHtml(renderCompiled(compile(src, { heading: label, ...params }, false, translateAst))))
     const zhVis = visibleText(mountHtml(render(src, { heading: label, ...params })))
     if (expectOverlap) {
-      assert(enVis.includes('3 charted lanes: <0.01 h overlap'), `${label} (EN) expected <0.01 h overlap, got: ${enVis}`)
-      assert(zhVis.includes('已绘 3 轨：<0.01 小时 重叠'), `${label} (ZH) expected <0.01 小时 重叠, got: ${zhVis}`)
+      assert(enVis.includes('Measured lanes 3: <0.01 h overlap'), `${label} (EN) expected Measured lanes 3: <0.01 h overlap, got: ${enVis}`)
+      assert(zhVis.includes('实测轨道 3: <0.01 小时 重叠'), `${label} (ZH) expected 实测轨道 3: <0.01 小时 重叠, got: ${zhVis}`)
     } else {
-      assert(enVis.includes('3 charted lanes: No overlap'), `${label} (EN) expected No overlap, got: ${enVis}`)
-      assert(zhVis.includes('已绘 3 轨：无重叠'), `${label} (ZH) expected 无重叠, got: ${zhVis}`)
+      assert(enVis.includes('Measured lanes 3: No overlap'), `${label} (EN) expected Measured lanes 3: No overlap, got: ${enVis}`)
+      assert(zhVis.includes('实测轨道 3: 无重叠'), `${label} (ZH) expected 实测轨道 3: 无重叠, got: ${zhVis}`)
     }
   }
 
-  // 3. Partial lanes: 2 measured lanes with 1s overlap + 1 unknown -> reports <0.01 h overlap AND 1 / 3 Unknown
+  // 3. Partial lanes: 2 measured lanes with 1s overlap + 1 unknown -> reports Measured lanes 2: <0.01 h overlap AND 1 / 3 Unknown
   {
     const m = mountHtml(renderCompiled(compile(src, {
       heading: 'Partial 1s collision',
@@ -2028,7 +2231,38 @@ test('regression: automation timeline normalizes measured schedules to 1-second 
       jobCLabel: 'Digest'
     }, false, translateAst)))
     const vis = visibleText(m)
-    assert(vis.includes('3 charted lanes: <0.01 h overlap') && vis.includes('1 / 3 Unknown') && vis.includes('Digest: Unknown'))
+    assert(vis.includes('Measured lanes 2: <0.01 h overlap') && vis.includes('1 / 3 Unknown') && vis.includes('Digest: Unknown'))
     assert.equal(descendants(m).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 2)
   }
+})
+
+test('supported CLI render path produces leak-free English with explicit caller params and native Chinese with defaults', t => {
+  const scratch = mkdtempSync(join(tmpdir(), 'iui-ws-cli-lang-'))
+  t.after(() => rmSync(scratch, { recursive: true, force: true }))
+  const samples = loadDocumentedSamples()
+
+  // Representative English CLI outputs (no sidebar locale transform) must have zero CJK leaks in visible DOM
+  for (const id of ['workspace-workflow-hierarchy', 'workspace-run-diff', 'workspace-decision-backlog', 'workspace-automation-timeline', 'workspace-handoff-delays', 'workspace-context-audit']) {
+    const out = execFileSync(process.execPath, [renderer], {
+      input: JSON.stringify(samples[id]),
+      encoding: 'utf8',
+      env: { ...process.env, ORCA_CHAT_SCRATCH_DIR: scratch }
+    }).trim()
+    const file = out.match(/file="(ui-[a-f0-9-]+\.html)"/)?.[1]
+    assert(file, 'CLI render failed for EN ' + id)
+    const html = read(join(scratch, file))
+    const vis = visibleText(mountHtml(html))
+    assert.doesNotMatch(vis, /[\u3400-\u9fff]/, `CLI English output for ${id} leaked CJK: ${vis}`)
+  }
+
+  // Representative Chinese CLI output using defaults
+  const zhOut = execFileSync(process.execPath, [renderer], {
+    input: JSON.stringify({ use: 'workspace-decision-backlog', params: { waitingCount: 1, blockedCount: 0, oldestWait: '2小时', showDetails: 1, focusOptions: '全部待决|确认发布范围', backlogRows: '确认发布范围|2小时 · 负责人|无已核实下游|待决定' } }),
+    encoding: 'utf8',
+    env: { ...process.env, ORCA_CHAT_SCRATCH_DIR: scratch }
+  }).trim()
+  const zhFile = zhOut.match(/file="(ui-[a-f0-9-]+\.html)"/)?.[1]
+  assert(zhFile, 'CLI render failed for ZH decision backlog')
+  const zhVis = visibleText(mountHtml(read(join(scratch, zhFile))))
+  assert(zhVis.includes('1 项等待负责人') && zhVis.includes('确认发布范围') && !zhVis.includes('下游任务 A'))
 })

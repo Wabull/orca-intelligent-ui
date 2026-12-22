@@ -77,6 +77,10 @@ Agents can locate any view by keyword, Chinese or English topic, or template ID:
 - **Orca / Antigravity MCP**: call `visual_list` with `{"query": "workspace"}` or a specific topic such as `"context"` or `"handoff"`, then pass `{"use": "<id>", "params": {...}}` (Orca) or `<UI title="..."><Use id="<id>" .../></UI>` (Antigravity) to `visual_render`.
 - **DeepSeek Harness**: output an `intelligent-ui` fenced block containing `{"use": "<id>", "params": {...}}`.
 
+### Language and caller parameter contract
+
+Bundled report templates store Chinese default text strings. Orca's English sidebar preview translates those defaults automatically via `plugin/english.mjs`, whereas **CLI (`render.mjs`), MCP (`visual_render`), DSH (`intelligent-ui` fenced blocks), and Antigravity (`<Use id="..."/>`)** compile templates without a locale transform. When generating an **English** report through CLI, MCP, DSH, or Antigravity, callers must explicitly pass English text for every visible string parameter (heading, badges, labels, column headers, notes, fold labels, and takeaway — matching the complete English parameter maps in `understanding.md` and `optimization.md`). Chinese reports may rely on Chinese defaults for unchanged labels.
+
 ## Read-only gathering rules and safeguards
 
 1. **Authorized read-only scope only.** Inspect only directories, manifests, logs, schedules, and process or git metadata the user authorized for the current workspace. Never scan outside scope.
