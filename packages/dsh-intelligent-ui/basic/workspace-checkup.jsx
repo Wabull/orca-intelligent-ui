@@ -1,5 +1,6 @@
 <UI title={heading}>
   <Param name="heading" value="工作区总览"/>
+  <Param name="scopeBadge" value="只读工作区体检"/>
   <Param name="subtitle" value="示例数据 · 只读检查，分理解与优化两区，不扫描范围外目录也不执行操作"/>
   <Param name="confirmedCount" value={7}/>
   <Param name="unverifiedCount" value={6}/>
@@ -25,8 +26,7 @@
   <Let name="totalTopics" value={confirmedCount+unverifiedCount+clearCount}/>
   <Row>
     <Icon name="layers" color={1}/>
-    <Badge color={2}>{confirmedLabel+" "+confirmedCount}</Badge>
-    <Badge color={5}>{unverifiedLabel+" "+unverifiedCount}</Badge>
+    <Badge color={1}>{scopeBadge}</Badge>
   </Row>
   <Note>{subtitle}</Note>
   <Grid>

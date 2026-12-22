@@ -61,7 +61,7 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Convert every bar (`jobAStart`/`jobADur`, etc.) into one shared 24-hour base time zone before checking overlaps.
 - Read-only last-run logs and next scheduled timestamps; mark missing logs as **Unknown**.
 
-**Computed vs caller fields**: Pairwise overlap hours (`ovAB + ovAC + ovBC`), overlap badge (`"No overlap"` when 0), legend keys, and 24-hour `<Band>` positions update automatically from job labels, start hours, and durations.
+**Computed vs caller fields**: All three jobs normalize onto a circular 24-hour clock so overnight windows (such as `23:00` for `2h`) wrap across midnight and draw both halves on the same lane (`[23:00, 24:00]` and `[00:00, 01:00]`). The overlap badge computes **deduplicated overlapped clock hours** (`ovAB + ovAC + ovBC - 2 * ovABC`, never double-counting 3-way simultaneous overlap) and flips to `"No overlap"` when 0.
 
 **Fictional sample call**
 
@@ -84,12 +84,13 @@ All examples below use **fictional sample data**. Replace parameters with author
     "jobCDur": 1,
     "hourUnit": " h",
     "kIdle": "Idle hours",
+    "timelineLabel": "24h schedule lanes (overnight jobs wrap past 00:00; overlap counts unique clock hours)",
     "scheduleLabel": "Overnight and scheduled jobs (time zones, overlaps, last run vs next)",
     "scheduleColumns": "Job|Window & overlap|Last vs next",
     "scheduleRows": "Repo index|01:00-03:00 UTC+8 · 1h overlap|OK (42m) · Next 01:00;Dep scan|02:00-04:00 UTC+8 · 1h overlap|OK (14m wait) · Next 02:00;Snap sync|21:00 UTC (05:00+8) · None|Unknown · Next 05:00",
     "overlapRow": 2,
-    "tzFold": "Expand: Time zone conversion and sleep notes",
-    "tzNote": "All bars share one 24-hour base time zone. Mixed UTC and local schedules can shift on DST or host sleep; missing logs stay unknown."
+    "tzFold": "Expand: Overnight wrap, deduplicated overlap & sleep notes",
+    "tzNote": "All lanes share one 24-hour base time zone; overnight jobs draw both pre- and post-midnight halves. Overlap reports unique clock hours where 2+ jobs run simultaneously (no 3-way double count); missing logs stay unknown."
   }
 }
 ```
@@ -105,7 +106,7 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Verified scope coverage counts and explicit rework/retry entries.
 - Exclude unlogged offline work from measured totals and list it as **Unknown**.
 
-**Computed vs caller fields**: `sumHours` (`buildHours + verifyHours + reviewHours + reworkHours`), `reworkPct` (`round(100 * reworkHours / sumHours)`), the rework badge, and all four `<Band>` proportions update automatically. Callers should set `totalHours` equal to `buildHours + verifyHours + reviewHours + reworkHours` (positive) so the `<Band>` bar scales sum to 100%.
+**Computed vs caller fields**: `sumHours` (`buildHours + verifyHours + reviewHours + reworkHours`), `reworkPct` (`round(100 * reworkHours / sumHours)`), the rework badge, and all four `<Band>` percentage shares are derived strictly from the four numeric activity hours (no separate total parameter required).
 
 **Fictional sample call**
 
@@ -116,7 +117,6 @@ All examples below use **fictional sample data**. Replace parameters with author
     "heading": "Work history",
     "periodBadge": "Period: last 7 days",
     "reworkSuffix": " rework",
-    "totalHours": 24,
     "buildHours": 9.5,
     "verifyHours": 5.5,
     "reviewHours": 3.8,
@@ -135,7 +135,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "historyRows": "Mon-Tue · 9.5 h|Build · 3/3 modules, no rework;Wed · 5.5 h|Verify · Narrow & dark, 2 bugs;Thu · 3.8 h|Review · 2 reviews, wait excluded;Fri · 5.2 h|Rework · Retested 2 bugs, drift;Week · Unknown|Offline checks · Unlogged",
     "reworkRow": 4,
     "methodFold": "Expand: Coverage and rework accounting",
-    "methodNote": "Total time equals the sum of the four logged activities; unlogged offline time stays unknown. Separate healthy verification iteration from avoidable rework."
+    "methodNote": "Total time and all bar shares derive strictly from the four logged activities; unlogged offline time stays unknown. Separate healthy verification iteration from avoidable rework."
   }
 }
 ```
@@ -234,7 +234,7 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Authorized waiting-on-owner items, wait ages, decision owners (distinct from drafting leads), and verified **unique** downstream dependent tasks (do not double-count a task blocked by two decisions).
 - Local selection highlights a decision's downstream edges only; it never grants approval or mutates tasks.
 
-**Computed vs caller fields**: Both top badges update dynamically from numeric `waitingCount` and `blockedCount`; selecting any decision highlights its edges in `<Graph>` and row in `<Table>`.
+**Computed vs caller fields**: Both top badges update dynamically from numeric `waitingCount` and `blockedCount`. Include an `"All decisions"` option first in `focusOptions` (index `0`, no single row highlighted) so 1-decision queues need only `"All decisions|<Decision>"` with zero filler decisions, and 0-decision queues (`waitingCount: 0`) hide `<Choice>`, `<Graph>`, and `<Table>` automatically while displaying `emptyNote` and `clearBadge` with zero placeholder rows.
 
 **Fictional sample call**
 
@@ -245,17 +245,19 @@ All examples below use **fictional sample data**. Replace parameters with author
     "heading": "Decision backlog",
     "waitingSuffix": " waiting on owner",
     "unlockPrefix": "Unlocks unique tasks: ",
+    "clearBadge": "No waiting decisions",
     "waitingLabel": "Waiting decisions",
     "waitingCount": 3,
     "blockedLabel": "Unique blocked tasks",
     "blockedCount": 4,
     "oldestLabel": "Oldest wait",
     "oldestWait": "2d 4h",
-    "focusLabel": "Focus one waiting decision",
-    "focusOptions": "Approve scope|Approve notice|Pick archive policy",
+    "focusLabel": "Highlight one waiting decision (or all)",
+    "focusOptions": "All decisions|Approve scope|Approve notice|Pick archive policy",
     "graphLabel": "Arrows run from each waiting decision to downstream tasks (shared tasks counted once)",
     "nodes": "Approve scope|Approve notice|Pick archive policy|Merge candidate|Update docs|Send notice|Prune snapshots",
     "edges": "1>4:Unlocks merge;1>5:Unlocks docs;2>6:Allows send;3>7:Unlocks archive;1>6:Scope before notice",
+    "emptyNote": "No decisions are currently waiting on the owner. When waiting items exist, their downstream unlock graph appears here.",
     "backlogLabel": "Waiting decisions and downstream impact",
     "backlogColumns": "Decision|Wait & owner|Unlocks|Status",
     "backlogRows": "Approve scope|2d 4h · Owner|Merge, docs, notice|Waiting;Approve notice|1d 1h · Owner (drafted by lead)|Send notice|Blocked on scope;Pick archive policy|6h · Owner|Prune snapshots|Waiting (no due date)",

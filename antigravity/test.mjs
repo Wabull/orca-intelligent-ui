@@ -45,6 +45,26 @@ test('only bundled components and restricted JSX can be rendered',()=>{
   assert(catalog.every(item=>!item.params))
   const [match]=run([['tools/call',{name:'visual_list',arguments:{query:'checklist'}}]])
   assert.equal(JSON.parse(match.result.content[0].text)[0].params.checked,'none')
+  const [none]=run([['tools/call',{name:'visual_list',arguments:{query:'unknown'}}]])
+  assert.deepEqual(JSON.parse(none.result.content[0].text),[])
+  const bilingual=[
+    ['Show me my workspace','workspace-checkup'],
+    ['工作区','workspace-checkup'],
+    ['overnight','workspace-automation-timeline'],
+    ['返工','workspace-work-history'],
+    ['context audit','workspace-context-audit'],
+    ['权限','workspace-permission-map'],
+    ['handoff','workspace-handoff-delays'],
+    ['清理','workspace-cleanup'],
+    ['last good','workspace-run-diff'],
+    ['decision backlog','workspace-decision-backlog'],
+    ['task tracker','task-tracker']
+  ]
+  const responses=run(bilingual.map(([query])=>['tools/call',{name:'visual_list',arguments:{query}}]))
+  bilingual.forEach(([query,expected],i)=>{
+    const hits=JSON.parse(responses[i].result.content[0].text)
+    assert(hits.some(item=>item.id===expected),`Antigravity visual_list("${query}") missing ${expected}`)
+  })
   for(const result of run([initUI,...catalog.map(({id})=>render('<UI title="Demo"><Use id="'+id+'"/></UI>'))]).slice(1))
     assert.ok(result.result.structuredContent.page)
   for(const result of run(['<script/>','<Use id="../private"/>','<Use id="personal-only"/>'].map(s=>render('<UI title="Test">'+s+'</UI>'))))

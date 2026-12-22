@@ -8,13 +8,14 @@ Every template below is a bundled, parameterized native Intelligent UI view. Rep
 
 Start with **`workspace-checkup`** when the user asks broadly for a workspace overview. Show two clear sections (**Understanding** and **Optimization**), short titles with plain questions, one-line outcomes tagged `[Issue]`, `[Unknown]`, or `[Clear]`, reconciled counts (`confirmedCount + unverifiedCount + clearCount = totalTopics`, with `waitingCount` kept distinct), and an expandable per-topic panel showing the evidence gap and a natural question the user can ask to open the corresponding detailed view. Do not show raw internal template IDs (`workspace-*`) as user-facing columns.
 
-**Computed fields**: `totalTopics` is computed automatically as `confirmedCount + unverifiedCount + clearCount`, and both top badges and the reconciliation line update automatically from those numeric params. **Caller-supplied fields**: supply `uRows`, `uTopicDetails`, `oRows`, `oTopicDetails`, and the numeric counts so every topic row reconciles with the summary totals.
+**Computed fields**: `totalTopics` is computed automatically as `confirmedCount + unverifiedCount + clearCount`, and the reconciliation line updates automatically from those numeric params. **Caller-supplied fields**: supply `scopeBadge`, `uRows`, `uTopicDetails`, `oRows`, `oTopicDetails`, and the numeric counts so every topic row reconciles with the summary totals.
 
 ```json
 {
   "use": "workspace-checkup",
   "params": {
     "heading": "Workspace checkup",
+    "scopeBadge": "Read-only checkup",
     "subtitle": "Sample data · Read-only checkup across Understanding and Optimization; never scans outside scope or runs actions",
     "confirmedCount": 7,
     "unverifiedCount": 6,

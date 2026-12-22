@@ -237,10 +237,10 @@ All examples below use **fictional sample data**. Replace parameters with author
 
 **Authorized read-only inputs**
 - Metadata snapshots from the last verified good run and the current run across **Model**, **Instructions**, **Tools**, **Permissions**, and **Input**.
-- Mark any dimension without a stored snapshot as **Unknown** rather than **Unchanged**.
+- Put **only verified dimensions** (both snapshots present) in `comparisonRows`; put any dimension missing a snapshot in `missingRows` with `missingCount > 0` so it renders in a dedicated **Unknown** table and is never classified as `Same` or `Different`.
 - Present differences without inferring root cause; recommend the smallest read-only isolating check first.
 
-**Computed vs caller fields**: `unchangedCount` is computed automatically as `max(0, checkedCount - changedCount - missingCount)`; the diff badge updates from `changedCount`, and `<Comparison>` computes `Changed X / Y` directly from `comparisonRows`.
+**Computed vs caller fields**: `checkedCount` is computed automatically as `changedCount + unchangedCount + missingCount`; the top diff and unknown badges update from `changedCount` and `missingCount`, `<Comparison>` computes `Changed X / Y` strictly from verified rows in `comparisonRows`, and the unknown-snapshot table appears automatically whenever `missingCount > 0`.
 
 **Fictional sample call**
 
@@ -250,20 +250,24 @@ All examples below use **fictional sample data**. Replace parameters with author
   "params": {
     "heading": "Last good run diff",
     "diffSuffix": " diffs · Cause uninferred",
-    "runPairNote": "Compare the last good run and current run of the same task",
+    "missingSuffix": " unknown snapshots",
+    "runPairNote": "Compare the last good run and current run; missing snapshots stay unknown",
     "checkedLabel": "Dimensions checked",
-    "checkedCount": 5,
     "changedLabel": "Differences found",
     "changedCount": 3,
     "unchangedLabel": "Unchanged",
+    "unchangedCount": 2,
     "missingLabel": "Missing snapshots",
     "missingCount": 0,
-    "comparisonLabel": "Model, instructions, tools, permissions and input comparison",
+    "comparisonLabel": "Verified dimensions (both snapshots present)",
     "comparisonColumns": "Dimension|Last good run|Current run",
     "comparisonRows": "Model|Same model and effort|Same model and effort;Instructions|Approval rule in main guide|Approval rule moved to separate guide;Tools|Calendar connector v2.1|Calendar connector v2.2;Permissions|Calendar read/write|Calendar read-only;Input|Same sample event|Same sample event",
+    "missingTableLabel": "Missing snapshots (marked unknown; excluded from Same/Different)",
+    "missingColumns": "Dimension & state|Evidence gap",
+    "missingRows": "No missing dimensions · Complete|All five core dimensions have both snapshots",
     "nextFold": "Expand: Diagnostic order (without inferring cause)",
     "nextBody": "Differences record observations, not proven root cause. Inspect the exact write error with permissions unchanged before editing instructions or tools.",
-    "takeaway": "Run the smallest isolating test before changing setup. Missing snapshots must be marked unknown."
+    "takeaway": "Run the smallest isolating test before changing setup. Missing snapshots stay explicitly unknown outside Same/Different."
   }
 }
 ```
