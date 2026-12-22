@@ -2,13 +2,14 @@ import { execFileSync } from 'node:child_process'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, relative, sep } from 'node:path'
-import { deploy } from './deploy.mjs'
+import { deploy, releases } from './deploy.mjs'
 import assert from 'node:assert/strict'
 
 const home = homedir()
 const name = 'intelligent-ui'
 const action=process.argv[2]
-assert([undefined,'--upgrade','--rollback','--restore-2.0','--restore-2.1','--restore-2.2','--restore-3.0','--restore-4.0','--restore-4.0.1','--restore-4.1.0','--restore-4.1.0-legend','--restore-4.1.0-library','--restore-4.1.0-compose','--restore-4.2.0','--restore-4.2.0-panel','--restore-4.2.1','--restore-4.2.2','--restore-4.2.3','--restore-4.2.4','--restore-4.3.2','--restore-4.4.0','--restore-4.5.0-rc.3','--restore-4.5.0','--restore-4.6.1'].includes(action) && process.argv.length<=3,'Use --upgrade, --restore-4.6.1, --restore-4.5.0, --restore-4.5.0-rc.3, --restore-4.4.0, --restore-4.3.2, --restore-4.2.4, --restore-4.2.3, --restore-4.2.2, --restore-4.2.1, --restore-4.2.0-panel, --restore-4.2.0, --restore-4.1.0-compose, --restore-4.1.0-library, --restore-4.1.0-legend, --restore-4.1.0, --restore-4.0.1, --restore-4.0, --restore-3.0, --restore-2.2, --restore-2.1, --restore-2.0 or --rollback')
+const restoreFlags=Object.keys(releases).map(v=>'--restore-'+v)
+assert([undefined,'--upgrade','--rollback',...restoreFlags].includes(action) && process.argv.length<=3,'Use --upgrade, '+restoreFlags.join(', ')+' or --rollback')
 const shared = join(home,'.agents','skills',name)
 // Ask the installed Orca build where each detected agent reads shared skills.
 const cli = process.env.ORCA_CLI_COMMAND || (process.platform === 'win32' ? 'orca.exe' : 'orca')

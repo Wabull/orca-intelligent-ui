@@ -43,19 +43,34 @@ function commit(key,data,rev,dir=root){
     rmdirSync(lock)
   }
 }
+function normalizeSettings(raw){
+  if(!raw)return {...defaults,rev:null}
+  return {
+    save:raw.save===true,
+    kanso:raw.kanso===true,
+    orca:raw.orca===true,
+    rev:raw.rev??null
+  }
+}
 export function enableBoards(home){
   const dir=join(home,'.agents','intelligent-ui','boards')
   const old=read('settings',dir)
-  if(!old||Object.keys(defaults).some(k=>old[k]!==true))
-    commit('settings',{...old,...defaults},old?.rev??null,dir)
+  if(!old){
+    commit('settings',{...defaults},null,dir)
+    return
+  }
+  const normalized=normalizeSettings(old)
+  if(Object.keys(defaults).some(k=>old[k]!==normalized[k])){
+    commit('settings',{save:normalized.save,kanso:normalized.kanso,orca:normalized.orca},old.rev??null,dir)
+  }
 }
 export function settings(change){
-  const old={...defaults,rev:null,...read('settings')}
+  const old=normalizeSettings(read('settings'))
   if(!change)return old
   const {key,value,rev}=change
   assert((key==='all'||Object.hasOwn(defaults,key))&&typeof value==='boolean')
   const changeSet=key==='all'?{save:value,kanso:value,orca:value}:{[key]:value}
-  commit('settings',{...old,...changeSet},rev)
+  commit('settings',{save:old.save,kanso:old.kanso,orca:old.orca,...changeSet},rev)
   return settings()
 }
 function completion(){
@@ -85,13 +100,18 @@ export function save(board,rev){
   assert(settings().save,'Saving is disabled')
   const prior=read(board.key)
   if(prior?.at>board.at)throw Error('A newer result exists')
+  const priorHasKanso=(prior?.rows??[]).some(r=>r.source==='kanso'||r.id?.startsWith('kanso:'))
+  const priorHasOrca=(prior?.rows??[]).some(r=>r.source==='orca'||r.id?.startsWith('orca-item:'))
+  const sourceIncomplete=Boolean(board.sources&&(
+    ['unavailable','partial','unsupported'].includes(board.sources.kanso)||
+    ['unavailable','partial','unsupported'].includes(board.sources.orcaItems)
+  ))
   const sameOptionalKansoGap=board.failed.length>0&&board.failed.every(f=>f==='Todo Kanso')&&
     Array.isArray(prior?.failed)&&prior.failed.includes('Todo Kanso')&&
-    !(prior?.rows??[]).some(r=>r.source==='kanso'||r.id?.startsWith('kanso:'))
-  const priorHasOrca=(prior?.rows??[]).some(r=>r.source==='orca'||r.id?.startsWith('orca-item:'))
+    !priorHasKanso&&(!board.sources||board.sources.orcaItems==='ok')
   const unsupportedOrcaGap=board.failed.length>0&&board.failed.every(f=>f==='Orca items (unsupported)')&&
     !priorHasOrca&&board.sources?.kanso==='ok'
-  if(board.failed.length && prior?.rows?.length && !sameOptionalKansoGap && !unsupportedOrcaGap)throw Error('Partial scan. Previous snapshot retained.')
+  if((board.failed.length||sourceIncomplete) && prior?.rows?.length && !sameOptionalKansoGap && !unsupportedOrcaGap)throw Error('Partial scan. Previous snapshot retained.')
   commit(board.key,board,rev)
 }
 const esc=x=>String(x).replace(/[\\|;]/g,'\\$&')
@@ -302,7 +322,18 @@ export function view(b,{en=false,project='',part=0,attention=false}={}){
   const source='<UI title={'+str(title)+'}><TaskTracker '+Object.entries(attrs).map(([k,v])=>k+'={'+str(v)+'}').join(' ')+
     ' total={'+rows.length+'} search/></UI>'
   const priority=rows.filter(x=>rank(x)<4&&(x.status==='needs_you'||x.outcome==='可开始 · Ready'||x.priority===3)).slice(0,3)
-  return {source,index,count:batches.length,total:rows.length,meta,topTasks:priority.map(x=>hash(x.id)),
+  const counts=Object.fromEntries(states.map(s=>[s,rows.filter(r=>r.status===s).length]))
+  const first=rows.slice(0,3).map(r=>({
+    id:r.id,displayId:numbers.get(r),...(r.source?{source:r.source}:{}),
+    ...(r.annotated?{annotated:true}:{}),
+    ...(r.ambiguousRef?{ambiguousRef:true}:{}),
+    ...(r.itemNumber?{itemNumber:r.itemNumber}:{}),...(!r.ambiguousRef&&r.link?{link:r.link}:{}),
+    status:r.status,title:r.title,...(r.owner?{owner:r.owner}:{}),...(r.ref?{ref:localizeRef(r,en)}:{}),
+    ...(r.project?{project:r.project}:{}),outcome:localizeOutcome(r,en),
+    ...(r.next?{next:r.next}:{}),...(r.evidence?{evidence:localizeEvidence(r,en)}:{}),
+    ...(r.workers?{workers:r.workers}:{})
+  }))
+  return {source,index,count:batches.length,total:rows.length,meta,counts,first,topTasks:priority.map(x=>hash(x.id)),
     top:priority.map(x=>[localizeRef(x,en),x.title,x.next||localizeOutcome(x,en)].filter(Boolean).join(' · ')),
     topLinks:priority.filter(x=>!x.ambiguousRef&&x.link).map(x=>x.link)}
 }
@@ -318,9 +349,10 @@ export function panel({action,key,rev,archived,...opts}){
   const done=completion()
   const {list,errors}=boards(done)
   const scopes=list.filter(x=>x.key!=='overview'&&!!x.archived===!!archived)
+  const config=settings()
   let b=opts.team?list.find(x=>x.key==='overview'):scopes.find(x=>x.key===key)??scopes[0]
-  if(opts.cached)b=cached(list)
-  const data={stamp,errors:errors.length,scopes:scopes.map(x=>({key:x.key,name:x.name,kind:x.kind,needs:x.needs,at:x.at})),enabled:settings().save}
+  if(opts.cached)b=cached(list,config)
+  const data={stamp,errors:errors.length,scopes:scopes.map(x=>({key:x.key,name:x.name,kind:x.kind,needs:x.needs,at:x.at})),enabled:config.save}
   if(action==='complete'){
     const {task,value}=opts
     const row=b?.rows.find(r=>hash(r.id)===task)
@@ -331,7 +363,7 @@ export function panel({action,key,rev,archived,...opts}){
     return true
   }
   if(!b)return data
-  const {source,...details}=view(b,opts)
+  const {source,counts:_,first:__,...details}=view(b,opts)
   const page=compile(source,{},false,undefined,undefined,readPreferences().values)
   const {byId}=assignDisplayIds(b.rows)
   const checks={}
@@ -340,14 +372,24 @@ export function panel({action,key,rev,archived,...opts}){
     if(!row)continue
     checks[id]={task:hash(row.id),checked:row.status==='done',disabled:!row.local&&rank(row)>=4}
   }
-  return {...data,...details,checks,completionRev:done.rev,page,key:b.key,rev:b.rev??null,at:b.at,partial:!!b.failed.length,
+  const sourceIncomplete=Boolean(b.sources&&(
+    ['unavailable','partial','unsupported'].includes(b.sources.kanso)||
+    ['unavailable','partial','unsupported'].includes(b.sources.orcaItems)
+  ))
+  return {...data,...details,checks,completionRev:done.rev,page,key:b.key,rev:b.rev??null,at:b.at,partial:Boolean(b.failed.length||sourceIncomplete),
     newer:opts.team&&!opts.cached&&list.some(x=>x.key!=='overview'&&!x.archived&&x.at>b.at),
     projects:uniq(b.rows.map(x=>x.project)),prompt:b.prompt??''}
 }
-function cached(list){
+function cached(list,config=settings(),{fallback=false}={}){
   const scopes=list.filter(x=>x.key!=='overview'&&!x.archived)
   if(!scopes.length)return
-  const rows=aggregate(scopes)
+  const allRows=aggregate(scopes)
+  const isDisabled=r=>
+    (config.orca===false&&(r.source==='orca'||r.id?.startsWith('orca-item:')))||
+    (config.kanso===false&&(r.source==='kanso'||r.id?.startsWith('kanso:')))
+  const rows=allRows.filter(r=>!isDisabled(r))
+  const omittedDisabled=allRows.length-rows.length
+  if(fallback&&omittedDisabled>0&&!rows.length)return null
   const dups=duplicateOrcaNumbers(rows)
   const coverage=['Snapshots × '+scopes.length]
   if(rows.some(r=>r.owner))coverage.push('Saved bot pause state unverified')
@@ -367,16 +409,19 @@ const flagArgs=(flag,value)=>{
   assert(safeArg(value,flag==='cursor'?512:128),'Invalid CLI argument for --'+flag)
   return value.startsWith('-')?['--'+flag+'='+value]:['--'+flag,value]
 }
-function unwrapEnvelope(data){
+export function unwrapEnvelope(data){
   let cur=data
+  assert(cur!==null&&cur!==undefined&&typeof cur==='object','Unexpected Orca CLI response')
   for(let i=0;i<5&&cur&&typeof cur==='object'&&!Array.isArray(cur);i++){
     if('ok' in cur){
       assert(cur.ok===true,clean(cur.error?.message||cur.error?.code||'Orca CLI error',120))
+      assert('result' in cur&&cur.result!==null&&cur.result!==undefined,'Unexpected Orca CLI response')
       cur=cur.result
       continue
     }
     break
   }
+  assert(cur!==null&&cur!==undefined&&typeof cur==='object','Unexpected Orca CLI response')
   return cur
 }
 export function unwrapItemPage(raw){
@@ -575,14 +620,14 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   const at=Date.now(),failed=[],coverage=[]
   const get=async(name,...args)=>{
     try{
-      const result=await runCli(...args)
+      const result=unwrapEnvelope(await runCli(...args))
       if(result?.truncated)failed.push(name+' (limit)')
-      return result
-    }catch{failed.push(name);return null}
+      return {ok:true,value:result}
+    }catch{failed.push(name);return {ok:false,value:null}}
   }
   const getOptionalInventory=async(...args)=>{
-    try{return await runCli(...args)}
-    catch{return null}
+    try{return {ok:true,value:unwrapEnvelope(await runCli(...args))}}
+    catch{return {ok:false,value:null}}
   }
   const team=mode==='overview'
   const envTarget=process.env.ORCA_ENVIRONMENT?.trim()
@@ -592,18 +637,25 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   const sid=process.env.ORCA_AGENT_SESSION_ID
   const folder=opts.workspace?.startsWith('folder:')?opts.workspace:null
   const needWorktrees=config.orca&&(team||(kind==='workspace'&&!folder))
-  const [rawTrees,current,rawBotList]=await Promise.all([
-    needWorktrees&&getOptionalInventory('worktree','list'),
-    config.orca&&kind==='workspace'&&!opts.workspace&&sid&&get('Session','agent','show','orca_session_id:'+sid),
-    config.orca&&(team||opts.bot)&&get('Bots','bot','list')
+  const wantSession=Boolean(config.orca&&kind==='workspace'&&!opts.workspace&&sid)
+  const wantBots=Boolean(config.orca&&(team||opts.bot))
+  const [treesRes,currentRes,botListRes]=await Promise.all([
+    needWorktrees?getOptionalInventory('worktree','list'):null,
+    wantSession?get('Session','agent','show','orca_session_id:'+sid):null,
+    wantBots?get('Bots','bot','list'):null
   ])
-  const trees=rawTrees&&typeof rawTrees==='object'&&Array.isArray(rawTrees.worktrees)?rawTrees:null
+  const trees=treesRes?.ok&&!Array.isArray(treesRes.value)&&Array.isArray(treesRes.value.worktrees)?treesRes.value:null
+  let current=null
+  if(currentRes?.ok){
+    if(!Array.isArray(currentRes.value))current=currentRes.value
+    else failed.push('Session')
+  }
   let botListValid=false,invalidBots=0
   const bots=[]
-  if(rawBotList){
-    if(typeof rawBotList==='object'&&Array.isArray(rawBotList.bots)){
+  if(botListRes?.ok){
+    if(!Array.isArray(botListRes.value)&&Array.isArray(botListRes.value.bots)){
       botListValid=true
-      for(const entry of rawBotList.bots){
+      for(const entry of botListRes.value.bots){
         if(!entry||typeof entry!=='object'||Array.isArray(entry)){invalidBots++;continue}
         if(!local(entry))continue
         if(!localBot(entry)){invalidBots++;continue}
@@ -655,19 +707,19 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   const ids=uniq([...aliases(w),resolvedFolder])
   const prompt=team?'请重新扫描本机全局任务并更新总览':'请更新任务分项 '+kind+' '+JSON.stringify(bot?.id||target)
   const members=bots.map(b=>({name:displayNames.get(b.id)||clean(b.name||b.id,26),paused:b.paused===true}))
-  const [k,rawAgents]=await Promise.all([
-    config.kanso&&kind!=='module'&&get('Todo Kanso','plugin','dev','request','0xskars.todo-kanso','todos.list'),
-    config.orca&&kind!=='module'&&get('Agents','agent','list')
+  const [kansoRes,agentsRes]=await Promise.all([
+    config.kanso&&kind!=='module'?get('Todo Kanso','plugin','dev','request','0xskars.todo-kanso','todos.list'):null,
+    config.orca&&kind!=='module'?get('Agents','agent','list'):null
   ])
   let a=null
-  if(rawAgents){
-    if(typeof rawAgents==='object'&&Array.isArray(rawAgents.agents))a=rawAgents
+  if(agentsRes?.ok){
+    if(!Array.isArray(agentsRes.value)&&Array.isArray(agentsRes.value.agents))a=agentsRes.value
     else failed.push('Agents')
   }
   const agents=(a?.agents??[]).filter(local)
   let todos
-  if(k){
-    const candidate=Array.isArray(k)?k:k.result
+  if(kansoRes?.ok){
+    const candidate=Array.isArray(kansoRes.value)?kansoRes.value:kansoRes.value.result
     if(Array.isArray(candidate))todos=candidate
     else failed.push('Todo Kanso')
   }
@@ -675,11 +727,11 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   const botSessions=new Set()
   if(bot){
     const selector=safeArg(bot.id,128)?bot.id:safeArg(bot.name,128)?bot.name:null
-    const rawChats=selector&&await get('Bot chats','bot','chats',...flagArgs('bot',selector))
-    if(rawChats){
-      if(typeof rawChats==='object'&&Array.isArray(rawChats.chats)){
-        for(const c of rawChats.chats)if(c&&typeof c.id==='string')botSessions.add(c.id)
-        coverage.push('Bot chats × '+rawChats.chats.length)
+    const chatsRes=selector?await get('Bot chats','bot','chats',...flagArgs('bot',selector)):null
+    if(chatsRes?.ok){
+      if(!Array.isArray(chatsRes.value)&&Array.isArray(chatsRes.value.chats)){
+        for(const c of chatsRes.value.chats)if(c&&typeof c.id==='string')botSessions.add(c.id)
+        coverage.push('Bot chats × '+chatsRes.value.chats.length)
       }else{
         failed.push('Bot chats')
       }
@@ -891,7 +943,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   const hasLiveSource=Boolean(todos||orcaItemsSource||opts.stdin)
   if(!hasLiveSource){
     if(team){
-      const prior=cached(boards().list)
+      const prior=cached(boards().list,config,{fallback:true})
       if(prior){
         prior.failed.push('Live tasks · 仅历史分项')
         return {b:prior}
@@ -929,25 +981,12 @@ export async function main(argv=process.argv.slice(2),io={}){
   assert(['scope','overview','cached'].includes(mode)&&!rest.length,'Use scope | overview | cached')
   assert([opts.project,opts.workspace,opts.module,opts.bot].filter(Boolean).length<=(mode==='scope'?1:0))
   const config=settings()
-  const {b:raw,rev}=mode==='cached'?{b:cached(boards().list)}:await scan(mode,opts,config,io)
+  const {b:raw,rev}=mode==='cached'?{b:cached(boards().list,config)}:await scan(mode,opts,config,io)
   assert(raw,'No saved scopes')
   const b=raw.cached?raw:marked(raw,completion().ids)
-  const {source,total,count,meta,top,topLinks}=view(b,opts)
-  const {byRow}=assignDisplayIds(b.rows)
+  const {source,total,count,meta,top,topLinks,counts,first}=view(b,opts)
   const output=execFileSync(process.execPath,[fileURLToPath(new URL('./render.mjs',import.meta.url)),'--reply','--compact','--lang',opts.en?'en':'zh'],
     {input:'~~~ui\n'+source+'\n~~~',encoding:'utf8',windowsHide:true})
-  const counts=Object.fromEntries(states.map(s=>[s,b.rows.filter(r=>r.status===s).length]))
-  const en=Boolean(opts.en)
-  const first=b.rows.slice(0,3).map(r=>({
-    id:r.id,displayId:byRow.get(r),...(r.source?{source:r.source}:{}),
-    ...(r.annotated?{annotated:true}:{}),
-    ...(r.ambiguousRef?{ambiguousRef:true}:{}),
-    ...(r.itemNumber?{itemNumber:r.itemNumber}:{}),...(!r.ambiguousRef&&r.link?{link:r.link}:{}),
-    status:r.status,title:r.title,...(r.owner?{owner:r.owner}:{}),...(r.ref?{ref:localizeRef(r,en)}:{}),
-    ...(r.project?{project:r.project}:{}),outcome:localizeOutcome(r,en),
-    ...(r.next?{next:r.next}:{}),...(r.evidence?{evidence:localizeEvidence(r,en)}:{}),
-    ...(r.workers?{workers:r.workers}:{})
-  }))
   const summary={scope:b.name,total,batches:count,meta,top,...(topLinks.length?{topLinks}:{}),counts,first}
   logErr(JSON.stringify(summary))
   let saved=false

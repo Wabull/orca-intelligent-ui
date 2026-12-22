@@ -23,7 +23,8 @@ export const files=[...Object.keys(legacy),
   'scripts/mcp.mjs','scripts/mcp-app.mjs','scripts/chat-download.mjs','scripts/orca-boards.mjs','scripts/orca-preferences.mjs','engine/reply.mjs',...['acorn.cjs','jsx.cjs','xhtml.cjs','LICENSE-acorn','LICENSE-jsx'].map(f=>'vendor/'+f)]
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
-const releases={
+export const releases={
+  '4.8.1-rc.4':'0caacd7b5a0b80e70b3976c5c7be00dedbb539e5ced1ade59fbc3323a6c921dc',
   '4.8.1-rc.3':'d67937e233f88374c445d970f789ae4264b4185276182f1ca0a114a9bfa52a5c',
   '4.8.1-rc.2':'35195431b3a4f20991f16760fb9d6f43d045942a1f44ee643f7522939e586753',
   '4.8.1-rc.1':'1eaff0f30f77e1a6d9dd17c39b32de588b83f20532fdcc7a1b4623acfab17f9f',

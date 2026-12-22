@@ -72,6 +72,8 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
   const config=()=>JSON.parse(readFileSync(join(home,'.agents/intelligent-ui/boards/settings.json')))
   assert(!config().save&&!config().orca&&!config().kanso)
   deploy(home,'--upgrade')
+  assert(!config().save&&!config().orca&&!config().kanso,'Upgrade preserves user opt-outs')
+  assert.equal(configure('all','on'),'all=true')
   assert(config().save&&config().orca&&config().kanso)
   const run=flags=>execFileSync(process.execPath,[script,'scope','--module','demo','--stdin',...flags],
     {env,encoding:'utf8',input:JSON.stringify([one]),stdio:'pipe'})
@@ -823,6 +825,361 @@ test('older CLI without Items updates Kanso-only snapshots across refreshes whil
   execFileSync(process.execPath,['--input-type=module','-e',phase3],{env:freshEnv,encoding:'utf8',stdio:'pipe'})
 })
 
+test('malformed ok:true null/missing/falsy responses never erase populated mixed snapshots in either direction and never expose disabled sources as fallback',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-malformed-env-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readFresh=code=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel({team:true,en:true});const tasks=p.page.ui.children[0].p.tasks;${code}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+
+  const body=`
+    import assert from 'node:assert/strict'
+    import {readFileSync} from 'node:fs'
+    import {join} from 'node:path'
+    import {main,panel,unwrapEnvelope} from '${mod}'
+    const home=${JSON.stringify(home)}
+    const now=1700002000000
+
+    // 0. unwrapEnvelope itself rejects ok:true with missing or null result
+    assert.throws(()=>unwrapEnvelope({ok:true}))
+    assert.throws(()=>unwrapEnvelope({ok:true,result:null}))
+
+    // 1. Seed a populated mixed Overview (Kanso K-1 + Native Orca #50)
+    let botListResp={bots:[{id:'bot-1',name:'MixBot',paused:false}]}
+    let kansoResp=[{id:'k-1',title:'Mixed Kanso Alpha',status:'doing',ref:'K-1',project:'P',updatedAt:now,priority:'high'}]
+    let agentResp={agents:[]}
+    let itemResp={items:[{uid:'uid-50',number:50,title:'Mixed Native #50',status:'needs_you',owner:{botId:'bot-1',name:'MixBot'},updatedAt:now+100}],nextCursor:null}
+    let chatResp={chats:[]}
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return botListResp
+      if(args[0]==='bot'&&args[1]==='chats')return chatResp
+      if(args[0]==='agent'&&args[1]==='list')return agentResp
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return itemResp
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,log:()=>{},err:()=>{},write:()=>{}}
+    const seed=await main(['overview','--en'],io)
+    assert.equal(seed.saved,true)
+    assert.equal(panel({team:true,en:true}).total,2)
+
+    // 2. Direction A: malformed/falsy bot list while Kanso returns fresh data MUST fail Bots & retain native #50
+    for(const bad of [null,undefined,false,'',0,{ok:true},{ok:true,result:null},{bots:null}]){
+      botListResp=bad
+      kansoResp=[{id:'k-2',title:'Fresh Kanso Only',status:'doing',ref:'K-2',project:'P',updatedAt:now+5000,priority:'high'}]
+      const r=await main(['overview','--en'],io)
+      assert.equal(r.saved,false,'Malformed bot list ('+JSON.stringify(bad)+') must NOT overwrite mixed snapshot')
+      assert(r.board.failed.includes('Bots'),'Bots failure must be recorded for '+JSON.stringify(bad))
+      assert.equal(r.board.sources.orcaItems,'unavailable')
+      const p=panel({team:true,en:true})
+      assert.equal(p.total,2,'Mixed snapshot count preserved')
+      assert(p.page.ui.children[0].p.tasks.some(x=>x.t==='Mixed Native #50'),'Native #50 preserved')
+    }
+    botListResp={bots:[{id:'bot-1',name:'MixBot',paused:false}]}
+
+    // 3. Direction B: malformed/falsy Kanso while native Orca returns fresh data MUST fail Kanso & retain Kanso K-1
+    for(const bad of [null,undefined,false,'',0,{ok:true},{ok:true,result:null},{result:null}]){
+      kansoResp=bad
+      itemResp={items:[{uid:'uid-51',number:51,title:'Fresh Native #51',status:'needs_you',owner:{botId:'bot-1',name:'MixBot'},updatedAt:now+6000}],nextCursor:null}
+      const r=await main(['overview','--en'],io)
+      assert.equal(r.saved,false,'Malformed Kanso ('+JSON.stringify(bad)+') must NOT overwrite mixed snapshot')
+      assert(r.board.failed.includes('Todo Kanso'),'Todo Kanso failure must be recorded for '+JSON.stringify(bad))
+      assert.equal(r.board.sources.kanso,'unavailable')
+      const p=panel({team:true,en:true})
+      assert.equal(p.total,2)
+      assert(p.page.ui.children[0].p.tasks.some(x=>x.t==='Mixed Kanso Alpha'),'Kanso K-1 preserved')
+    }
+    kansoResp=[{id:'k-1',title:'Mixed Kanso Alpha',status:'doing',ref:'K-1',project:'P',updatedAt:now,priority:'high'}]
+
+    // 4. Malformed/falsy agents and items also record failures and protect snapshot
+    agentResp=null
+    const rAg=await main(['overview','--en'],io)
+    assert.equal(rAg.saved,false)
+    assert(rAg.board.failed.includes('Agents'),'Null agent response must record Agents failure')
+    agentResp={agents:[]}
+
+    itemResp={ok:true,result:null}
+    const rIt=await main(['overview','--en'],io)
+    assert.equal(rIt.saved,false)
+    assert.equal(rIt.board.sources.orcaItems,'unavailable')
+    assert(rIt.board.failed.some(f=>f.startsWith('Orca items')),'Null item result must record Orca items failure')
+
+    // 5. Complete fresh mixed result DOES save cleanly and reads back on reopen
+    kansoResp=[{id:'k-3',title:'Complete Fresh Kanso',status:'doing',ref:'K-3',project:'P',updatedAt:now+8000,priority:'high'}]
+    itemResp={items:[{uid:'uid-52',number:52,title:'Complete Fresh Native #52',status:'needs_you',owner:{botId:'bot-1',name:'MixBot'},updatedAt:now+8000}],nextCursor:null}
+    const rOk=await main(['overview','--en'],io)
+    assert.equal(rOk.saved,true,'Complete fresh mixed scan saves cleanly')
+    assert.equal(rOk.board.sources.kanso,'ok')
+    assert.equal(rOk.board.sources.orcaItems,'ok')
+
+    // 6. Save a bot scope (contains native #52) + disable Orca: fallback / cached must NEVER expose disabled native title
+    await main(['scope','--bot','bot-1','--en'],io)
+    await main(['configure','orca','off'],{log:()=>{}})
+    let orcaCalled=false
+    const failKansoCli=async(...args)=>{
+      if(args[0]==='plugin')throw Error('kanso down')
+      orcaCalled=true
+      throw Error('Orca must not be called when disabled')
+    }
+    const cachedRes=await main(['cached','--en'],{log:()=>{},err:()=>{},write:()=>{}})
+    assert(!JSON.stringify(cachedRes).includes('Complete Fresh Native #52'),'Cached mode must not expose disabled Orca title')
+    const figHtml=readFileSync(join(home,cachedRes.output.match(/file="([^"]+)"/)[1]),'utf8')
+    assert(!figHtml.includes('Complete Fresh Native #52'),'Cached figure must not expose disabled Orca title')
+    await assert.rejects(()=>main(['overview','--en'],{runCli:failKansoCli,log:()=>{},err:()=>{},write:()=>{}}),/No task source available/,'Overview must not fall back to disabled-only saved Orca rows')
+    assert.equal(orcaCalled,false,'Disabled Orca stays unqueried')
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+  readFresh(`
+    assert.equal(p.total,2)
+    assert(tasks.some(x=>x.t==='Complete Fresh Native #52'))
+    assert(tasks.some(x=>x.t==='Complete Fresh Kanso'))
+  `)
+})
+
+test('upgrades, auto-upgrades, reinstalls and incomplete settings preserve user privacy opt-outs while keeping fresh-install defaults and install.mjs restore',async t=>{
+  // 1. Fresh install keeps approved defaults {save:true, kanso:true, orca:true}
+  const home=mkdtempSync(join(tmpdir(),'boards-optout-upgrade-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const settingsPath=join(home,'.agents','intelligent-ui','boards','settings.json')
+  assert.equal(deploy(home),'Installed V4')
+  const freshCfg=JSON.parse(readFileSync(settingsPath,'utf8'))
+  assert.equal(freshCfg.save,true)
+  assert.equal(freshCfg.kanso,true)
+  assert.equal(freshCfg.orca,true)
+
+  // 2. Opt out of orca and save -> manual upgrade, reinstall (Kept), and ordinary panel open preserve opt-outs
+  execFileSync(process.execPath,[mod,'configure','orca','off'],{env,stdio:'pipe'})
+  execFileSync(process.execPath,[mod,'configure','save','off'],{env,stdio:'pipe'})
+  assert.equal(deploy(home,'--upgrade'),'Kept')
+  assert.equal(deploy(home),'Kept')
+  let cfg=JSON.parse(readFileSync(settingsPath,'utf8'))
+  assert.equal(cfg.orca,false,'Reinstall/Kept preserves orca opt-out')
+  assert.equal(cfg.save,false,'Reinstall/Kept preserves save opt-out')
+  assert.equal(cfg.kanso,true,'Unchanged kanso preference preserved')
+
+  // 3. Automatic upgrade via plugin/worker.mjs catalog handler from 4.8.0 preserves opt-outs
+  const autoHome=mkdtempSync(join(tmpdir(),'boards-auto-optout-'))
+  t.after(()=>rmSync(autoHome,{recursive:true,force:true}))
+  const autoEnv={...process.env,USERPROFILE:autoHome,HOME:autoHome,ORCA_CHAT_SCRATCH_DIR:autoHome,ORCA_ENVIRONMENT:'local'}
+  let has480=false
+  try{execFileSync('git',['cat-file','-e','bdd0ba6:intelligent-ui/package.json'],{stdio:'ignore'});has480=true}catch{}
+  if(has480){
+    const shared=join(autoHome,'.agents','skills','intelligent-ui')
+    for(const f of deployFiles){
+      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
+      const dest=join(shared,f)
+      mkdirSync(dirname(dest),{recursive:true})
+      writeFileSync(dest,bytes)
+    }
+    execFileSync(process.execPath,[mod,'configure','orca','off'],{env:autoEnv,stdio:'pipe'})
+    execFileSync(process.execPath,[mod,'configure','save','off'],{env:autoEnv,stdio:'pipe'})
+    // Invoke actual worker.mjs catalog handler with autoUpdate=true
+    execFileSync(process.execPath,['--input-type=module','-e',`
+      import assert from 'node:assert/strict'
+      import {readFileSync,existsSync} from 'node:fs'
+      import {join} from 'node:path'
+      import activate from './plugin/worker.mjs'
+      import {main} from '${mod}'
+      const handlers=new Map()
+      activate({
+        host:true,
+        panels:{handle:(k,fn)=>handlers.set(k,fn)},
+        settings:{get:async k=>k==='autoUpdate'?true:null,set:async()=>{}}
+      })
+      const cat=await handlers.get('catalog')({lang:'en'})
+      assert.equal(cat.ok,true)
+      assert.equal(cat.value.retained,false,'Auto-upgrade from 4.8.0 succeeded cleanly')
+      const cfg=JSON.parse(readFileSync(join(${JSON.stringify(autoHome)},'.agents','intelligent-ui','boards','settings.json'),'utf8'))
+      assert.equal(cfg.orca,false,'Auto-upgrade preserved orca=false')
+      assert.equal(cfg.save,false,'Auto-upgrade preserved save=false')
+      assert.equal(cfg.kanso,true,'Auto-upgrade preserved kanso=true')
+      // Verify disabled source stays unqueried, save disabled writes no board, and no native title is forwarded
+      let orcaCalled=false
+      const cliStub=async(...args)=>{
+        if(args[0]==='plugin')return [{id:'k-1',title:'Enabled Kanso Only',status:'doing',ref:'K-1',project:'P',updatedAt:1700000000000,priority:'med'}]
+        orcaCalled=true
+        return {bots:[{id:'b1',name:'SecretBot'}],items:[{uid:'u1',number:1,title:'MUST_NOT_FORWARD_NATIVE'}]}
+      }
+      const res=await main(['overview','--en'],{runCli:cliStub,log:()=>{},err:()=>{},write:()=>{}})
+      assert.equal(orcaCalled,false,'Disabled orca source stayed unqueried after auto-upgrade')
+      assert.equal(res.saved,false,'Disabled save wrote no board after auto-upgrade')
+      assert.equal(existsSync(join(${JSON.stringify(autoHome)},'.agents','intelligent-ui','boards','overview.json')),false)
+      assert(!JSON.stringify(res).includes('MUST_NOT_FORWARD_NATIVE'))
+    `],{env:autoEnv,encoding:'utf8',stdio:'pipe'})
+
+    // 4. Test actual supported install.mjs entry point for --upgrade and --restore-4.8.0 in isolated home
+    const instHome=mkdtempSync(join(tmpdir(),'boards-install-cli-'))
+    t.after(()=>rmSync(instHome,{recursive:true,force:true}))
+    const planJson=JSON.stringify({plan:{homeDirectory:instHome,skills:[{name:'orca-cli',ops:[]}]}})
+    writeFileSync(join(instHome,'skills'),'process.stdout.write(process.env.FAKE_PLAN)\n')
+    const installScript=join(process.cwd(),'install.mjs')
+    const instEnv={...process.env,USERPROFILE:instHome,HOME:instHome,ORCA_CLI_COMMAND:process.execPath,FAKE_PLAN:planJson}
+    const instShared=join(instHome,'.agents','skills','intelligent-ui')
+    for(const f of deployFiles){
+      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
+      const dest=join(instShared,f)
+      mkdirSync(dirname(dest),{recursive:true})
+      writeFileSync(dest,bytes)
+    }
+    execFileSync(process.execPath,[mod,'configure','orca','off'],{env:instEnv,stdio:'pipe'})
+    const upOut=execFileSync(process.execPath,[installScript,'--upgrade'],{cwd:instHome,env:instEnv,encoding:'utf8',stdio:'pipe'})
+    assert.match(upOut,/Installed V4/)
+    assert.equal(JSON.parse(readFileSync(join(instHome,'.agents','intelligent-ui','boards','settings.json'),'utf8')).orca,false,'install.mjs --upgrade preserved orca=false')
+    const restOut=execFileSync(process.execPath,[installScript,'--restore-4.8.0'],{cwd:instHome,env:instEnv,encoding:'utf8',stdio:'pipe'})
+    assert.match(restOut,/Restored V4\.8\.0/)
+    assert.throws(()=>execFileSync(process.execPath,[installScript,'--restore-9.9.9'],{cwd:instHome,env:instEnv,stdio:'pipe'}))
+  }
+
+  // 5. Incomplete settings file fails closed (missing keys default to false, never accidentally enabled by settings() or upgrade)
+  const incHome=mkdtempSync(join(tmpdir(),'boards-incomplete-cfg-'))
+  t.after(()=>rmSync(incHome,{recursive:true,force:true}))
+  const incDir=join(incHome,'.agents','intelligent-ui','boards')
+  mkdirSync(incDir,{recursive:true})
+  writeFileSync(join(incDir,'settings.json'),JSON.stringify({key:'settings',schema:1,rev:'inc-1',saved:1,kanso:true}))
+  const incEnv={...process.env,USERPROFILE:incHome,HOME:incHome,ORCA_CHAT_SCRATCH_DIR:incHome,ORCA_ENVIRONMENT:'local'}
+  execFileSync(process.execPath,['--input-type=module','-e',`
+    import assert from 'node:assert/strict'
+    import {settings} from '${mod}'
+    const s=settings()
+    assert.equal(s.kanso,true)
+    assert.equal(s.orca,false,'Missing orca in existing settings must fail closed to false')
+    assert.equal(s.save,false,'Missing save in existing settings must fail closed to false')
+  `],{env:incEnv,encoding:'utf8',stdio:'pipe'})
+  assert.equal(deploy(incHome),'Installed V4')
+  const incAfter=JSON.parse(readFileSync(join(incDir,'settings.json'),'utf8'))
+  assert.equal(incAfter.kanso,true)
+  assert.equal(incAfter.orca,false,'Install/upgrade must not enable missing orca on incomplete settings')
+  assert.equal(incAfter.save,false,'Install/upgrade must not enable missing save on incomplete settings')
+})
+
+test('attention filter uses one filtered projection across figure, summary, counts, priority, links and batches without overwriting full saved board',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-attention-proj-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const body=`
+    import assert from 'node:assert/strict'
+    import {readFileSync} from 'node:fs'
+    import {join} from 'node:path'
+    import {main,panel,view} from '${mod}'
+    import {compile} from './intelligent-ui/engine/compiler.mjs'
+    const home=${JSON.stringify(home)}
+    const now=1700003000000
+
+    // 1. Zero matching Needs you items: excluded in_progress item must NEVER appear in summary, counts, links or figure, while full board saves intact
+    const zeroCli=async(...args)=>{
+      if(args[0]==='plugin')return []
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'bot-z',name:'ZeroBot',paused:false}]}
+      if(args[0]==='bot'&&args[1]==='chats')return {chats:[]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[
+        {uid:'uid-88',number:88,title:'Excluded Progress Task',status:'in_progress',owner:{botId:'bot-z',name:'ZeroBot'},updatedAt:now}
+      ],nextCursor:null}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const zRes=await main(['scope','--bot','bot-z','--attention','--en'],{runCli:zeroCli,log:()=>{},err:()=>{},write:()=>{}})
+    assert.equal(zRes.saved,true)
+    assert.equal(zRes.summary.total,0)
+    assert.deepEqual(zRes.summary.first,[])
+    assert.deepEqual(zRes.summary.top,[])
+    assert.equal(zRes.summary.topLinks,undefined)
+    assert.equal(zRes.summary.counts.in_progress,0,'Filtered counts must not count excluded statuses')
+    assert.equal(zRes.summary.counts.needs_you,0)
+    const zFig=readFileSync(join(home,zRes.output.match(/file="([^"]+)"/)[1]),'utf8')
+    assert(!JSON.stringify(zRes.summary).includes('Excluded Progress Task'),'Summary must not leak excluded title')
+    assert(!JSON.stringify(zRes.summary).includes('item:88'),'Summary must not leak excluded link')
+    assert(!zFig.includes('Excluded Progress Task'),'Exported figure must not leak excluded title')
+    // Full unfiltered board WAS saved to disk
+    const fullSaved=panel({team:false,en:true})
+    assert.equal(fullSaved.total,1,'Full unfiltered board preserved on disk')
+    assert(fullSaved.page.ui.children[0].p.tasks.some(x=>x.t==='Excluded Progress Task'))
+
+    // 2. Mixed statuses + local completion + stdin + cached + native
+    const mixedCli=async(...args)=>{
+      if(args[0]==='plugin')return [
+        {id:'k-need',title:'Kanso Needs Decision',status:'review',ref:'K-1',project:'P',description:'- [ ] your approval',updatedAt:now,priority:'high'},
+        {id:'k-doing',title:'Excluded Kanso Doing',status:'doing',ref:'K-2',project:'P',updatedAt:now,priority:'med'}
+      ]
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[
+        {id:'b-a',name:'BotNeed',paused:false},
+        {id:'b-b',name:'BotHidden',paused:false}
+      ]}
+      if(args[0]==='bot'&&args[1]==='chats')return {chats:[]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        if(id==='b-a')return {items:[
+          {uid:'uid-10',number:10,title:'Native Needs You #10',status:'needs_you',owner:{botId:'b-a',name:'BotNeed'},updatedAt:now+200},
+          {uid:'uid-11',number:11,title:'Locally Completed #11',status:'needs_you',owner:{botId:'b-a',name:'BotNeed'},updatedAt:now+150}
+        ],nextCursor:null}
+        if(id==='b-b')return {items:[
+          {uid:'uid-12',number:12,title:'Excluded Native Working #12',status:'in_progress',owner:{botId:'b-b',name:'BotHidden'},updatedAt:now+100}
+        ],nextCursor:null}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    // Seed once and mark #11 locally completed
+    await main(['overview','--en'],{runCli:mixedCli,log:()=>{},err:()=>{},write:()=>{}})
+    const before=panel({team:true,en:true})
+    panel({action:'complete',team:true,task:before.checks['11'].task,value:true,rev:before.completionRev})
+    const stdinRows=[
+      {id:'in-wait',ref:'PR-7',title:'Excluded Stdin Waiting',owner:'StdinHiddenOwner',status:'waiting',next:'Hidden stdin next'}
+    ]
+    const attOv=await main(['overview','--attention','--stdin','--en'],{runCli:mixedCli,readStdin:()=>JSON.stringify(stdinRows),log:()=>{},err:()=>{},write:()=>{}})
+    assert.equal(attOv.summary.total,2,'Only 2 open needs_you items match (excluding locally done #11, doing, in_progress, waiting)')
+    assert.equal(attOv.summary.counts.needs_you,2)
+    assert.equal(attOv.summary.counts.in_progress,0)
+    assert.equal(attOv.summary.counts.waiting,0)
+    assert.equal(attOv.summary.counts.done,0)
+    assert.equal(attOv.summary.first.length,2)
+    const ovFig=readFileSync(join(home,attOv.output.match(/file="([^"]+)"/)[1]),'utf8')
+    const serializedOv=JSON.stringify(attOv.summary)+ovFig
+    for(const leak of ['Excluded Kanso Doing','Locally Completed #11','Excluded Native Working #12','BotHidden','item:12','item:11','Excluded Stdin Waiting','StdinHiddenOwner','Hidden stdin next']){
+      assert(!serializedOv.includes(leak),'Attention overview leaked excluded content: '+leak)
+    }
+    // Full saved overview on disk still retains all rows (5 rows: #10, #11, #12, K-1, K-2, PR-7 -> 6 rows)
+    assert.equal(panel({team:true,en:true}).total,6,'Full unfiltered overview board preserved on disk')
+
+    // Cached + --attention also excludes non-matching rows
+    await main(['scope','--bot','b-a','--en'],{runCli:mixedCli,log:()=>{},err:()=>{},write:()=>{}})
+    await main(['scope','--bot','b-b','--en'],{runCli:mixedCli,log:()=>{},err:()=>{},write:()=>{}})
+    const attCached=await main(['cached','--attention','--en'],{log:()=>{},err:()=>{},write:()=>{}})
+    const cFig=readFileSync(join(home,attCached.output.match(/file="([^"]+)"/)[1]),'utf8')
+    const serializedCached=JSON.stringify(attCached.summary)+cFig
+    assert(attCached.summary.first.every(r=>r.status==='needs_you'))
+    for(const leak of ['Excluded Native Working #12','BotHidden','item:12','Locally Completed #11','item:11']){
+      assert(!serializedCached.includes(leak),'Cached --attention leaked excluded content: '+leak)
+    }
+
+    // 3. Multi-batch --attention (205 needs_you + 20 excluded in_progress)
+    const bigRows=[
+      ...Array.from({length:205},(_,i)=>({id:'orca-item:n-'+i,source:'orca',itemNumber:1000+i,status:'needs_you',title:'Need #'+i,owner:'BotA',ref:'item:'+(1000+i),link:'[Need #'+i+'](item:'+(1000+i)+')',outcome:'Needs you',next:'',evidence:'Orca',at:now+i,priority:3})),
+      ...Array.from({length:20},(_,i)=>({id:'orca-item:x-'+i,source:'orca',itemNumber:2000+i,status:'in_progress',title:'Excluded Multi #'+i,owner:'HiddenMultiBot',ref:'item:'+(2000+i),link:'[Excluded Multi #'+i+'](item:'+(2000+i)+')',outcome:'In progress',next:'Hidden next',evidence:'Orca',at:now+i,priority:2}))
+    ]
+    const bigBoard={at:now,key:'overview',name:'overview',kind:'overview',prompt:'scan',coverage:[],failed:[],rows:bigRows,bots:[{name:'BotA',paused:false},{name:'HiddenMultiBot',paused:false}]}
+    const firstBatch=view(bigBoard,{attention:true,en:true,part:0})
+    assert.equal(firstBatch.total,205)
+    assert(firstBatch.count>=2,'Multi-batch split across >=2 batches')
+    let renderedCount=0
+    for(let part=0;part<firstBatch.count;part++){
+      const v=view(bigBoard,{attention:true,en:true,part})
+      assert(!v.source.includes('Excluded Multi'),'Batch '+part+' leaked excluded title')
+      assert(!v.source.includes('HiddenMultiBot'),'Batch '+part+' leaked excluded owner')
+      renderedCount+=compile(v.source).ui.children[0].p.tasks.length
+    }
+    assert.equal(renderedCount,205,'Every matching needs_you row rendered across batches')
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+})
+
 test('real subprocess CLI binds --environment local, strips pairing env, handles ENOENT and real timeout kills',async t=>{
   const home=mkdtempSync(join(tmpdir(),'boards-subproc-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
@@ -903,7 +1260,7 @@ test('inline board figure pins requested locale regardless of bot name while pre
   assert.throws(()=>runRender('<UI title="Test"><Text>Ok</Text></UI>',['--lang','fr']))
 })
 
-test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.3 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
+test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.4 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
   const deploySrc=readFileSync('deploy.mjs','utf8')
@@ -913,6 +1270,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.3 -> ne
     assert.equal(newer(manifestPkg.version,'4.8.0'),true,'Automatic upgrade recognizes candidate newer than 4.8.0')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.1')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.2'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.2')
+    assert.equal(newer(manifestPkg.version,'4.8.1-rc.3'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.3')
     assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
     assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
     assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
@@ -920,6 +1278,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.3 -> ne
     const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
     const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
     assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+    assert(deploySrc.includes("'4.8.1-rc.3':'d67937e233f88374c445d970f789ae4264b4185276182f1ca0a114a9bfa52a5c'"),'Previous candidate 4.8.1-rc.3 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.2':'35195431b3a4f20991f16760fb9d6f43d045942a1f44ee643f7522939e586753'"),'Previous candidate 4.8.1-rc.2 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.1':'1eaff0f30f77e1a6d9dd17c39b32de588b83f20532fdcc7a1b4623acfab17f9f'"),'Previous candidate 4.8.1-rc.1 fingerprint preserved')
     assert(deploySrc.includes("'4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823'"),'Published 4.8.0 fingerprint preserved')
@@ -937,7 +1296,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.3 -> ne
       return true
     }catch{return false}
   }
-  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2']]){
+  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3']]){
     await t.test('legacy upgrade and restore from '+ver+' ('+ref+')',st=>{
       const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
       st.after(()=>rmSync(home,{recursive:true,force:true}))
