@@ -13,6 +13,8 @@ const root=join(homedir(),'.agents','intelligent-ui','boards')
 const hash=x=>createHash('sha256').update(x).digest('hex')
 const states=['needs_you','in_progress','waiting','planned','done','canceled']
 const clean=(x,n=90)=>String(x??'').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,n)
+const fullProject=x=>typeof x==='string'?x.replace(/[\x00-\x1f\x7f]/g,' ').trim():''
+const displayProject=x=>Array.from(fullProject(x)).slice(0,60).join('')
 const uniq=xs=>[...new Set(xs.filter(Boolean))]
 const defaults={save:true,kanso:true,orca:true}
 function path(key,dir){
@@ -74,21 +76,24 @@ function completion(){
 // Keep the source snapshot intact so undo always reveals the latest scan.
 function marked(b,ids){
   if(!ids.size||!b?.rows)return b
-  const rows=b.rows.map(r=>ids.has(hash(r.id))?
+  const rows=b.rows.map(r=>ids.has(hash(r.id))&&rank(r)<4?
     {...r,local:true,status:'done',outcome:'本机完成 · Local',next:''}:r)
   return {...b,rows:sort(rows)}
 }
 export function boards({ids}=completion()){
-  const list=[],errors=[]
+  const list=[],rawList=[],errors=[]
   if(existsSync(root))for(const name of readdirSync(root)){
     if(!/^(overview|[a-f0-9]{64})\.json$/.test(name))continue
     try{
-      const b=marked(read(name.slice(0,-5)),ids)
-      if(b&&!b.deleted)list.push({...b,needs:b.rows.filter(r=>r.status==='needs_you').length})
+      const raw=read(name.slice(0,-5))
+      if(!raw||raw.deleted)continue
+      rawList.push(raw)
+      const b=marked(raw,ids)
+      list.push({...b,needs:b.rows.filter(r=>r.status==='needs_you').length})
     }catch{errors.push(name)}
   }
   list.sort((a,b)=>b.needs-a.needs||b.saved-a.saved)
-  return {list,errors}
+  return {list,rawList,errors}
 }
 export function save(board,rev){
   assert(settings().save,'Saving is disabled')
@@ -150,10 +155,11 @@ export function aggregate(list){
     .sort((a,b)=>a.at-b.at||(a.saved??0)-(b.saved??0)||String(a.key).localeCompare(String(b.key)))
   const byId=new Map()
   const clearedAt=new Map()
+  const rowWithdrawnAt=new Map()
   const inputClaims=new Map()
   const bump=(map,id,val)=>{if(Number.isFinite(val))map.set(id,Math.max(map.get(id)??-1,val))}
   const isSourceClosed=r=>!r.local&&(r.status==='done'||r.status==='canceled')
-  const projectKind=(r,proj)=>r.projectSource==='input'?'input':r.projectSource==='source'?'source':(proj?(r.annotated?'input':'source'):'none')
+  const projectKind=(r,proj)=>r.projectSource==='input'?'input':r.projectSource==='source'?'source':(proj?(r.annotated?'legacy':'source'):'none')
   for(const board of scopes){
     const eligible=boardKansoEligible(board)
     const boardSaved=Number.isFinite(board.saved)?board.saved:0
@@ -162,16 +168,19 @@ export function aggregate(list){
     }
     for(const r of board.rows){
       const isKanso=r.source==='kanso'||r.id?.startsWith('kanso:')
-      const proj=isKanso?clean(r.project,60):''
+      const proj=isKanso?fullProject(r.project):''
       const projSrc=isKanso?projectKind(r,proj):'none'
       const prev=byId.get(r.id)
       const sameStamp=Boolean(prev&&prev.boardAt===board.at&&prev.boardSaved===boardSaved)
-      const keepPrevSource=Boolean(sameStamp&&isKanso&&prev.projSrc==='source'&&prev.proj&&projSrc==='input')
+      const keepPrevSource=Boolean(sameStamp&&isKanso&&prev.projSrc==='source'&&prev.proj&&(projSrc==='input'||projSrc==='legacy'))
       if(!keepPrevSource)byId.set(r.id,{row:r,boardAt:board.at,boardSaved,eligible,proj,projSrc})
       if(!isKanso)continue
-      if(Number.isFinite(r.projectWithdrawnAt))bump(clearedAt,r.id,r.projectWithdrawnAt)
+      if(Number.isFinite(r.projectWithdrawnAt)){
+        bump(clearedAt,r.id,r.projectWithdrawnAt)
+        bump(rowWithdrawnAt,r.id,r.projectWithdrawnAt)
+      }
       const projAt=Number.isFinite(r.projectAt)?r.projectAt:board.at
-      if(projSrc==='source'&&proj){
+      if((projSrc==='source'||projSrc==='legacy')&&proj){
         bump(clearedAt,r.id,board.at)
       }else if(projSrc==='input'&&proj){
         if(eligible&&!isSourceClosed(r)){
@@ -186,11 +195,18 @@ export function aggregate(list){
   for(const [id,{row,boardAt,eligible:rowEligible,proj,projSrc}] of byId){
     if(row.source!=='kanso'&&!row.id?.startsWith('kanso:')){merged.push(row);continue}
     const cAt=clearedAt.get(id)??-1
+    const rwAt=rowWithdrawnAt.get(id)??-1
     const projAt=Number.isFinite(row.projectAt)?row.projectAt:boardAt
     const active=(inputClaims.get(id)??[]).filter(c=>c.at>cAt&&boardAt-c.at>=0&&boardAt-c.at<=86400000)
     const distinct=uniq(active.map(c=>c.project))
     if(projSrc==='source'&&proj){
       merged.push(row)
+    }else if(projSrc==='legacy'&&proj){
+      if(cAt>boardAt||rwAt>=boardAt){
+        merged.push({...row,project:''})
+      }else{
+        merged.push(row)
+      }
     }else if(projSrc==='input'&&proj){
       if(!rowEligible||isSourceClosed(row)||cAt>=projAt||boardAt-projAt<0||boardAt-projAt>86400000||distinct.length!==1||distinct[0]!==proj){
         const copy={...row,project:''}
@@ -388,7 +404,8 @@ export function view(b,{en=false,project='',part=0,attention=false}={}){
   const team=b.key==='overview', t=(e,c)=>en?e:c
   const {rows:normalizedRows}=markDuplicateOrcaRefs(b.rows)
   const {byRow:numbers}=assignDisplayIds(normalizedRows)
-  const rows=normalizedRows.filter(r=>(!project||r.project===project)&&(!attention||r.status==='needs_you'))
+  const filterProject=fullProject(project)
+  const rows=normalizedRows.filter(r=>(!filterProject||fullProject(r.project)===filterProject)&&(!attention||r.status==='needs_you'))
   const rosterByLower=new Map()
   const rosterList=[]
   for(const entry of b.bots??[]){
@@ -418,7 +435,7 @@ export function view(b,{en=false,project='',part=0,attention=false}={}){
     const ownerEntry=rawOwner&&rosterByLower.get(rawOwner.toLowerCase())
     const owner=ownerEntry?ownerEntry.name:rawOwner
     const ownerKey=owner.toLowerCase()
-    const line=[id,r.status,r.title,outcome,owner,[ref,r.project].filter(Boolean).join(' · '),r.next,evidence,r.workers||''].map(esc).join('|')
+    const line=[id,r.status,r.title,outcome,owner,[ref,displayProject(r.project)].filter(Boolean).join(' · '),r.next,evidence,r.workers||''].map(esc).join('|')
     if(lines.length>=200||bytes+line.length>35500||(ownerKey&&!nameKeys.has(ownerKey)&&names.length>=64))start()
     lines.push(line);bytes+=line.length+1
     if(ownerKey&&!nameKeys.has(ownerKey)){nameKeys.add(ownerKey);names.push(owner)}
@@ -473,11 +490,11 @@ export function panel({action,key,rev,archived,...opts}){
   const stamp=existsSync(root)?String(lstatSync(root,{bigint:true}).mtimeNs):'empty'
   if(action==='stamp')return stamp
   const done=completion()
-  const {list,errors}=boards(done)
+  const {list,rawList,errors}=boards(done)
   const scopes=list.filter(x=>x.key!=='overview'&&!!x.archived===!!archived)
   const config=settings()
   let b=opts.team?list.find(x=>x.key==='overview'):scopes.find(x=>x.key===key)??scopes[0]
-  if(opts.cached)b=cached(list,config)
+  if(opts.cached)b=cached(rawList,config,{ids:done.ids})
   const data={stamp,errors:errors.length,scopes:scopes.map(x=>({key:x.key,name:x.name,kind:x.kind,needs:x.needs,at:x.at})),enabled:config.save}
   if(action==='complete'){
     const {task,value}=opts
@@ -504,9 +521,9 @@ export function panel({action,key,rev,archived,...opts}){
   ))
   return {...data,...details,checks,completionRev:done.rev,page,key:b.key,rev:b.rev??null,at:b.at,partial:Boolean(b.failed.length||sourceIncomplete),
     newer:opts.team&&!opts.cached&&list.some(x=>x.key!=='overview'&&!x.archived&&x.at>b.at),
-    projects:uniq(b.rows.map(x=>x.project)),prompt:b.prompt??''}
+    projects:uniq(b.rows.map(x=>fullProject(x.project))),prompt:b.prompt??''}
 }
-function cached(list,config=settings(),{fallback=false}={}){
+function cached(list,config=settings(),{fallback=false,ids=null}={}){
   const scopes=list.filter(x=>x.key!=='overview'&&!x.archived)
   if(!scopes.length)return
   const allRows=aggregate(scopes)
@@ -521,7 +538,8 @@ function cached(list,config=settings(),{fallback=false}={}){
   if(rows.some(r=>r.owner))coverage.push('Saved bot pause state unverified')
   if(scopes.some(s=>s.failed?.length))coverage.push('Partial saved scopes')
   const failed=[...[...dups].sort((a,b)=>a-b).map(n=>'Orca items (duplicate #'+n+')')]
-  return {key:'overview',cached:true,at:Math.max(...scopes.map(x=>x.at)),rows,coverage,failed,bots:[]}
+  const board={key:'overview',cached:true,at:Math.max(...scopes.map(x=>x.at)),rows,coverage,failed,bots:[]}
+  return ids?marked(board,ids):board
 }
 
 const MAX_ITEM_PAGES=20
@@ -719,7 +737,7 @@ export function task(t){
   const reviewNeeded=review&&asks.test(next||t.title)
   const status=review?(reviewNeeded?'needs_you':'waiting'):kansoStatusMap[t.status]
   assert(t.id&&t.title&&states.includes(status),'Invalid Kanso task')
-  const project=typeof t.project==='string'?clean(t.project,60):''
+  const project=fullProject(t.project)
   return {id:'kanso:'+t.id,source:'kanso',status,title:clean(t.title),ref:clean(t.ref,32),project,
     ...(project?{projectSource:'source'}:{}),
     outcome:review&&!reviewNeeded?'Review · 待核实审核对象':kansoOutcomeMap[t.status],owner:'',next:t.status==='done'?'':next,
@@ -929,7 +947,8 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     else if(!opts.stdin)throw Error('No task source available. Orca CLI unavailable; enable Orca or supply verified rows via --stdin.')
   }
   const rawBotTarget=kind==='bot'&&!bot&&opts.stdin?clean(opts.bot,128):''
-  const target=team?'overview':opts.project||opts.module||bot?.id||rawBotTarget||w?.identity?.key||w?.id||resolvedFolder
+  const scopeProject=fullProject(opts.project)
+  const target=team?'overview':scopeProject||opts.module||bot?.id||rawBotTarget||w?.identity?.key||w?.id||resolvedFolder
   if(kind==='bot'&&!config.orca&&!opts.stdin)throw Error('No task source available. Enable Orca for bot queries or supply verified rows via --stdin.')
   assert(target&&target.trim(),'Specify --project, --workspace, --module or --bot. No unique workspace.')
   const botLabel=bot?(displayNames.get(bot.id)||bot.name||bot.id):rawBotTarget
@@ -991,10 +1010,13 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   let botChatsActiveOnlyBlocked=false
   const botAgentSessions=new Set(bot?agents.filter(x=>typeof x.workspaceId==='string'&&x.workspaceId.trim()==='bot:'+bot.id&&typeof x.orcaSessionId==='string'&&x.orcaSessionId.trim()).map(x=>x.orcaSessionId.trim()):[])
   const agentBotWsBySession=new Map()
+  const agentOtherWsBySession=new Map()
   for(const x of agents){
     const oSid=typeof x.orcaSessionId==='string'?x.orcaSessionId.trim():''
     const wId=typeof x.workspaceId==='string'?x.workspaceId.trim():''
+    const wtId=typeof x.worktreeId==='string'?x.worktreeId.trim():''
     if(oSid&&wId.startsWith('bot:'))agentBotWsBySession.set(oSid,wId)
+    if(oSid&&(wId||wtId)&&(!bot||wId!=='bot:'+bot.id))agentOtherWsBySession.set(oSid,wId||wtId)
   }
   const sameBotAgent=x=>{
     if(!x)return false
@@ -1030,7 +1052,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     }
     return {match:false,contradictory:false}
   }
-  const relevant=(t,usableSessions,botMatched)=>team||(opts.project?t.project===opts.project:bot?botMatched:usableSessions.some(s=>typeof s.workspaceId==='string'&&ids.includes(s.workspaceId.trim())))
+  const relevant=(t,usableSessions,botMatched)=>team||(opts.project?fullProject(t.project)===scopeProject:bot?botMatched:usableSessions.some(s=>typeof s.workspaceId==='string'&&ids.includes(s.workspaceId.trim())))
   const selected=[]
   const allKansoById=new Map()
   const allKansoByRef=new Map()
@@ -1049,6 +1071,18 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       if(ev.contradictory){kansoInvalidLinks++;continue}
       if(ev.match)botMatched=true
       usableSessions.push(s)
+    }
+    if(bot&&botChatsActiveOnly&&!botMatched){
+      for(const s of usableSessions){
+        const sSid=typeof s.sessionId==='string'?s.sessionId.trim():''
+        const sOrca=typeof s.orcaSessionId==='string'?s.orcaSessionId.trim():''
+        const sWs=typeof s.workspaceId==='string'?s.workspaceId.trim():''
+        const chatIds=[sSid,sOrca].filter(Boolean)
+        if(!sWs&&chatIds.length>0&&!chatIds.some(id=>agentOtherWsBySession.has(id))){
+          botChatsActiveOnlyBlocked=true
+          break
+        }
+      }
     }
     const entry={raw:t,row,sessions:usableSessions}
     allKansoById.set(row.id,entry)
@@ -1092,11 +1126,10 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       }
     }
     const sourceProjectByRow=new Map([
-      ...[...allKansoById.values()].map(e=>[e.row.id,e.row.project||'']),
-      ...[...rows.values()].map(r=>[r.id,r.project||''])
+      ...[...allKansoById.values()].map(e=>[e.row.id,fullProject(e.row.project)]),
+      ...[...rows.values()].map(r=>[r.id,fullProject(r.project)])
     ])
-    const scopeProject=clean(opts.project,60)
-    const optText=(x,n)=>x===undefined||x===null?{ok:true,value:''}:typeof x==='string'?{ok:true,value:clean(x,n)}:{ok:false,value:''}
+    const optProject=x=>x===undefined||x===null?{ok:true,value:''}:typeof x==='string'?{ok:true,value:fullProject(x)}:{ok:false,value:''}
     const pending=[]
     const kansoProjectClaims=new Map()
     let inputConflicts=0,inputApplied=0
@@ -1106,7 +1139,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       seen.add(item.id)
       const ref=clean(item.ref,32)
       const projExplicit=item.project!==undefined
-      const projField=optText(item.project,60)
+      const projField=optProject(item.project)
       const itemSource=typeof item.source==='string'&&item.source.trim()?item.source.trim().toLowerCase():null
       const itemRefMatch=/^item:([1-9]\d{0,9})$/i.exec(ref)
       const itemRefNum=itemRefMatch?Number(itemRefMatch[1]):null
@@ -1270,7 +1303,8 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   const hasLiveSource=Boolean(todos||orcaItemsSource||opts.stdin)
   if(!hasLiveSource){
     if(team){
-      const prior=cached(boards().list,config,{fallback:true})
+      const done=completion()
+      const prior=cached(boards(done).rawList,config,{fallback:true,ids:done.ids})
       if(prior){
         prior.failed.push('Live tasks · 仅历史分项')
         return {b:prior}
@@ -1292,8 +1326,8 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       if(typeof id!=='string'||!Number.isFinite(wAt))return
       const inRows=rows.get(id)
       if(inRows){
-        const inProj=clean(inRows.project,60)
-        const inSrc=inRows.projectSource==='input'?'input':inRows.projectSource==='source'?'source':(inProj?(inRows.annotated?'input':'source'):'none')
+        const inProj=fullProject(inRows.project)
+        const inSrc=inRows.projectSource==='input'?'input':inRows.projectSource==='source'?'source':(inProj?(inRows.annotated?'legacy':'source'):'none')
         if(inSrc==='source'&&inProj&&at>=wAt)return
         if(inSrc==='input'&&inProj&&wAt>=(Number.isFinite(inRows.projectAt)?inRows.projectAt:at))return
       }
@@ -1303,7 +1337,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     for(const pr of priorBoard.rows??[]){
       if(!pr||(pr.source!=='kanso'&&!pr.id?.startsWith('kanso:')))continue
       if(Number.isFinite(pr.projectWithdrawnAt))carryWithdrawal(pr.id,pr.projectWithdrawnAt)
-      else if(pr.project&&(pr.projectSource==='source'||(!pr.projectSource&&!pr.annotated))){
+      else if(fullProject(pr.project)&&(pr.projectSource==='source'||!pr.projectSource)){
         carryWithdrawal(pr.id,priorBoard.at)
       }
     }
@@ -1330,9 +1364,10 @@ export async function main(argv=process.argv.slice(2),io={}){
   assert(['scope','overview','cached'].includes(mode)&&!rest.length,'Use scope | overview | cached')
   assert([opts.project,opts.workspace,opts.module,opts.bot].filter(Boolean).length<=(mode==='scope'?1:0))
   const config=settings()
-  const {b:raw,rev}=mode==='cached'?{b:cached(boards().list,config)}:await scan(mode,opts,config,io)
+  const done=completion()
+  const {b:raw,rev}=mode==='cached'?{b:cached(boards(done).rawList,config,{ids:done.ids})}:await scan(mode,opts,config,io)
   assert(raw,'No saved scopes')
-  const b=raw.cached?raw:marked(raw,completion().ids)
+  const b=raw.cached?raw:marked(raw,done.ids)
   const {source,total,count,meta,top,topLinks,counts,first}=view(b,opts)
   const output=execFileSync(process.execPath,[fileURLToPath(new URL('./render.mjs',import.meta.url)),'--reply','--compact','--lang',opts.en?'en':'zh'],
     {input:'~~~ui\n'+source+'\n~~~',encoding:'utf8',windowsHide:true})
