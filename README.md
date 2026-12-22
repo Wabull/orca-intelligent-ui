@@ -22,7 +22,7 @@ Put interactive diagrams next to the explanation in chat. Drag a slider to compa
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-Orca 4.8.1 includes [20 components](intelligent-ui/basic). The published DeepSeek Harness 4.5.0 and Antigravity 0.1.1 packages include 18. Orca and DeepSeek Harness also offer [10 demos](examples) and personal templates.
+This source tree includes [34 components](intelligent-ui/basic) (Orca 4.8.1 shipped 20; the published DeepSeek Harness 4.5.0 and Antigravity 0.1.1 packages include 18). Orca and DeepSeek Harness also offer [10 demos](examples) and personal templates.
 
 | Host | Current version | Download / Index | Host range |
 | --- | --- | --- | --- |
@@ -46,11 +46,13 @@ Thanks to [Wabull](https://github.com/Wabull) for the optional guide in [PR #2](
 
 Version 4.5 adds Checklist, Tabs and Comparison. See the [combined example](test/fixtures/components.jsx). In this source tree (pending the next release packages), the bundled `task-tracker` and `team-tracker` templates (backed by `<TaskTracker>`) add compact single-bot and whole-team task snapshots with status filters, distribution bars, expandable next steps/evidence, and team search, roster, and paging. Checking items or filtering is local to the figure, counts each task once, and cannot submit approvals or modify live tasks.
 
+For **"Show me my workspace"** checks, the [workspace checkup guide](intelligent-ui/references/workspace-checkup/README.md) organizes 14 read-only templates across Understanding and Optimization (`workspace-checkup` plus 13 focused `workspace-*` views).
+
 ## Language
 
 Use **Auto / 中文 / English** in Settings at the bottom of the Orca sidebar. Auto follows Orca. The selection updates the panel UI, help text, controls, available basic previews, and **10 bundled demos**.
 
-Orca has separate **Single task tracker** and **Team task tracker** switches in Settings. Both start enabled. You get 20 basic components with both on, 19 with either off, and 18 with both off. The sidebar and newer shared Skill, CLI, and MCP tools running as the same local user apply these settings to new figures and recompilation. Existing self-contained figures keep their controls and the existing download rules. Check the live catalog before choosing a tracker, and use a plain list if the needed mode is off.
+Orca has separate **Single task tracker** and **Team task tracker** switches in Settings. Both start enabled. You get 34 basic components with both on, 33 with either off, and 32 with both off. The sidebar and newer shared Skill, CLI, and MCP tools running as the same local user apply these settings to new figures and recompilation. Existing self-contained figures keep their controls and the existing download rules. Check the live catalog before choosing a tracker, and use a plain list if the needed mode is off.
 
 All three plugins include English instructions and an [English JSX guide](intelligent-ui/references/jsx.en.md). The longer Chinese reference, reply examples, DSH developer notes and raw bundled template labels remain in Chinese. For English chat labels, request custom JSX in English.
 
@@ -119,7 +121,7 @@ Users whose earlier version cannot check for updates can install `lyh20073/orca-
    ```
 
 2. Open **Intelligent UI** in the sidebar. Open Help for a guided walkthrough, then choose **Settings → Set up chat → Install / upgrade skill**. The shared skill is an explicit, separate install. Existing recognized versions are backed up. The plugin leaves global agent prompts alone. Pick the opening example in plugin settings.
-3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 20 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
+3. Enable **Settings → Chat UI → Inline visuals**. Start a new native chat with a local agent that can read shared skills and run commands. Try “Use intelligent-ui to compare 30 per visit with a 180 monthly pass. Let me change prices and visits.” After setup you can ask directly without opening the sidebar. Automatic use depends on the agent. Use **Auto / 中文 / English** in the sidebar for UI, help, controls, 34 basic components, and 10 demo previews; the raw `.jsx` source files and detailed skill reference docs remain in Chinese (see [Language](#language)).
 4. Optionally enable Intelligent UI in **Settings → Skills & MCP → From plugins**. Inline batch rendering works without MCP.
 
 ### Turn off task board features

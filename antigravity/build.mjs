@@ -2,6 +2,7 @@ import {copyFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {files} from '../deploy.mjs'
+import {keywords} from '../intelligent-ui/engine/library.mjs'
 import {html} from './widget.mjs'
 
 const dest=new URL('../dist/antigravity-intelligent-ui/',import.meta.url)
@@ -17,4 +18,7 @@ for(const file of files){
     copy('../intelligent-ui/'+file,file)
 }
 for(const file of ['jsx.md','jsx.en.md'])copy('../intelligent-ui/references/'+file,'skills/inline-figures/'+file)
+for(const file of files.filter(f=>f.startsWith('references/workspace-checkup/')))
+  copy('../intelligent-ui/'+file,'skills/inline-figures/'+file.slice('references/'.length))
+writeFileSync(new URL('keywords.json',dest),JSON.stringify(keywords,null,2)+'\n')
 writeFileSync(new URL('figure.html',dest),html)

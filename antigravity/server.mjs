@@ -4,6 +4,7 @@ import {compile} from './engine/compiler.mjs'
 
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8')
 const {name,version}=JSON.parse(read('plugin.json'))
+const keywords=JSON.parse(read('keywords.json'))
 const versions=['2025-11-25','2025-06-18','2025-03-26','2024-11-05']
 // Orca can discover the same plugin via shared skills. Never compete with its renderer.
 const orca=!!(process.env.ORCA_CHAT_SCRATCH_DIR || process.env.ORCA_AGENT_SESSION_ID || process.env.ORCA_STRUCTURED_SESSION==='1')
@@ -28,7 +29,7 @@ function call(tool,args={}){
       const {ui,defaults}=compile(read('./basic/'+file))
       return {id:file.slice(0,-4),title:ui.p.title,params:defaults}
     })
-    const items=query?catalog.filter(({id,title,params})=>[id,title,...Object.keys(params)].some(s=>s.toLowerCase().includes(query)))
+    const items=query?catalog.filter(({id,title,params})=>[id,title,...Object.keys(params),keywords[id]??''].some(s=>s.toLowerCase().includes(query)))
       :catalog.map(({id,title})=>({id,title}))
     return text(JSON.stringify(items))
   }

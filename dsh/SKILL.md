@@ -22,6 +22,8 @@ Draw directly when the design is clear. For optional design guidance, call `skil
 
 When useful, open the [index](references/use-cases/README.md) from this skill's resource directory and resolve relevant links relative to the index. Combine, adapt or skip the examples. If nothing fits, design the visual directly.
 
+For **"Show me my workspace"** or workspace understanding and optimization questions, open the [workspace checkup guide](references/workspace-checkup/README.md) (`workspace-checkup` and the 13 `workspace-*` templates). Use authorized read-only inputs only, mark unknowns explicitly, and avoid double-counting shared resources or dependencies.
+
 按需从技能资源目录读取[用途索引](references/use-cases/README.md)，条目相对索引定位。可自由组合、改写或跳过示例，没有匹配时自主设计。
 
 Use Checklist for independent local checks, Tabs for browsing, Comparison for two aligned alternatives, and task-tracker / team-tracker for compact single-bot or whole-team task snapshots. Keep the central comparison visible. Local clicks never submit a decision, and native links belong in the surrounding reply.

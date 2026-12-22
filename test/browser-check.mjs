@@ -381,7 +381,7 @@ async function checkTrackerSettings(page,dir){
     if(${expression})return 'passed';await new Promise(r=>setTimeout(r,25))
   }throw Error('Tracker settings did not update')})()`)
   orca('goto','--page',page,'--url',pathToFileURL(fixture).href)
-  assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('20')"),'passed')
+  assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('34')"),'passed')
   assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('No snapshot')"),'passed')
   orca('click','--page',page,'--selector','#gear')
   assert.equal(evalPage("document.querySelectorAll('#optsave,#optkanso,#optorca').length"),'0')
@@ -389,7 +389,7 @@ async function checkTrackerSettings(page,dir){
     evalPage("document.getElementById('"+mode+"').click()")
     assert.equal(evalWait("document.body.dataset.theme==='"+mode+"'"),'passed')
   }
-  for(const [key,count] of [['singleTaskTracker',19],['teamTaskTracker',18],['singleTaskTracker',19],['teamTaskTracker',20]]){
+  for(const [key,count] of [['singleTaskTracker',33],['teamTaskTracker',32],['singleTaskTracker',33],['teamTaskTracker',34]]){
     evalPage(`document.getElementById('${key}').focus()`)
     orca('keypress','--page',page,'--key','Space')
     assert.equal(evalWait(`document.querySelector('#basic').textContent.endsWith('${count}')`),'passed')

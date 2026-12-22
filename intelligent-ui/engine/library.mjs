@@ -13,13 +13,27 @@ const basic=fileURLToPath(new URL('../basic/',import.meta.url))
 const normalize=s=>s.trim().replaceAll('\r\n','\n')
 export const aliases={'window-overlap':'interval-relation','area-ratio':'ratio-product'}
 const originals={'area-ratio':'7ef547cd8df1968623a4fd6f7153d3d6a13832101672664ee540d87d58fb23db','window-overlap':'20560679866125851b267d77e454e49b325cfcd095ea2041c5f48e19e858f87f'}
-const keywords={
+export const keywords={
   'task-tracker':'任务 追踪 进度 机器人 代理 状态 待办 task tracker agent bot status update',
   'team-tracker':'团队 多机器人 协作 任务 汇总 成员 team tracker fleet bots status summary',
   checklist:'清单 勾选 待办 核对 进度 tasks',tabs:'分类 标签页 切换 browse categories',comparison:'对照 对比 比较 差异 变化 差值 compare diff',
   progress:'进度 评分 量表 条形图 分段 连续 占比',entry:'列表 详情 说明 卡片',hub:'节点 关系图 中心 辐射',layers:'拓扑 层级 分支 汇集 树形',
   stars:'推荐 评分 星级',steps:'阶段 时间线 顺序 流程',matrix:'矩阵 叠层 张量 网格',plane:'坐标 拖动 二维 选取',interval:'位置 偏移 单段',
-  'interval-relation':'滑窗 重叠 步长 间隙 覆盖 window overlap','ratio-product':'面积 占比 矩形 area'}
+  'interval-relation':'滑窗 重叠 步长 间隙 覆盖 window overlap','ratio-product':'面积 占比 矩形 area',
+  'workspace-checkup':'工作区 总览 检查 体检 理解 优化 show me my workspace checkup overview',
+  'workspace-workflow-hierarchy':'协作 层级 汇报 委派 审批 交接 workflow hierarchy owner intent delegation approval',
+  'workspace-context-audit':'指令 上下文 审计 规则 冲突 重复 加载 生效 context audit markdown rules precedence collision',
+  'workspace-dependency-map':'依赖 影响 移除 共享 下游 dependency map impact shared breaks',
+  'workspace-permission-map':'权限 边界 读取 写入 发布 消费 外发 permission map read write publish spend external',
+  'workspace-completion-evidence':'完成 证据 验收 测试 部署 确认 completion evidence done verified user proof',
+  'workspace-run-diff':'上次 成功 对照 差异 变化 排查 run diff last good changed comparison',
+  'workspace-resource-monitor':'资源 监控 磁盘 内存 缓存 进程 resource monitor disk memory cpu cache',
+  'workspace-automation-timeline':'自动化 排程 时间轴 夜间 重叠 时区 automation timeline schedule overnight overlap timezone',
+  'workspace-work-history':'工作 历史 工时 活动 覆盖 返工 work history time week activity coverage rework',
+  'workspace-handoff-delays':'交接 等待 队列 瓶颈 卡顿 耗时 handoff delays stall queue pickup confirmation',
+  'workspace-cost-usage':'模型 额度 成本 费用 估算 限额 cost model usage allowance pool charges estimates',
+  'workspace-decision-backlog':'决策 积压 等待 阻塞 解锁 审批 decision backlog waiting unblock downstream',
+  'workspace-cleanup':'清理 候选 分支 重复 闲置 保留 workspace cleanup abandoned branches duplicate idle preserve'}
 function original(id,source) {
   return Object.hasOwn(aliases,id) &&
     createHash('sha256').update(normalize(source)).digest('hex')===originals[id]
@@ -60,7 +74,7 @@ export function load(id) {
 export function reuse(id,params,trackerPreferences) {
   return render(load(id),params,trackerPreferences)
 }
-export function list(query='',limit=32,tier,trackerPreferences) {
+export function list(query='',limit=64,tier,trackerPreferences) {
   assert(!tier || tier==='basic' || tier==='advanced','Unknown tier')
   const matches=[]
   const personal=new Set(entries())

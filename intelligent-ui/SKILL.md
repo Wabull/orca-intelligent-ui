@@ -35,6 +35,8 @@ For English conversations, use English labels, explanations, legends and units. 
 
 Design for the reader first. If the visual is clear, draw it directly. Consult the [optional guide](references/use-cases/README.md) only when it helps choose a representation or identify missing facts. Combine or depart from examples freely. If nothing fits or files are unavailable, continue with the general workflow.
 
+For **"Show me my workspace"** or questions about agent hierarchy, instruction context, dependencies, permissions, completion proof, run diffs, resources, schedules, work history, handoffs, costs, decision backlogs, or cleanup candidates, see the [workspace checkup guide](references/workspace-checkup/README.md) (`workspace-checkup` and the 13 focused `workspace-*` templates). Gather authorized read-only inputs only, mark missing evidence as Unknown, avoid double-counting shared resources or dependencies, and never run actions from a figure.
+
 先理解问题，画法明确就直接绘制。选图或核对必要信息时可按需查阅[用途索引](references/use-cases/README.md)。允许跨场景组合、改写或原创。没有匹配或无法读取指南时，沿用通用绘图流程。
 
 失败只修正未成功的图，最多重试一次，仍失败用文字补足信息。除非用户要源码，严禁发送 ui 围栏、JSX 或调用 JSON。
