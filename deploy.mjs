@@ -24,6 +24,7 @@ export const files=[...Object.keys(legacy),
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 const releases={
+  '4.8.1':'c54823bf5055ac27de590cf4da10a391b9c79221ce7838d605359d5d7effdbec',
   '4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823',
   '4.8.0-rc.3':'b7a91ceb3b3f45fb0cdb60e8c5e918de26a49caed48e98518e728309d69f4cb0',
   '4.8.0-rc.2':'1339b0e603305978dba10e00e489b2007b9e54617924da76b72488e8fe47093a',
@@ -78,7 +79,7 @@ function inventory(dir,prefix='',result={}) {
   return result
 }
 
-export function deploy(home,action) {
+export function deploy(home,action,{preserveBoards=false}={}) {
   const shared=join(home,'.agents','skills','intelligent-ui')
   const backups=join(home,'.agents','.orca-skill-backups')
   const release=Object.fromEntries(files.map(f=>[f,hash(join(source,f))]))
@@ -99,7 +100,7 @@ export function deploy(home,action) {
     const matches=manifest=>Object.keys(current).length===Object.keys(manifest).length &&
       Object.entries(manifest).every(([f,h])=>current[f]===h)
     if (matches(expected)) {
-      if(!rollback)enableBoards(home)
+      if(!rollback&&!preserveBoards)enableBoards(home)
       return 'Kept'
     }
     assert(from || matches(legacy) || matches(release),'Different installed files. Original retained.')
@@ -134,7 +135,7 @@ export function deploy(home,action) {
   try {
     renameSync(stage,shared)
     installed=true
-    if(!rollback)enableBoards(home)
+    if(!rollback&&!preserveBoards)enableBoards(home)
   }
   catch(err) {
     if(installed)renameSync(shared,stage)
