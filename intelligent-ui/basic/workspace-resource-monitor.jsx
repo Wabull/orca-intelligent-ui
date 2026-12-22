@@ -22,13 +22,14 @@
   <Param name="breakdownColumns" value="类别|实测与归属|说明"/>
   <Param name="breakdownRows" value="磁盘与进程|未知|未提供授权明细"/>
   <Param name="dedupFold" value="展开：去重与归属核查说明"/>
-  <Param name="dedupNote" value="先查增长原因再决定清理。共享缓存只计一次，未归属进程单列展示；未实测的磁盘、内存或 CPU 保持未知。"/>
+  <Param name="dedupNote" value="先查增长原因再决定清理。共享缓存只计一次，未归属进程单列展示；堆叠条按原始实测总和缩放，未实测的磁盘、内存或 CPU 保持未知。"/>
   <Let name="hasOther" value={otherGb>=0?1:0}/>
   <Let name="hasRepos" value={reposGb>=0?1:0}/>
   <Let name="hasCache" value={cacheGb>=0?1:0}/>
   <Let name="hasFree" value={freeGb>=0?1:0}/>
   <Let name="allDisk" value={hasOther&&hasRepos&&hasCache&&hasFree?1:0}/>
-  <Let name="rawDisk" value={allDisk?round(100*(otherGb+reposGb+cacheGb+freeGb))/100:0}/>
+  <Let name="rawDisk" value={allDisk?otherGb+reposGb+cacheGb+freeGb:0}/>
+  <Let name="roundedDisk" value={round(100*rawDisk)/100}/>
   <Let name="diskScale" value={rawDisk>0?rawDisk:1}/>
   <Let name="hasMem" value={memUsedGb>=0&&memTotalGb>0&&memUsedGb<=memTotalGb?1:0}/>
   <Let name="memDenom" value={memTotalGb>0?memTotalGb:1}/>
@@ -60,7 +61,7 @@
     </Box>
   </Show>
   <Grid>
-    <Metric label={totalLabel} value={allDisk?rawDisk+" GB":missingText} color={allDisk?3:4}/>
+    <Metric label={totalLabel} value={allDisk?(rawDisk>0&&roundedDisk===0?"<0.01 GB":roundedDisk+" GB"):missingText} color={allDisk?3:4}/>
     <Metric label={kRepos} value={hasRepos?reposGb+" GB":missingText} color={hasRepos?5:4}/>
     <Metric label={kCache} value={hasCache?cacheGb+" GB":missingText} color={hasCache?2:4}/>
     <Metric label={kFree} value={hasFree?freeGb+" GB":missingText} color={hasFree?1:4}/>

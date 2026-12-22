@@ -2,7 +2,6 @@
   <Param name="heading" value="模型与额度消耗"/>
   <Param name="poolBadgePrefix" value="高阶额度池 "/>
   <Param name="poolMissingBadge" value="高阶额度池：未知"/>
-  <Param name="unpricedBadge" value="未计价项：未知"/>
   <Param name="chargeLabel" value="已出账费用"/>
   <Param name="chargeValue" value="未知"/>
   <Param name="estimateLabel" value="估算费用（未出账）"/>
@@ -11,7 +10,7 @@
   <Param name="poolPct" value={-1}/>
   <Param name="poolMissingText" value="未知"/>
   <Param name="poolMissingNote" value="缺少有效的高阶模型额度池导出记录，额度使用率保持未知；已核实的账单与估算仍单独列示。"/>
-  <Param name="unpricedLabel" value="未计价或未知"/>
+  <Param name="unpricedLabel" value="未计价项"/>
   <Param name="unpricedValue" value="未知"/>
   <Param name="allowanceLabel" value="高阶模型包含额度使用率"/>
   <Param name="showUsage" value={0}/>
@@ -26,7 +25,7 @@
   <Row>
     <Icon name="memory" color={hasPool?3:4}/>
     <Badge color={hasPool?3:4}>{hasPool?poolBadgePrefix+safePoolPct+"%":poolMissingBadge}</Badge>
-    <Badge color={2}>{unpricedBadge}</Badge>
+    <Badge color={2}>{unpricedLabel+": "+unpricedValue}</Badge>
   </Row>
   <Grid>
     <Metric label={chargeLabel} value={chargeValue} color={1}/>

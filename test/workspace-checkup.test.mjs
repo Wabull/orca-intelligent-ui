@@ -695,13 +695,12 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     assert.deepEqual(rects.map(r => Number(r.attributes.width)), [144, 72, 108, 36])
   }
 
-  // 12. workspace-cost-usage: complete light week model usage (28% pool, 0 unpriced aligned)
+  // 12. workspace-cost-usage: complete light week model usage (28% pool, 0 unpriced from single unpricedValue)
   {
     const m = mountHtml(render(load('basic:workspace-cost-usage'), {
       heading: 'Light week model usage',
       poolBadgePrefix: 'Premium pool ',
       poolMissingBadge: 'Premium pool: Unknown',
-      unpricedBadge: '0 unpriced categories',
       chargeLabel: 'Confirmed charges',
       chargeValue: '4.10 USD',
       estimateLabel: 'Unbilled estimate',
@@ -709,7 +708,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       poolLabel: 'Premium allowance used',
       poolPct: 28,
       poolMissingText: 'Unknown',
-      unpricedLabel: 'Unpriced or unknown',
+      unpricedLabel: 'Unpriced',
       unpricedValue: '0 sessions',
       allowanceLabel: 'Premium allowance utilization',
       showUsage: 1,
@@ -721,7 +720,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       caveatBody: 'All sessions were metered from local exports; billed charges, estimates and pool limits stay separate.'
     }))
     const vis = visibleText(m)
-    assert(vis.includes('Premium pool 28%') && vis.includes('4.10 USD') && vis.includes('0 sessions') && vis.includes('Bug triage · Premium'))
+    assert(vis.includes('Premium pool 28%') && vis.includes('Unpriced: 0 sessions') && vis.includes('4.10 USD') && vis.includes('Bug triage · Premium'))
     assert(!vis.includes('74%') && !vis.includes('18.40 USD') && !vis.includes('Premium pool: Unknown'))
   }
 
@@ -885,17 +884,93 @@ test('regression: overnight automation timeline wraps across midnight, deduplica
     assert(visibleText(m).includes('3 charted lanes: 3 h overlap'))
   }
 
-  // 6. Invalid out-of-range hour input -> 3 charted lanes: Unknown
+  // 6. Invalid out-of-range hour input -> 3 charted lanes: Unknown + 1 / 3 Unknown, only 2 idle tracks drawn
   {
     const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
       heading: 'Invalid hour input',
       overlapPrefix: '3 charted lanes: ',
       missingText: 'Unknown',
+      jobALabel: 'Broken job',
       jobAStart: 28, jobADur: 2,
-      jobBStart: 1, jobBDur: 2,
-      jobCStart: 5, jobCDur: 1
+      jobBLabel: 'Index', jobBStart: 1, jobBDur: 2,
+      jobCLabel: 'Digest', jobCStart: 5, jobCDur: 1
     }))
-    assert(visibleText(m).includes('3 charted lanes: Unknown'))
+    const vis = visibleText(m)
+    assert(vis.includes('3 charted lanes: Unknown') && vis.includes('1 / 3 Unknown') && vis.includes('Broken job: Unknown'))
+    assert(!vis.includes('No overlap'))
+    assert.equal(descendants(m).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 2)
+  }
+
+  // 7. 0, 1, 2 (no overlap), 2 (confirmed collision), real idle (0h dur), and 15-second overlaps (daytime & midnight)
+  {
+    // 0 known lanes: diagram hidden, 3 / 3 Unknown
+    const z = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Zero measured lanes', overlapPrefix: '3 charted lanes: ', missingText: 'Unknown'
+    }))
+    assert(visibleText(z).includes('3 charted lanes: Unknown') && visibleText(z).includes('3 / 3 Unknown'))
+    assert.equal(descendants(z).filter(n => n.tag === 'svg' && !n.hidden && !n.closestHidden).length >= 0, true)
+    assert.equal(descendants(z).filter(n => n.className === 'show')[3].hidden, true, 'Diagram must stay hidden when 0 lanes are measured')
+
+    // 1 known lane: ONLY 1 idle track (width=336), lanes B & C explicitly marked Unknown (never idle)
+    const one = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'One measured lane', tzBadge: 'Base TZ UTC',
+      overlapPrefix: '3 charted lanes: ', overlapSuffix: ' overlap', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown',
+      jobALabel: 'Archive', jobAStart: 23, jobADur: 2,
+      jobBLabel: 'Index', jobCLabel: 'Digest'
+    }))
+    const oneVis = visibleText(one)
+    assert(oneVis.includes('3 charted lanes: Unknown') && oneVis.includes('2 / 3 Unknown') && oneVis.includes('Index: Unknown') && oneVis.includes('Digest: Unknown'))
+    assert(!oneVis.includes('No overlap'))
+    assert.equal(descendants(one).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 1, 'Only the 1 measured lane may draw an idle track')
+
+    // 2 known lanes with NO overlap + 1 unmeasured -> overall outcome stays Unknown (never No overlap)
+    const twoClean = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Two non-overlapping lanes + 1 unknown',
+      overlapPrefix: '3 charted lanes: ', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown',
+      jobALabel: 'Backup', jobAStart: 1, jobADur: 1,
+      jobBLabel: 'Scan', jobBStart: 4, jobBDur: 1,
+      jobCLabel: 'Digest'
+    }))
+    const tcVis = visibleText(twoClean)
+    assert(tcVis.includes('3 charted lanes: Unknown') && tcVis.includes('1 / 3 Unknown') && tcVis.includes('Digest: Unknown') && !tcVis.includes('No overlap'))
+    assert.equal(descendants(twoClean).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 2)
+
+    // 2 known lanes WITH confirmed 1 h collision + 1 unmeasured -> reports confirmed collision AND 1 / 3 Unknown!
+    const twoHit = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Two colliding lanes + 1 unknown',
+      overlapPrefix: '3 charted lanes: ', overlapSuffix: ' overlap', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown', hourUnit: ' h',
+      jobALabel: 'Index', jobAStart: 1, jobADur: 2,
+      jobBLabel: 'Scan', jobBStart: 2, jobBDur: 2,
+      jobCLabel: 'Digest'
+    }))
+    const thVis = visibleText(twoHit)
+    assert(thVis.includes('3 charted lanes: 1 h overlap') && thVis.includes('1 / 3 Unknown') && thVis.includes('Digest: Unknown'))
+    assert(!thVis.includes('No overlap'))
+
+    // Real measured idle lane (dur=0) alongside 2 non-overlapping jobs -> all 3 idle tracks drawn, No overlap
+    const realIdle = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Real measured idle lane',
+      overlapPrefix: '3 charted lanes: ', noOverlapText: '3 charted lanes: No overlap', missingText: 'Unknown',
+      jobALabel: 'Idle job', jobAStart: 1, jobADur: 0,
+      jobBLabel: 'Index', jobBStart: 3, jobBDur: 2,
+      jobCLabel: 'Digest', jobCStart: 6, jobCDur: 1
+    }))
+    assert(visibleText(realIdle).includes('3 charted lanes: No overlap') && !visibleText(realIdle).includes('Unknown'))
+    assert.equal(descendants(realIdle).filter(n => n.tag === 'rect' && n.attributes.width === '336').length, 3)
+
+    // 15-second overlap (daytime AND across midnight) -> <0.01 h overlap, NEVER No overlap or 0 h
+    for (const [lbl, params] of [
+      ['15s daytime', { jobAStart: 1, jobADur: 1 + 15 / 3600, jobBStart: 2, jobBDur: 1, jobCStart: 5, jobCDur: 1 }],
+      ['15s midnight', { jobAStart: 23, jobADur: 1 + 15 / 3600, jobBStart: 0, jobBDur: 1, jobCStart: 5, jobCDur: 1 }]
+    ]) {
+      const m15 = mountHtml(render(load('basic:workspace-automation-timeline'), {
+        heading: lbl, overlapPrefix: '3 charted lanes: ', overlapSuffix: ' overlap', noOverlapText: '3 charted lanes: No overlap', hourUnit: ' h',
+        ...params
+      }))
+      const v15 = visibleText(m15)
+      assert(v15.includes('3 charted lanes: <0.01 h overlap'), `${lbl} must display <0.01 h overlap, got: ${v15}`)
+      assert(!v15.includes('No overlap') && !v15.includes('0 h overlap'), `${lbl} must stay distinct from zero`)
+    }
   }
 })
 
@@ -1237,14 +1312,34 @@ test('regression: handoff delays handles pending/partial EN and ZH reports and 8
   }
 })
 
-test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-of-range, and 74% collisions with aligned unpriced status', () => {
+test('regression: cost usage derives badge and metric from single unpricedValue and distinguishes unknown (-1), measured 0%, out-of-range, and 74% collisions', () => {
+  // Removed redundant unpricedBadge param is rejected so badge and metric can never conflict
+  assert.throws(() => compile(load('basic:workspace-cost-usage'), {unpricedBadge: '0 categories'}), /Unknown parameter unpricedBadge/)
+
+  // 0. Single-measurement unpricedValue checks (missing, explicit zero, known nonzero) with NO redundant badge param
+  {
+    const zeroOnly = mountHtml(renderCompiled(compile(load('basic:workspace-cost-usage'), {
+      chargeValue: '10.00 USD',
+      estimateValue: '0.00 USD',
+      unpricedValue: '0 categories'
+    }, false, translateAst)))
+    const zVis = visibleText(zeroOnly)
+    assert(zVis.includes('Unpriced: 0 categories') && zVis.includes('Unpriced 0 categories') && !zVis.includes('Unpriced: Unknown'))
+
+    const nonzeroOnly = mountHtml(renderCompiled(compile(load('basic:workspace-cost-usage'), {
+      chargeValue: '10.00 USD',
+      unpricedValue: '2 external sessions'
+    }, false, translateAst)))
+    const nVis = visibleText(nonzeroOnly)
+    assert(nVis.includes('Unpriced: 2 external sessions') && nVis.includes('Unpriced 2 external sessions') && !nVis.includes('Unpriced: Unknown'))
+  }
+
   // 1. Missing premium pool (-1) with confirmed 24.80 USD charges, without showUsage (EN)
   {
     const m = mountHtml(render(load('basic:workspace-cost-usage'), {
       heading: 'Billing only snapshot',
       poolBadgePrefix: 'Premium pool ',
       poolMissingBadge: 'Premium pool: Unknown',
-      unpricedBadge: 'Unpriced: Unknown',
       chargeLabel: 'Confirmed charges',
       chargeValue: '24.80 USD',
       estimateLabel: 'Unbilled estimate',
@@ -1253,7 +1348,7 @@ test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-o
       poolPct: -1,
       poolMissingText: 'Unknown',
       poolMissingNote: 'No valid premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.',
-      unpricedLabel: 'Unpriced or unknown',
+      unpricedLabel: 'Unpriced',
       unpricedValue: 'No pool export',
       allowanceLabel: 'Premium model allowance utilization'
     }))
@@ -1262,7 +1357,7 @@ test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-o
     assert.equal(shows[1].hidden, false, 'Missing-pool explanation visible')
     assert.equal(shows[2].hidden, true, 'Usage table hidden when showUsage is 0')
     const vis = visibleText(m)
-    assert(vis.includes('Premium pool: Unknown') && vis.includes('Unpriced: Unknown') && vis.includes('Confirmed charges 24.80 USD') && vis.includes('Premium allowance used Unknown'))
+    assert(vis.includes('Premium pool: Unknown') && vis.includes('Unpriced: No pool export') && vis.includes('Confirmed charges 24.80 USD') && vis.includes('Unbilled estimate ~3.10 USD') && vis.includes('Premium allowance used Unknown'))
     assert(!vis.includes('74%') && !vis.includes('42%') && !vis.includes('32%') && !vis.includes('0%'))
   }
 
@@ -1273,7 +1368,6 @@ test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-o
       chargeValue: '24.80 USD',
       estimateValue: '~3.10 USD',
       poolPct: -1,
-      unpricedBadge: '高阶池未导出',
       unpricedValue: '无高阶池导出',
       showUsage: 1,
       usageRows: '标准池账单|24.80 USD|已出账 · 周期已核对;当日估算|~3.10 USD|估算 · 按令牌未出账;高阶额度池|未知|未知 · 缺导出计量'
@@ -1283,17 +1377,16 @@ test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-o
     assert.equal(shows[1].hidden, false)
     assert.equal(shows[2].hidden, false)
     const vis = visibleText(m)
-    assert(vis.includes('高阶额度池：未知') && vis.includes('24.80 USD') && vis.includes('高阶包含额度已用 未知'))
+    assert(vis.includes('高阶额度池：未知') && vis.includes('未计价项: 无高阶池导出') && vis.includes('24.80 USD') && vis.includes('高阶包含额度已用 未知'))
     assert(!vis.includes('74%') && !vis.includes('42%') && !vis.includes('32%') && !vis.includes('0%'))
   }
 
-  // 3. Measured 0% premium pool with aligned 0 unpriced categories + confirmed charges
+  // 3. Measured 0% premium pool with aligned 0 unpriced sessions + confirmed charges
   {
     const m = mountHtml(render(load('basic:workspace-cost-usage'), {
       heading: 'Standard-only billing week',
       poolBadgePrefix: 'Premium pool ',
       poolMissingBadge: 'Premium pool: Unknown',
-      unpricedBadge: '0 unpriced categories',
       chargeLabel: 'Confirmed charges',
       chargeValue: '12.40 USD',
       estimateLabel: 'Unbilled estimate',
@@ -1301,7 +1394,7 @@ test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-o
       poolLabel: 'Premium allowance used',
       poolPct: 0,
       poolMissingText: 'Unknown',
-      unpricedLabel: 'Unpriced or unknown',
+      unpricedLabel: 'Unpriced',
       unpricedValue: '0 sessions',
       allowanceLabel: 'Premium model allowance utilization',
       showUsage: 1,
@@ -1312,16 +1405,15 @@ test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-o
     assert.equal(shows[1].hidden, true)
     assert.equal(shows[2].hidden, false)
     const vis = visibleText(m)
-    assert(vis.includes('Premium pool 0%') && vis.includes('12.40 USD') && vis.includes('0 unpriced categories') && !vis.includes('Premium pool: Unknown'))
+    assert(vis.includes('Premium pool 0%') && vis.includes('Unpriced: 0 sessions') && vis.includes('12.40 USD') && !vis.includes('Premium pool: Unknown'))
   }
 
-  // 4. Deliberate 74% + 24.80 USD collision without showUsage (EN & ZH) with aligned Unpriced: Unknown
+  // 4. Deliberate 74% + 24.80 USD collision without showUsage (EN & ZH)
   for (const [label, params] of [
     ['EN 74% collision', {
       heading: 'Real billing snapshot',
       poolBadgePrefix: 'Premium pool ',
       poolMissingBadge: 'Premium pool: Unknown',
-      unpricedBadge: 'Unpriced: Unknown',
       chargeLabel: 'Confirmed charges',
       chargeValue: '24.80 USD',
       estimateLabel: 'Unbilled estimate',
@@ -1329,7 +1421,7 @@ test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-o
       poolLabel: 'Premium allowance used',
       poolPct: 74,
       poolMissingText: 'Unknown',
-      unpricedLabel: 'Unpriced or unknown',
+      unpricedLabel: 'Unpriced',
       unpricedValue: 'Unknown',
       allowanceLabel: 'Premium model allowance utilization'
     }],
@@ -1418,6 +1510,45 @@ test('adversarial: resource monitor handles omitted system disk, real zeros, and
     assert.equal(shows[4].hidden, false)
   }
 
+  // Tiny fractional equal categories (4 x 0.006 GB = 0.024 GB) -> exact [90, 90, 90, 90] totaling 360 (no clipping!)
+  {
+    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
+      heading: 'Four 0.006 GB categories',
+      totalLabel: 'Total disk', kOther: 'System', kRepos: 'Repos', kCache: 'Cache', kFree: 'Free',
+      otherGb: 0.006, reposGb: 0.006, cacheGb: 0.006, freeGb: 0.006
+    }))
+    const rects = descendants(m).filter(n => n.tag === 'rect')
+    const widths = rects.map(r => Math.round(Number(r.attributes.width) * 1000) / 1000)
+    assert.deepEqual(widths, [90, 90, 90, 90], 'Raw sum 0.024 GB must divide into four equal 90px segments')
+    const lastRight = Number(rects.at(-1).attributes.x) + Number(rects.at(-1).attributes.width)
+    assert(Math.abs(lastRight - 360) < 1e-6, 'Stacked rects must fill 360px viewBox without clipping')
+    assert(visibleText(m).includes('Total disk 0.02 GB'))
+  }
+
+  // Ultra-tiny positive categories (4 x 0.001 GB = 0.004 GB) -> <0.01 GB display (distinct from 0 GB) and [90,90,90,90]
+  {
+    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
+      heading: 'Four 0.001 GB categories',
+      totalLabel: 'Total disk',
+      otherGb: 0.001, reposGb: 0.001, cacheGb: 0.001, freeGb: 0.001
+    }))
+    const rects = descendants(m).filter(n => n.tag === 'rect')
+    assert.deepEqual(rects.map(r => Math.round(Number(r.attributes.width) * 1000) / 1000), [90, 90, 90, 90])
+    assert(visibleText(m).includes('Total disk <0.01 GB'))
+  }
+
+  // Fractional & mixed including legitimate zero (0.5, 0.25, 0, 0.25) -> [180, 90, 0, 90] totaling 360
+  {
+    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
+      heading: 'Fractional mixed disk',
+      totalLabel: 'Total disk', kCache: 'Cache',
+      otherGb: 0.5, reposGb: 0.25, cacheGb: 0, freeGb: 0.25
+    }))
+    const rects = descendants(m).filter(n => n.tag === 'rect')
+    assert.deepEqual(rects.map(r => Math.round(Number(r.attributes.width) * 1000) / 1000), [180, 90, 0, 90])
+    assert(visibleText(m).includes('Total disk 1 GB') && visibleText(m).includes('Cache 0 GB'))
+  }
+
   // Malformed values stay Unknown
   {
     const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
@@ -1475,14 +1606,33 @@ test('adversarial: work history divides by unrounded raw sum (1/60 + 1/60 -> 50%
     assert(vis.includes('10 h') && vis.includes('50%') && vis.includes('20%') && vis.includes('10%') && !vis.includes('—'))
   }
 
-  // 4. Zero logged hours -> 0 h, 0%, no NaN or dash
+  // 4. Zero logged hours -> preserves 0 h times, omits undefined 0% rework badge and activity share bars, marks Rework share —
   {
     const m = mountHtml(render(load('basic:workspace-work-history'), {
       heading: 'Zero logged hours',
+      reworkSuffix: ' rework',
+      totalLabel: 'Logged time',
+      reworkMetricLabel: 'Rework time',
+      reworkShareLabel: 'Rework share',
       buildHours: 0, verifyHours: 0, reviewHours: 0, reworkHours: 0, coveragePct: 0
     }))
     const vis = visibleText(m)
-    assert(vis.includes('0 h') && vis.includes('0%') && !vis.includes('NaN') && !vis.includes('—'))
+    assert(vis.includes('Logged time 0 h') && vis.includes('Rework time 0 h') && vis.includes('Rework share —'))
+    assert(!vis.includes('0% rework') && !vis.includes('Rework share 0%') && !vis.includes('NaN'))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, 'Rework % badge hidden when rawSum === 0')
+    assert.equal(shows[2].hidden, true, 'Activity share Bands hidden when rawSum === 0')
+  }
+
+  // 4b. Ultra-tiny positive hours (0.002 + 0.002 h) -> <0.01 h display distinct from 0 h, exact 50%/50% shares
+  {
+    const m = mountHtml(render(load('basic:workspace-work-history'), {
+      heading: 'Ultra-tiny positive hours',
+      totalLabel: 'Logged time',
+      buildHours: 0.002, verifyHours: 0.002, reviewHours: 0, reworkHours: 0
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('Logged time <0.01 h') && vis.includes('50%'))
   }
 
   // 5. Partial hours or out-of-range coverage (> 100) -> Unknown and bars hidden
@@ -1644,17 +1794,29 @@ test('edge cases: escaping, zero denominators, long permission labels, duplicate
   assert(!escapedHtml.includes('<script>alert('))
   assert(allText(mountHtml(escapedHtml)).includes(xss))
 
-  // 2. Zero-minute handoff draws clean 0-width rects with no NaN
+  // 2. Zero-minute handoff preserves measured 0 min times while omitting undefined 0% share, ratio note, and empty bar
   const zeroHandoff = mountHtml(render(load('basic:workspace-handoff-delays'), {
     heading: 'Zero-minute automated handoff',
+    waitSuffix: ' queue wait', totalSuffix: ' end-to-end',
+    kDraft: 'Drafting', kQueue: 'Queue wait', kReview: 'Review', kConfirm: 'Confirm',
     draftMin: 0, queueMin: 0, reviewMin: 0, confirmMin: 0
   }))
-  const meterSvg = descendants(zeroHandoff).find(n => n.tag === 'svg' && n.attributes.viewBox === '0 0 360 24')
-  assert(meterSvg)
-  for (const rect of descendants(meterSvg).filter(n => n.tag === 'rect')) {
-    assert.equal(rect.attributes.width, '0')
-    assert.notEqual(rect.attributes.x, 'NaN')
-  }
+  const zVis = visibleText(zeroHandoff)
+  assert(zVis.includes('0 min queue wait') && zVis.includes('0 min end-to-end') && zVis.includes('Drafting 0 min') && zVis.includes('Queue wait 0 min'))
+  assert(!zVis.includes('(0%)') && !zVis.includes('0 / 0 min'), 'Must omit undefined 0/0 share on all-zero handoff')
+  const zShows = descendants(zeroHandoff).filter(n => n.className === 'show')
+  assert.equal(zShows[0].hidden, true, 'Empty stacked bar hidden when total is 0 min')
+  assert.equal(zShows[2].hidden, true, 'Ratio note hidden when total is 0 min')
+
+  // 2b. Equal tiny positive handoff (1/60 + 1/60 + 0 + 0 min) -> exact 50% share and equal 180px rects
+  const tinyHandoff = mountHtml(render(load('basic:workspace-handoff-delays'), {
+    heading: 'Equal tiny handoff',
+    waitSuffix: ' queue wait', totalSuffix: ' end-to-end',
+    draftMin: 1 / 60, queueMin: 1 / 60, reviewMin: 0, confirmMin: 0
+  }))
+  assert(visibleText(tinyHandoff).includes('(50%) queue wait'))
+  const tinyMeter = descendants(tinyHandoff).find(n => n.tag === 'svg' && n.attributes.viewBox === '0 0 360 24')
+  assert.deepEqual(descendants(tinyMeter).filter(n => n.tag === 'rect').map(r => Math.round(Number(r.attributes.width))), [180, 180, 0, 0])
 
   // 3. Permission map long labels near 512-char boundary and 513-char rejection
   const longRow = 'Long-Workspace-Actor-Identifier-Alpha-Beta-Gamma|Requested-With-Detailed-Notes -> Granted-Narrow-Branch-Only|Status-Requires-Manual-Review-Before-Proceeding'

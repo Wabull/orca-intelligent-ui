@@ -16,7 +16,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - **Count shared caches once** and list **unassigned processes separately** (never guess ownership).
 - Leave any unmeasured partition (such as `otherGb` when system disk usage was not read) at `-1` (`Unknown`). Never pass `0` for an unmeasured partition.
 
-**Computed vs caller fields**: All numeric metrics default to `-1` (`Unknown`). `Total disk` and the stacked disk `<Diagram>` render **only** when all four disk partitions (`otherGb`, `reposGb`, `cacheGb`, `freeGb`) are `>= 0` (and the bar only when their sum is `> 0`); when any partition is missing, `Total disk` stays `Unknown`, `partialDiskNote` is shown, and each measured partition is displayed individually without presenting a partial sum as total capacity. Memory (`0 <= memUsedGb <= memTotalGb`, `memTotalGb > 0`) and CPU (`0 <= cpuPct <= 100`) render `<Band>` bars only when valid, otherwise `Unknown`. The breakdown table stays hidden until `showBreakdown: 1` is explicitly passed with authorized `breakdownRows`.
+**Computed vs caller fields**: All numeric metrics default to `-1` (`Unknown`). `Total disk` and the stacked disk `<Diagram>` render **only** when all four disk partitions (`otherGb`, `reposGb`, `cacheGb`, `freeGb`) are `>= 0` (and the bar only when their raw sum is `> 0`), scaling every bar segment directly from the **unrounded** raw sum (displaying `<0.01 GB` if a positive sum rounds to zero) so tiny fractional categories never clip outside the chart. When any partition is missing, `Total disk` stays `Unknown`, `partialDiskNote` is shown, and each measured partition is displayed individually without presenting a partial sum as total capacity. Memory (`0 <= memUsedGb <= memTotalGb`, `memTotalGb > 0`) and CPU (`0 <= cpuPct <= 100`) render `<Band>` bars only when valid, otherwise `Unknown`. The breakdown table stays hidden until `showBreakdown: 1` is explicitly passed with authorized `breakdownRows`.
 
 **Isolated labeled example (fictional data)**
 
@@ -47,7 +47,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "breakdownColumns": "Category|Usage & owner|Notes",
     "breakdownRows": "Repos|92 GB · Workspaces A/B|Includes build outputs & worktrees;Shared cache|58 GB · Shared (1x)|Reused across repos, count once;Agent procs|4.8 GB RAM · Local|2 indexing & build tasks active;Other procs|6.2 GB RAM · Unknown|Unassigned, verify separately",
     "dedupFold": "Expand: Deduplication and attribution notes",
-    "dedupNote": "Find the growth source before cleanup. Count shared caches once and list unassigned processes separately; unmeasured disk, memory or CPU stays unknown."
+    "dedupNote": "Find the growth source before cleanup. Count shared caches once and list unassigned processes separately; stacked bars scale from the raw sum of measured partitions, and unmeasured disk, memory or CPU stays unknown."
   }
 }
 ```
@@ -63,7 +63,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - Convert every charted bar (`jobAStart`/`jobADur`, `jobBStart`/`jobBDur`, `jobCStart`/`jobCDur`) into one shared 24-hour base time zone before checking overlaps.
 - Read-only last-run logs and next scheduled timestamps; mark missing logs as **Unknown**.
 
-**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Valid lanes (`0 <= start <= 24`, `0 <= dur <= 24`) normalize onto a circular 24-hour clock so overnight windows wrap across midnight and draw both halves on the same lane (`[23:00, 24:00]` and `[00:00, 01:00]`). The overlap badge explicitly scopes its result to the **3 charted lanes** (`3 charted lanes: 1 h overlap`, `3 charted lanes: No overlap`, or `3 charted lanes: Unknown` when any lane is unmeasured), using deduplicated inclusion-exclusion hours (`ovAB + ovAC + ovBC - 2 * ovABC`). If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the 3-lane overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
+**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Only measured lanes (`0 <= start <= 24`, `0 <= dur <= 24`) draw an idle background track and bars (normalizing onto a circular 24-hour clock so overnight windows wrap past `00:00`); unmeasured lanes omit the idle track and display an explicit `Unknown` label so missing data never looks idle. Collision status is decided from the **raw** deduplicated overlap (`ovAB + ovAC + ovBC - 2 * ovABC > 0`, displaying `<0.01 h` for sub-36-second positive overlaps) while clearly distinguishing a confirmed collision among observed lanes alongside an `N / 3 Unknown` badge from an unknown overall outcome when no collision is observed yet. If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the 3-lane overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
 
 **Isolated labeled example (fictional data)**
 
@@ -88,13 +88,13 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "jobCDur": 1,
     "hourUnit": " h",
     "kIdle": "Idle hours",
-    "timelineLabel": "24h schedule lanes (3 charted lanes; overnight jobs wrap; overlap counts unique clock hours)",
+    "timelineLabel": "24h schedule lanes (3 charted lanes; unmeasured lanes never appear idle; overnight jobs wrap; raw overlap detection)",
     "showSchedule": 1,
     "scheduleColumns": "Job|Window & overlap|Last vs next",
     "scheduleRows": "Repo index|01:00-03:00 UTC+8 · 1h overlap|OK (42m) · Next 01:00;Dep scan|02:00-04:00 UTC+8 · 1h overlap|OK (14m wait) · Next 02:00;Snap sync|21:00 UTC (05:00+8) · None|Unknown · Next 05:00",
     "overlapRow": 2,
     "tzFold": "Expand: 3-lane scope, overnight wrap & overlap notes",
-    "tzNote": "Timeline and overlap badge cover only the 3 charted lanes above (additional rows in the schedule table are outside this overlap calculation); overnight jobs wrap past 00:00, 3-way overlap is deduplicated, and missing logs stay unknown."
+    "tzNote": "Timeline and overlap badge cover only the 3 charted lanes above (additional rows in the schedule table are outside this overlap calculation); unmeasured lanes are marked unknown rather than idle, overnight jobs wrap past 00:00, and raw deduplicated overlap keeps short positive collisions distinct from zero."
   }
 }
 ```
@@ -110,7 +110,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - Verified scope coverage counts (`0..100`, or `-1` when unknown) and explicit rework/retry entries.
 - Exclude unlogged offline work from measured totals and list it as **Unknown**.
 
-**Computed vs caller fields**: All four activity hours (`buildHours`, `verifyHours`, `reviewHours`, `reworkHours`) and `coveragePct` default to `-1` (`Unknown`). When all four activity hours are `>= 0`, every percentage (`buildPct`, `verifyPct`, `reviewPct`, `reworkBarPct`, `reworkPct`) divides by the **unrounded** sum (`rawSum = buildHours + verifyHours + reviewHours + reworkHours`), while `displaySum = round(100 * rawSum) / 100` is used only for the displayed `Logged time` metric — so equal short intervals such as `1/60 h + 1/60 h` yield exact `50%` and `50%`. If any activity hour is negative (`-1`), totals, rework share, and `<Band>` bars stay hidden/`Unknown`. The history table stays hidden until `showHistory: 1` is passed.
+**Computed vs caller fields**: All four activity hours (`buildHours`, `verifyHours`, `reviewHours`, `reworkHours`) and `coveragePct` default to `-1` (`Unknown`). When all four activity hours are `>= 0` and their **unrounded** sum (`rawSum`) is `> 0`, every percentage divides by `rawSum` (displaying `<0.01 h` if a positive sum rounds to zero) so equal short intervals such as `1/60 h + 1/60 h` yield exact `50%` and `50%`. When all four hours are measured `0` (`rawSum === 0`), `Logged time` and `Rework time` retain `0 h` while undefined share bars and rework badge are omitted and `Rework share` displays `—`. If any activity hour is negative (`-1`), totals, rework share, and `<Band>` bars stay hidden/`Unknown`. The history table stays hidden until `showHistory: 1` is passed.
 
 **Isolated labeled example (fictional data)**
 
@@ -140,7 +140,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "historyRows": "Mon-Tue · 9.5 h|Build · 3/3 modules, no rework;Wed · 5.5 h|Verify · Narrow & dark, 2 bugs;Thu · 3.8 h|Review · 2 reviews, wait excluded;Fri · 5.2 h|Rework · Retested 2 bugs, drift;Week · Unknown|Offline checks · Unlogged",
     "reworkRow": 4,
     "methodFold": "Expand: Coverage and rework accounting",
-    "methodNote": "All percentages divide by the unrounded sum of the four logged activity hours (rounded only for display); unlogged offline time stays unknown."
+    "methodNote": "All percentages divide by the unrounded sum of the four logged activity hours (rounded only for display); when total time is 0 h, shares are undefined and bars are omitted; unlogged offline time stays unknown."
   }
 }
 ```
@@ -155,7 +155,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - Authorized handoff timestamps: work start, handoff/request sent, recipient pickup, feedback returned, and owner confirmation.
 - Separate active **Drafting effort**, **Queue wait (to pickup)**, **Active review**, and **Confirmation**; leave any pending or missing-receipt phase at `-1` so it renders explicitly as **Unknown** without implying a duration, queue share, or end-to-end total.
 
-**Computed vs caller fields**: All four phase durations (`draftMin`, `queueMin`, `reviewMin`, `confirmMin`) default to `-1` (`Unknown`), and `showEvents` defaults to `0` (hidden). Measured timings **never** trigger a demo event log — even if real timings happen to equal `8 / 190 / 12 / 6`, the event table and handoff sequence remain hidden unless the caller explicitly passes `showEvents: 1` along with real `eventRows`, `seqNodes`, and `seqEdges`. When all four durations are `>= 0`, end-to-end total (`rawTotal`), queue-wait share (`waitPct`), top badges, stacked bar, and ratio note update automatically. Whenever any phase is `< 0`, that phase renders as `missingText` and the stacked bar and ratio note are replaced by `pendingBadge`, `{missingCount} / 4 {missingText}`, and `pendingNote`.
+**Computed vs caller fields**: All four phase durations (`draftMin`, `queueMin`, `reviewMin`, `confirmMin`) default to `-1` (`Unknown`), and `showEvents` defaults to `0` (hidden). Measured timings **never** trigger a demo event log — even if real timings happen to equal `8 / 190 / 12 / 6`, the event table and handoff sequence remain hidden unless the caller explicitly passes `showEvents: 1` along with real `eventRows`, `seqNodes`, and `seqEdges`. When all four durations are `>= 0` and their sum `rawTotal > 0`, end-to-end total, queue-wait share (`waitPct`), top badges, stacked bar, and ratio note update automatically. When all four durations are measured `0` (`rawTotal === 0`), measured `0 min` totals and metrics are preserved while the undefined `0 / 0` share, ratio note, and stacked bar are omitted. Whenever any phase is `< 0`, that phase renders as `missingText` and the stacked bar and ratio note are replaced by `pendingBadge`, `{missingCount} / 4 {missingText}`, and `pendingNote`.
 
 **Isolated labeled example (fictional data)**
 
@@ -203,7 +203,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - Keep **Confirmed charges**, **Unbilled estimates**, **Included pool limits**, and **Unknowns** separate on both metrics and table rows.
 - Leave `poolPct` at `-1` when no premium-pool export is available so the top badge and metric show **Unknown** and the utilization `<Band>` stays hidden while preserving valid billed charges and estimates; pass `poolPct: 0` only for measured 0% utilization. Out-of-range values (`< 0` or `> 100`) also render as **Unknown**.
 
-**Computed vs caller fields**: All cost strings default to `Unknown`, `poolPct` defaults to `-1`, and `showUsage` defaults to `0` (hidden). Measured `poolPct` **never** triggers a demo usage breakdown — even when a real report passes `poolPct: 74` and a confirmed charge without `usageRows`, the usage table stays hidden until the caller explicitly passes `showUsage: 1` with authorized `usageRows`.
+**Computed vs caller fields**: All cost strings default to `Unknown`, `poolPct` defaults to `-1`, and `showUsage` defaults to `0` (hidden). Both the top unpriced badge (`{unpricedLabel}: {unpricedValue}`) and the unpriced `<Metric>` derive from the single `unpricedValue` input so one reading can never produce conflicting badge and metric states. Measured `poolPct` **never** triggers a demo usage breakdown — even when a real report passes `poolPct: 74` and a confirmed charge without `usageRows`, the usage table stays hidden until the caller explicitly passes `showUsage: 1` with authorized `usageRows`.
 
 **Isolated labeled example (fictional data)**
 
@@ -214,7 +214,6 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "heading": "Sample · Cost and model usage",
     "poolBadgePrefix": "Premium pool ",
     "poolMissingBadge": "Premium pool: Unknown",
-    "unpricedBadge": "Sample · 1 unpriced category",
     "chargeLabel": "Confirmed charges",
     "chargeValue": "18.40 USD",
     "estimateLabel": "Unbilled estimate",
@@ -223,7 +222,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "poolPct": 74,
     "poolMissingText": "Unknown",
     "poolMissingNote": "No valid premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.",
-    "unpricedLabel": "Unpriced or unknown",
+    "unpricedLabel": "Unpriced",
     "unpricedValue": "2 external sessions",
     "allowanceLabel": "Premium model allowance utilization",
     "showUsage": 1,
