@@ -1,11 +1,13 @@
-import {deploy} from '../deploy.mjs'
+import {deploy,files as deployFiles} from '../deploy.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {createHash} from 'node:crypto'
+import {existsSync,mkdirSync,mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
+import {dirname,join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {execFileSync} from 'node:child_process'
 import {compile} from '../intelligent-ui/engine/compiler.mjs'
+import {newer} from '../plugin/updates.mjs'
 import {task,orcaItem,itemLink,unwrapItemPage,view,aggregate} from '../intelligent-ui/scripts/orca-boards.mjs'
 
 const one=task({id:'a',title:'Verify | \\ ; details',status:'review',ref:'A-1',description:'- [ ] 用户确认',project:'A'})
@@ -171,7 +173,7 @@ function runIsolated(t,scriptBody){
   execFileSync(process.execPath,['--input-type=module','-e',code],{env,encoding:'utf8',stdio:'pipe'})
 }
 
-test('native Orca bot items work for selected bot and all-bots overview without Kanso, honoring scope honesty and local completion',t=>{
+test('native Orca bot items work for selected bot and all-bots overview without Kanso, honoring scope honesty, localization and local completion',t=>{
   runIsolated(t,`
     const calls=[]
     const bots=[
@@ -180,13 +182,12 @@ test('native Orca bot items work for selected bot and all-bots overview without 
       {id:'bot-remote',name:'RemoteBot',server:{name:'srv-1'},paused:false}
     ]
     const itemsByBot={
-      AlphaBot:[
-        {uid:'u-938',number:938,title:'Ship native Orca items',status:'needs_you',owner:{botId:'bot-a',name:'AlphaBot'},updatedAt:2000,
+      'bot-a':[
+        {uid:'u-938',number:938,title:'Ship native Orca items',status:'needs_you',owner:{botId:'bot-a',name:'AlphaBot'},assignee:{kind:'owner'},updatedAt:2000,
           description:'PRIVATE_DESC_A',question:{eventId:'q1',text:'PRIVATE_Q_A'},links:[{kind:'dispatch',ref:'ctx_1',state:'working'}]},
-        {uid:'u-42',number:42,title:'Verify pagination',status:'working',owner:{botId:'bot-a',name:'AlphaBot'},updatedAt:3000},
-        {uid:'u-leak',number:999,title:'Stray other bot item',status:'planned',owner:{botId:'bot-b',name:'BetaBot'},updatedAt:1500}
+        {uid:'u-42',number:42,title:'Verify pagination',status:'working',owner:{botId:'bot-a',name:'AlphaBot'},updatedAt:3000}
       ],
-      BetaBot:[
+      'bot-b':[
         {uid:'u-77',number:77,title:'Wait on upstream CI',status:'waiting',owner:{botId:'bot-b',name:'BetaBot'},updatedAt:2500,wait:{text:'PRIVATE_WAIT_B',at:1}},
         {uid:'u-88',number:88,title:'Plan docs polish',status:'planned',owner:{botId:'bot-b',name:'BetaBot'},updatedAt:1000}
       ]
@@ -200,8 +201,8 @@ test('native Orca bot items work for selected bot and all-bots overview without 
       if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[{id:'ws-1',displayName:'AlphaBot',path:'/tmp/ws-1'}],truncated:true}
       if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
         assert(!args.includes('--all'),'Must query open items by default without --all')
-        const botName=args[args.indexOf('--bot')+1]
-        return {items:itemsByBot[botName]??[],nextCursor:null}
+        const botId=args[args.indexOf('--bot')+1]
+        return {items:itemsByBot[botId]??[],nextCursor:null}
       }
       throw Error('Unexpected CLI call: '+args.join(' '))
     }
@@ -210,22 +211,35 @@ test('native Orca bot items work for selected bot and all-bots overview without 
     const botRes=await main(['scope','--bot','AlphaBot','--en'],io)
     assert.match(botRes.output,/^::orca-visual/)
     assert.equal(botRes.saved,true)
-    assert.equal(botRes.board.rows.length,2,'Stray item belonging to BetaBot must not leak into AlphaBot scope')
+    assert.equal(botRes.board.rows.length,2)
     assert.deepEqual(botRes.board.rows.map(r=>r.itemNumber),[938,42])
     assert.equal(botRes.summary.topLinks[0],'[Ship native Orca items](item:938)')
     assert(!calls.some(c=>c[0]==='worktree'),'Bot scope must not call unrelated worktree list')
+    assert(calls.some(c=>c[0]==='bot'&&c[1]==='item'&&c[argsIdx(c,'--bot')]==='bot-a'),'Queries bot by authoritative ID')
+    function argsIdx(c,flag){return c.indexOf(flag)+1}
     assert(botRes.summary.meta.includes('Orca items × 2'))
     assert(botRes.summary.meta.includes('Unavailable Todo Kanso'))
+    // Cross-language purity: EN summary and compiled page JSON have zero CJK chars
+    assert.doesNotMatch(JSON.stringify(botRes.summary),/[\\u3400-\\u9fff]/)
+    assert.doesNotMatch(JSON.stringify(panel({en:true}).page),/[\\u3400-\\u9fff]/)
     // 2. Refreshing selected bot again without Kanso still saves cleanly
     const botRes2=await main(['scope','--bot','AlphaBot','--en'],io)
     assert.equal(botRes2.saved,true)
     // 3. Overview across all local bots without Kanso, even with truncated worktree inventory
     const ovRes=await main(['overview','--en'],io)
     assert.equal(ovRes.saved,true)
-    assert.equal(ovRes.board.rows.length,5,'All 5 unique local bot items collected (remote bot excluded)')
-    assert(!calls.some(c=>c.includes('RemoteBot')),'Remote server bot must not be queried')
+    assert.equal(ovRes.board.rows.length,4,'All 4 unique local bot items collected (remote bot excluded)')
+    assert(!calls.some(c=>c.includes('bot-remote')||c.includes('RemoteBot')),'Remote server bot must not be queried')
     assert(ovRes.summary.meta.includes('Worktrees × 1 (limit)'),'Worktree cap acknowledged honestly in coverage')
+    assert(ovRes.summary.meta.includes('Agents × 1 (1 working, 0 waiting)'))
+    assert.doesNotMatch(JSON.stringify(ovRes.summary),/[\\u3400-\\u9fff]/)
     assert.deepEqual(ovRes.board.failed,['Todo Kanso'])
+    // Chinese localization uses Chinese activity and coverage labels
+    const ovZh=await main(['overview','--no-save'],io)
+    assert(ovZh.summary.meta.includes('Orca 事项 × 4'))
+    assert(ovZh.summary.meta.includes('会话 × 1（运行 1，等待 0）'))
+    assert(ovZh.summary.meta.includes('工作树 × 1（已达上限）'))
+    assert(ovZh.summary.first[0].outcome.includes('需你处理')&&ovZh.summary.first[0].outcome.includes('交由本人'))
     // 4. Local completion follows real item number #938 across Scopes, Overview, Saved only, and rescans
     const scopePanel=panel({en:true})
     assert(scopePanel.checks['938'] && scopePanel.checks['42'],'Actual item numbers are distinct display IDs')
@@ -233,7 +247,9 @@ test('native Orca bot items work for selected bot and all-bots overview without 
     panel({action:'complete',task:scopePanel.checks['938'].task,value:true,rev:scopePanel.completionRev,key:scopePanel.key})
     const ovPanel=panel({team:true,en:true})
     assert.equal(ovPanel.checks['938'].checked,true)
-    assert.equal(panel({team:true,cached:true,en:true}).checks['938'].checked,true)
+    const cachedPanel=panel({team:true,cached:true,en:true})
+    assert.equal(cachedPanel.checks['938'].checked,true)
+    assert(cachedPanel.meta.includes('Bot pause state unverified'),'Saved-only mode acknowledges unverified pause state')
     const ovRefresh=await main(['overview','--en'],io)
     assert.equal(ovRefresh.saved,true)
     assert.equal(ovRefresh.board.rows.find(r=>r.itemNumber===938).status,'done')
@@ -261,21 +277,23 @@ test('native Orca bot items work for selected bot and all-bots overview without 
   `)
 })
 
-test('pagination beyond 100, duplicate numbers/identities, mixed Kanso+Orca+stdin and saved-only paths',t=>{
+test('pagination beyond 100, duplicate numbers/identities with link suppression, mixed Kanso+Orca+stdin attribution and ref conflict',t=>{
   runIsolated(t,`
     const bots=[{id:'bot-p',name:'PageBot',paused:false}]
     // 125 items across 3 pages (50 + 50 + 25), plus one duplicate uid and one duplicate item number (42)
     const makeItems=(start,count)=>Array.from({length:count},(_,i)=>({
       uid:'uid-'+(start+i),number:start+i,title:'Open item #'+(start+i),
       status:i%4===0?'needs_you':i%4===1?'in_progress':i%4===2?'waiting':'planned',
-      owner:{botId:'bot-p',name:'PageBot'},updatedAt:1000+start+i
+      owner:{botId:'bot-p',name:'PageBot'},updatedAt:1000+start+i,
+      links:start+i===10?[{kind:'dispatch',ref:'ctx_10',state:'working'}]:[]
     }))
     const p1=[...makeItems(1,50)]
     const p2=[...makeItems(51,50),{uid:'uid-42',number:42,title:'Open item #42 fresher',status:'needs_you',owner:{botId:'bot-p',name:'PageBot'},updatedAt:9999}]
     const p3=[...makeItems(101,25),{uid:'uid-42-dup-num',number:42,title:'Distinct uid same number 42',status:'in_progress',owner:{botId:'bot-p',name:'PageBot'},updatedAt:5000}]
     const kansoTodos=[
       {id:'k-1',ref:'K-1',title:'Kanso alpha task',status:'doing',project:'Alpha',updatedAt:4000,sessions:[{workspaceId:'bot:bot-p',agent:'codex'}]},
-      {id:'k-2',ref:'K-2',title:'Kanso beta task',status:'ready',project:'Beta',updatedAt:3500,sessions:[]}
+      {id:'k-2',ref:'K-2',title:'Kanso beta task',status:'ready',project:'Beta',updatedAt:3500,sessions:[]},
+      {id:'k-conflict',ref:'item:20',title:'Kanso claiming item:20',status:'doing',project:'Beta',updatedAt:3200,sessions:[]}
     ]
     const seenCursors=[]
     const fakeCli=async(...args)=>{
@@ -295,30 +313,46 @@ test('pagination beyond 100, duplicate numbers/identities, mixed Kanso+Orca+stdi
       throw Error('Unexpected: '+args.join(' '))
     }
     const stdinRows=[
-      {id:'enrich-orca',ref:'item:10',title:'Ignored overwrite',status:'in_progress',next:'Verify item 10 next step'},
+      {id:'enrich-orca',ref:'item:10',title:'Ignored overwrite',status:'waiting',outcome:'Fake outcome',workers:9,evidence:'Manual note',next:'Verify item 10 next step'},
+      {id:'conflict-ref',ref:'item:20',title:'Supplied note on contested ref',status:'planned',next:'Check both sources'},
       {id:'no-collide',ref:'PR-10',title:'Separate PR ref 10',status:'planned'},
       {id:'no-ref',title:'Independent stdin task without Kanso ref',status:'waiting'},
-      {id:'enrich-kanso',ref:'K-1',title:'Ignored',status:'in_progress',next:'Kanso follow-up'}
+      {id:'enrich-kanso',ref:'K-1',title:'Ignored',status:'in_progress',evidence:'Extra Kanso note',next:'Kanso follow-up'}
     ]
     const io={runCli:fakeCli,readStdin:()=>JSON.stringify(stdinRows),log:()=>{},err:()=>{},write:()=>{}}
     const res=await main(['overview','--stdin','--en'],io)
     assert.deepEqual(seenCursors,[null,'cur-2','cur-3'])
-    // 125 unique uids + 1 distinct uid sharing #42 = 126 Orca items + 2 Kanso + 2 non-merged stdin = 130 total
-    assert.equal(res.board.rows.length,130)
-    assert.equal(res.board.failed.length,0)
-    // Duplicate uid-42 kept fresher version once
-    const uid42=res.board.rows.filter(r=>r.id==='orca-item:uid-42')
-    assert.equal(uid42.length,1)
-    assert.equal(uid42[0].title,'Open item #42 fresher')
-    // Duplicate item number 42 both survived and compiled with distinct display IDs (#42 and #42-2)
+    // 126 Orca + 3 Kanso + 3 standalone stdin (conflict-ref, no-collide, no-ref) = 132
+    assert.equal(res.board.rows.length,132)
+    // Duplicate item #42 triggers integrity warning and suppresses links on BOTH rows
+    assert(res.board.failed.includes('Orca items (duplicate #42)'))
+    const dupRows=res.board.rows.filter(r=>r.itemNumber===42)
+    assert.equal(dupRows.length,2)
+    for(const dr of dupRows){
+      assert.equal(dr.ambiguousRef,true)
+      assert.equal(dr.link,undefined,'Ambiguous duplicate item numbers must suppress links')
+    }
+    assert(!res.summary.topLinks?.some(l=>l.includes('(item:42)')),'Suppressed duplicate link must not appear in topLinks')
     const p=panel({team:true,en:true})
     assert(p.checks['42']&&p.checks['42-2'],'Duplicate item numbers get distinct display IDs')
     assert.notEqual(p.checks['42'].task,p.checks['42-2'].task)
-    // Mixed Orca item #10 enriched by item:10 without clobbering real owner/source, PR-10 stayed distinct
+    // Duplicate uid-42 kept fresher version once
+    assert.equal(res.board.rows.find(r=>r.id==='orca-item:uid-42').title,'Open item #42 fresher')
+    // Attribution: enriching native Orca #10 preserves authoritative status, outcome, workers, owner and source
     const item10=res.board.rows.find(r=>r.id==='orca-item:uid-10')
     assert.equal(item10.owner,'PageBot')
     assert.equal(item10.source,'orca')
+    assert.equal(item10.status,'in_progress','Supplied status must not overwrite native Orca status')
+    assert.equal(item10.workers,1,'Supplied workers must not overwrite native dispatch worker count')
+    assert.equal(item10.annotated,true)
+    assert.equal(item10.inputEvidence,'Manual note')
     assert.equal(item10.next,'Verify item 10 next step')
+    // Contested ref item:20 (claimed by both Kanso and Orca) stays a distinct supplied row without clobbering either
+    const conflictRow=res.board.rows.find(r=>r.source==='input'&&r.ref==='item:20')
+    assert(conflictRow&&conflictRow.evidence.includes('ref conflict: item:20'))
+    assert(res.board.rows.some(r=>r.id==='orca-item:uid-20'&&r.source==='orca'))
+    assert(res.board.rows.some(r=>r.id==='kanso:k-conflict'&&r.source==='kanso'))
+    // PR-10 and ref-less stdin stay distinct
     assert(res.board.rows.some(r=>r.ref==='PR-10'&&r.source==='input'))
     assert(res.board.rows.some(r=>r.title==='Independent stdin task without Kanso ref'&&r.source==='input'))
     // Project filter in overview stays honest: filtering to Alpha shows ONLY Kanso Alpha task, zero Orca items
@@ -329,8 +363,85 @@ test('pagination beyond 100, duplicate numbers/identities, mixed Kanso+Orca+stdi
     const cachedRes=await main(['cached','--en'],{log:()=>{},err:()=>{},write:()=>{}})
     assert.equal(cachedRes.board.cached,true)
     assert.equal(cachedRes.board.rows.length,127)
+    assert.deepEqual(cachedRes.board.bots,[],'Saved-only mode must not fabricate paused:false bot entries')
+    assert(cachedRes.summary.meta.includes('Bot pause state unverified'))
     assert(cachedRes.board.rows.some(r=>r.id==='kanso:k-1'))
     assert(cachedRes.board.rows.some(r=>r.id==='orca-item:uid-125'))
+  `)
+})
+
+test('authoritative ownership, colliding bot names, invalid envelopes, null rows and remote rejection',t=>{
+  runIsolated(t,`
+    // 1. Remote env defaults rejected consistently (both ORCA_ENVIRONMENT and ORCA_PAIRING_CODE)
+    const noopCli=async()=>{throw Error('should not run')}
+    process.env.ORCA_PAIRING_CODE='orca://pair?code=test'
+    await assert.rejects(()=>main(['overview'],{runCli:noopCli,log:()=>{},err:()=>{},write:()=>{}}),/Only local boards/)
+    delete process.env.ORCA_PAIRING_CODE
+    process.env.ORCA_ENVIRONMENT='remote-server'
+    await assert.rejects(()=>main(['overview'],{runCli:noopCli,log:()=>{},err:()=>{},write:()=>{}}),/Only local boards/)
+    process.env.ORCA_ENVIRONMENT='local'
+
+    // 2. Colliding bot names (two local bots both named SharedBot with distinct IDs) + contradictory/missing owners + null row
+    const collidingBots=[
+      {id:'bot-1',name:'SharedBot',paused:false},
+      {id:'bot-2',name:'SharedBot',paused:true}
+    ]
+    const collisionCli=async(...args)=>{
+      if(args[0]==='plugin')return {notAnArray:true}
+      if(args[0]==='bot'&&args[1]==='list')return {bots:collidingBots}
+      if(args[0]==='bot'&&args[1]==='chats')return {chats:[]}
+      if(args[0]==='agent'&&args[1]==='list')return {wrongKey:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        if(id==='bot-1')return {items:[
+          null,
+          {uid:'u-ok-1',number:101,title:'Real bot-1 item',status:'in_progress',owner:{botId:'bot-1',name:'SharedBot'},updatedAt:200},
+          {uid:'u-wrong-id',number:102,title:'Same name wrong botId',status:'needs_you',owner:{botId:'bot-2',name:'SharedBot'},updatedAt:300},
+          {uid:'u-missing-id',number:103,title:'Missing owner botId',status:'planned',owner:{name:'SharedBot'},updatedAt:100},
+          {uid:'u-rogue',number:104,title:'Out-of-roster owner',status:'planned',owner:{botId:'bot-rogue',name:'Rogue'},updatedAt:100}
+        ]}
+        if(id==='bot-2')return {items:[
+          {uid:'u-ok-2',number:201,title:'Real bot-2 item',status:'waiting',owner:{botId:'bot-2',name:'SharedBot'},updatedAt:250}
+        ]}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:collisionCli,log:()=>{},err:()=>{},write:()=>{}}
+    // Ambiguous name rejected for --bot
+    await assert.rejects(()=>main(['scope','--bot','SharedBot'],io),/Ambiguous bot name/)
+    // Authoritative ID works, isolates null row, rejects same-name/wrong-ID + missing-ID + rogue rows
+    const bot1Res=await main(['scope','--bot','bot-1','--no-save','--en'],io)
+    assert.deepEqual(bot1Res.board.rows.map(r=>r.itemNumber),[101])
+    assert(bot1Res.board.failed.includes('Orca items (owner mismatch × 3)'))
+    assert(bot1Res.board.failed.includes('Orca items (skipped 1)'))
+    assert(bot1Res.board.failed.includes('Todo Kanso'),'Non-array Kanso payload isolated without aborting valid Orca rows')
+    assert(bot1Res.board.failed.includes('Agents'),'Non-array agents payload isolated cleanly')
+    // Overview queries both colliding-name bots by ID, disambiguates roster names, and compiles cleanly
+    const ovCollision=await main(['overview','--no-save','--en'],io)
+    assert.deepEqual(ovCollision.board.rows.map(r=>r.itemNumber).sort((a,b)=>a-b),[101,201])
+    assert.equal(new Set(ovCollision.board.bots.map(b=>b.name)).size,2,'Colliding local bot names disambiguated')
+
+    // 3. Incompatible bot list envelope (missing bots array) must NOT overwrite a populated snapshot with 0 items
+    await main(['configure','kanso','off'],{log:()=>{}})
+    const goodCli=async(...args)=>{
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'bot-1',name:'GoodBot',paused:false}]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[{uid:'u-keep',number:55,title:'Keep me',status:'needs_you',owner:{botId:'bot-1',name:'GoodBot'},updatedAt:500}]}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const firstSave=await main(['overview','--en'],{runCli:goodCli,log:()=>{},err:()=>{},write:()=>{}})
+    assert.equal(firstSave.saved,true)
+    const badEnvelopeCli=async(...args)=>{
+      if(args[0]==='bot'&&args[1]==='list')return {unexpectedShape:true}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    // No saved scopes exist yet so overview fails cleanly instead of saving 0 rows over overview.json
+    await assert.rejects(()=>main(['overview','--en'],{runCli:badEnvelopeCli,log:()=>{},err:()=>{},write:()=>{}}),/No task source available/)
+    assert.equal(panel({team:true,en:true}).total,1,'Populated overview snapshot preserved on incompatible bot list envelope')
   `)
 })
 
@@ -348,12 +459,12 @@ test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty state
       if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
       if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
       if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
-        const botName=args[args.indexOf('--bot')+1]
-        if(botName==='RestrictedBot')throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
-        if(botName==='SlowBot')throw Object.assign(Error('timed out'),{killed:true,code:'ETIMEDOUT'})
+        const botId=args[args.indexOf('--bot')+1]
+        if(botId==='bot-r')throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
+        if(botId==='bot-s')throw Object.assign(Error('timed out'),{killed:true,code:'ETIMEDOUT'})
         return {items:[
           {uid:'u-good',number:5,title:'Good item',status:'in_progress',owner:{botId:'bot-g',name:'GoodBot'},updatedAt:100},
-          {uid:'u-bad',number:6,title:'',status:'bogus_state'}
+          {uid:'u-bad',number:6,title:'',status:'bogus_state',owner:{botId:'bot-g',name:'GoodBot'}}
         ],nextCursor:null}
       }
       throw Error('Unexpected: '+args.join(' '))
@@ -424,23 +535,102 @@ test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty state
   `)
 })
 
-test('real subprocess CLI timeout and unavailable command fail cleanly',async t=>{
+test('real subprocess CLI binds --environment local, strips pairing env, handles ENOENT and real timeout kills',async t=>{
   const home=mkdtempSync(join(tmpdir(),'boards-subproc-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
   const {cli}=await import('../intelligent-ui/scripts/orca-boards.mjs')
   const prevCmd=process.env.ORCA_CLI_COMMAND
   const prevTimeout=process.env.ORCA_CLI_TIMEOUT_MS
+  const prevEnv=process.env.ORCA_ENVIRONMENT
+  const prevPair=process.env.ORCA_PAIRING_CODE
   t.after(()=>{
-    if(prevCmd===undefined)delete process.env.ORCA_CLI_COMMAND
-    else process.env.ORCA_CLI_COMMAND=prevCmd
-    if(prevTimeout===undefined)delete process.env.ORCA_CLI_TIMEOUT_MS
-    else process.env.ORCA_CLI_TIMEOUT_MS=prevTimeout
+    for(const [k,v] of [['ORCA_CLI_COMMAND',prevCmd],['ORCA_CLI_TIMEOUT_MS',prevTimeout],['ORCA_ENVIRONMENT',prevEnv],['ORCA_PAIRING_CODE',prevPair]]){
+      if(v===undefined)delete process.env[k]
+      else process.env[k]=v
+    }
   })
-  // Unavailable binary
+  // 1. Unavailable binary
   process.env.ORCA_CLI_COMMAND=join(home,'does-not-exist-orca')
   await assert.rejects(()=>cli('bot','item','list'),err=>err.code==='ENOENT')
-  // Real timeout via node -e sleeping longer than ORCA_CLI_TIMEOUT_MS
+  // 2. Real subprocess verifies --environment local --json and cleaned env even if parent had pairing vars
   process.env.ORCA_CLI_COMMAND=process.execPath
-  process.env.ORCA_CLI_TIMEOUT_MS='150'
-  await assert.rejects(()=>cli('-e','setTimeout(()=>{},5000)'),err=>Boolean(err.killed||err.signal||err.code))
+  process.env.ORCA_ENVIRONMENT='remote-inherited'
+  process.env.ORCA_PAIRING_CODE='orca://pair?code=inherited'
+  process.env.ORCA_CLI_TIMEOUT_MS='5000'
+  const echoScript='console.log(JSON.stringify({ok:true,result:{argv:process.argv.slice(1),env:process.env.ORCA_ENVIRONMENT,pair:process.env.ORCA_PAIRING_CODE??null}}))'
+  const res=await cli('-e',echoScript,'--','bot','item','list')
+  assert.deepEqual(res.argv,['bot','item','list','--environment','local','--json'])
+  assert.equal(res.env,'local')
+  assert.equal(res.pair,null)
+  // 3. Real timeout: node script accepts production flags after -- and sleeps longer than timeout
+  process.env.ORCA_CLI_TIMEOUT_MS='200'
+  const started=Date.now()
+  await assert.rejects(
+    ()=>cli('-e','setTimeout(()=>{},10000)','--','bot','item','list'),
+    err=>err.killed===true&&(Date.now()-started)>=150
+  )
+})
+
+test('upgrade contract: stable 4.8.0 -> 4.8.1-rc.1 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',t=>{
+  // 1. Verify current manifest fingerprint is registered in deploy.mjs under current version
+  const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
+  const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
+  assert.equal(skillPkg.version,manifestPkg.version)
+  assert.equal(newer(manifestPkg.version,'4.8.0'),true,'Automatic upgrade recognizes candidate newer than 4.8.0')
+  assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
+  assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
+  assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
+  const h=f=>createHash('sha256').update(readFileSync(join('intelligent-ui',f))).digest('hex')
+  const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
+  const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
+  const deploySrc=readFileSync('deploy.mjs','utf8')
+  assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+  assert(deploySrc.includes("'4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823'"),'Published 4.8.0 fingerprint preserved')
+
+  // 2. Stable 4.8.0 (from git bdd0ba6 if available, else fresh install) -> candidate -> restore & next-version recognition -> tamper refusal
+  const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  const shared=join(home,'.agents','skills','intelligent-ui')
+  let seeded480=false
+  try{
+    execFileSync('git',['cat-file','-e','bdd0ba6:intelligent-ui/package.json'],{stdio:'ignore'})
+    for(const f of deployFiles){
+      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
+      const dest=join(shared,f)
+      mkdirSync(dirname(dest),{recursive:true})
+      writeFileSync(dest,bytes)
+    }
+    seeded480=true
+  }catch{}
+  if(seeded480){
+    assert.equal(deploy(home,'--upgrade'),'Installed V4')
+    assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v4.8.0','scripts','orca-boards.mjs')))
+    // Rollback from candidate to 4.8.0 backup works, then upgrading back to candidate works
+    assert.equal(deploy(home,'--restore-4.8.0'),'Restored V4.8.0')
+    assert.equal(deploy(home,'--upgrade'),'Installed V4')
+  }else{
+    assert.equal(deploy(home),'Installed V4')
+  }
+  assert.equal(deploy(home,'--upgrade'),'Kept')
+  // Simulate a subsequent next release upgrading FROM this installed candidate
+  const nextRepo=mkdtempSync(join(tmpdir(),'boards-next-'))
+  t.after(()=>rmSync(nextRepo,{recursive:true,force:true}))
+  for(const f of deployFiles){
+    const dest=join(nextRepo,'intelligent-ui',f)
+    mkdirSync(dirname(dest),{recursive:true})
+    writeFileSync(dest,readFileSync(join('intelligent-ui',f)))
+  }
+  writeFileSync(join(nextRepo,'intelligent-ui','SKILL.md'),readFileSync(join('intelligent-ui','SKILL.md'),'utf8')+'\n<!-- next -->\n')
+  writeFileSync(join(nextRepo,'deploy.mjs'),deploySrc)
+  const nextRes=execFileSync(process.execPath,['--input-type=module','-e',
+    "import {deploy} from './deploy.mjs';console.log(deploy("+JSON.stringify(home)+",'--upgrade'))"],
+    {cwd:nextRepo,encoding:'utf8'}).trim()
+  assert.equal(nextRes,'Installed V4','Next release must recognize installed candidate and upgrade cleanly')
+  assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v'+skillPkg.version,'scripts','orca-boards.mjs')))
+  // Tampering with installed skill files is refused
+  const tamperHome=mkdtempSync(join(tmpdir(),'boards-tamper-'))
+  t.after(()=>rmSync(tamperHome,{recursive:true,force:true}))
+  assert.equal(deploy(tamperHome),'Installed V4')
+  writeFileSync(join(tamperHome,'.agents','skills','intelligent-ui','SKILL.md'),readFileSync(join('intelligent-ui','SKILL.md'),'utf8')+'\n<!-- tampered -->\n')
+  assert.throws(()=>deploy(tamperHome,'--upgrade'),/Different installed files/)
 })
