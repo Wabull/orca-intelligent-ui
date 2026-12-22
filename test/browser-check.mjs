@@ -366,7 +366,7 @@ async function checkTrackerSettings(page,dir){
     window.orca={locale:'en',settings:{get:async key=>key==='language'?language:key==='theme'?theme:false,
       set:async(key,value)=>{if(key==='language')language=value;if(key==='theme')theme=value}},plugin:{request:async(name,data)=>{
       let value
-      if(name==='catalog')value={node:'v22.0.0',version:'4.8.2-rc.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
+      if(name==='catalog')value={node:'v22.0.0',version:'4.9.1-rc.1',samples:[],enumLabels:[],trackerPreferences:snapshot(),
         items:items.filter(item=>item.example.use==='team-tracker'?values.teamTaskTracker:item.example.use==='task-tracker'?values.singleTaskTracker:true)}
       if(name==='boards'&&Object.values(data).includes(undefined))throw Error('input: Invalid input')
       if(name==='boards')value={stamp:'a',scopes:[],errors:0,enabled:true}
@@ -381,15 +381,40 @@ async function checkTrackerSettings(page,dir){
     if(${expression})return 'passed';await new Promise(r=>setTimeout(r,25))
   }throw Error('Tracker settings did not update')})()`)
   orca('goto','--page',page,'--url',pathToFileURL(fixture).href)
-  assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('20')"),'passed')
+  assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('34')"),'passed')
   assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('No snapshot')"),'passed')
+  evalPage("document.getElementById('caption').click()")
+  assert.equal(evalWait("Array.from(document.querySelectorAll('#basicPickers select'),p=>p.length-1).join(',')==='18,2,14'"),'passed')
+  assert.equal(evalPage("String(document.getElementById('componentQuestion').hidden)"),'true')
+  evalPage("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.lastCopy=text}}})")
+  const checkPrompts=async()=>{
+    const [general,...groups]=document.querySelectorAll('#basicPickers select')
+    const pick=async(p,value)=>{
+      p.value=value
+      p.dispatchEvent(new Event('change'))
+      await new Promise(r=>setTimeout(r,0))
+      if(document.querySelectorAll('#basicPickers select[data-active]').length!==1||!p.value)throw Error(value)
+    }
+    for(const p of groups)for(const opt of Array.from(p.options).slice(1)){
+      await pick(p,opt.value)
+      const text=document.getElementById('componentPrompt').textContent
+      if(!text.includes(opt.value)||!document.getElementById('componentQuestion').offsetHeight)throw Error(opt.value)
+      document.getElementById('componentCopy').click()
+      if(window.lastCopy!==text||document.documentElement.scrollWidth>innerWidth+1)throw Error(text)
+    }
+    await pick(general,'interval-relation')
+    return String(document.getElementById('componentQuestion').hidden)
+  }
+  orca('viewport','--page',page,'--width','320','--height','850','--scale','1')
+  assert.equal(evalPage('('+checkPrompts+')()'),'true')
+  evalPage("document.getElementById('tasks').click()")
   orca('click','--page',page,'--selector','#gear')
   assert.equal(evalPage("document.querySelectorAll('#optsave,#optkanso,#optorca').length"),'0')
   for(const mode of ['dark','light']){
     evalPage("document.getElementById('"+mode+"').click()")
     assert.equal(evalWait("document.body.dataset.theme==='"+mode+"'"),'passed')
   }
-  for(const [key,count] of [['singleTaskTracker',19],['teamTaskTracker',18],['singleTaskTracker',19],['teamTaskTracker',20]]){
+  for(const [key,count] of [['singleTaskTracker',33],['teamTaskTracker',32],['singleTaskTracker',33],['teamTaskTracker',34]]){
     evalPage(`document.getElementById('${key}').focus()`)
     orca('keypress','--page',page,'--key','Space')
     assert.equal(evalWait(`document.querySelector('#basic').textContent.endsWith('${count}')`),'passed')
@@ -437,7 +462,14 @@ async function checkTrackerSettings(page,dir){
   console.log('Board panels 320/360/480/800 passed')
   orca('click','--page',page,'--selector','#caption')
   assert.equal(evalWait("document.querySelector('#board').hidden"),'passed')
-  console.log('Orca panel fixture tracker settings 20/19/18/19/20 and bilingual labels passed')
+  assert.equal(evalWait("document.querySelector('#basicPickers select')?.offsetHeight>0"),'passed')
+  evalPage("navigator.clipboard.writeText=async text=>{window.lastCopy=text}")
+  assert.equal(evalPage('('+checkPrompts+')()'),'true')
+  evalPage("const p=document.querySelectorAll('#basicPickers select')[2];p.value='workspace-checkup';p.dispatchEvent(new Event('change'));document.getElementById('reload').click()")
+  assert.equal(evalWait("document.querySelector('#componentPrompt').textContent.includes('体检当前工作区') && document.querySelector('#basicPickers select[data-active]').value==='workspace-checkup'"),'passed')
+  evalPage("navigator.clipboard.writeText=async()=>{throw Error('blocked')};document.getElementById('componentCopy').click()")
+  assert.equal(evalWait("getSelection().toString()===document.getElementById('componentPrompt').textContent && document.getElementById('componentResult').textContent.includes('Ctrl+C')"),'passed')
+  console.log('Orca panel fixture tracker settings 34/33/32/33/34 and bilingual labels passed')
 }
 
 async function trackerExport(kind,download){

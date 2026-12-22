@@ -55,14 +55,8 @@ function normalizeSettings(raw){
 export function enableBoards(home){
   const dir=join(home,'.agents','intelligent-ui','boards')
   const old=read('settings',dir)
-  if(!old){
-    commit('settings',{...defaults},null,dir)
-    return
-  }
-  const normalized=normalizeSettings(old)
-  if(Object.keys(defaults).some(k=>old[k]!==normalized[k])){
-    commit('settings',{save:normalized.save,kanso:normalized.kanso,orca:normalized.orca},old.rev??null,dir)
-  }
+  if(!old||Object.keys(defaults).some(k=>old[k]!==true))
+    commit('settings',{...defaults},old?.rev??null,dir)
 }
 export function settings(change){
   const old=normalizeSettings(read('settings'))
@@ -106,12 +100,16 @@ export function save(board,rev){
     ['unavailable','partial','unsupported'].includes(board.sources.kanso)||
     ['unavailable','partial','unsupported'].includes(board.sources.orcaItems)
   ))
-  const sameOptionalKansoGap=board.failed.length>0&&board.failed.every(f=>f==='Todo Kanso')&&
+  const isBotChatFailure=f=>f==='Bot chats'||f==='Bot chats (limit)'||f==='Bot chats (active only)'||/^Bot chats \(invalid × \d+\)$/.test(f)
+  const nativeOnlyActivityGap=board.failed.length>0&&board.failed.every(isBotChatFailure)&&
+    board.sources?.kanso==='off'&&board.sources?.orcaItems==='ok'
+  const sameOptionalKansoGap=board.failed.length>0&&board.failed.every(f=>f==='Todo Kanso'||isBotChatFailure(f))&&
+    board.failed.includes('Todo Kanso')&&
     Array.isArray(prior?.failed)&&prior.failed.includes('Todo Kanso')&&
     !priorHasKanso&&(!board.sources||board.sources.orcaItems==='ok')
   const unsupportedOrcaGap=board.failed.length>0&&board.failed.every(f=>f==='Orca items (unsupported)')&&
     !priorHasOrca&&board.sources?.kanso==='ok'
-  if((board.failed.length||sourceIncomplete) && prior?.rows?.length && !sameOptionalKansoGap && !unsupportedOrcaGap)throw Error('Partial scan. Previous snapshot retained.')
+  if((board.failed.length||sourceIncomplete) && prior?.rows?.length && !nativeOnlyActivityGap && !sameOptionalKansoGap && !unsupportedOrcaGap)throw Error('Partial scan. Previous snapshot retained.')
   commit(board.key,board,rev)
 }
 const esc=x=>String(x).replace(/[\\|;]/g,'\\$&')
@@ -141,11 +139,72 @@ function markDuplicateOrcaRefs(rows){
     })
   }
 }
+const boardKansoEligible=b=>{
+  if(b.sources&&['partial','unavailable','off'].includes(b.sources.kanso))return false
+  if((b.failed??[]).some(f=>/^Input \(conflict|^Todo Kanso/.test(f)))return false
+  if(!b.sources&&(b.failed??[]).length)return false
+  return true
+}
 export function aggregate(list){
+  const scopes=list.filter(b=>b.key!=='overview'&&!b.archived).sort((a,b)=>a.at-b.at||String(a.key).localeCompare(String(b.key)))
   const byId=new Map()
-  for(const board of list.filter(b=>b.key!=='overview'&&!b.archived).sort((a,b)=>a.at-b.at))
-    for(const r of board.rows)byId.set(r.id,r)
-  return markDuplicateOrcaRefs(sort([...byId.values()])).rows
+  const clearedAt=new Map()
+  const lastSourceAt=new Map()
+  const inputClaims=new Map()
+  const bump=(map,id,val)=>{if(Number.isFinite(val))map.set(id,Math.max(map.get(id)??-1,val))}
+  for(const board of scopes){
+    const eligible=boardKansoEligible(board)
+    for(const w of board.withdrawnProjects??[]){
+      if(w&&typeof w.id==='string'&&Number.isFinite(w.at))bump(clearedAt,w.id,w.at)
+    }
+    for(const r of board.rows){
+      byId.set(r.id,{row:r,boardAt:board.at})
+      if(r.source!=='kanso'&&!r.id?.startsWith('kanso:'))continue
+      if(Number.isFinite(r.projectWithdrawnAt))bump(clearedAt,r.id,r.projectWithdrawnAt)
+      const proj=clean(r.project,60)
+      const projSrc=r.projectSource==='input'?'input':r.projectSource==='source'?'source':(proj?(r.annotated?'input':'source'):'none')
+      const projAt=Number.isFinite(r.projectAt)?r.projectAt:board.at
+      if(projSrc==='source'&&proj){
+        bump(clearedAt,r.id,board.at)
+        bump(lastSourceAt,r.id,board.at)
+      }else if(projSrc==='input'&&proj){
+        if(eligible&&r.status!=='done'&&r.status!=='canceled'){
+          let arr=inputClaims.get(r.id)
+          if(!arr){arr=[];inputClaims.set(r.id,arr)}
+          arr.push({project:proj,at:projAt})
+        }
+      }else if(projSrc==='none'&&(lastSourceAt.get(r.id)??-1)>=0){
+        bump(clearedAt,r.id,board.at)
+      }
+    }
+  }
+  const merged=[]
+  for(const [id,{row,boardAt}] of byId){
+    if(row.source!=='kanso'&&!row.id?.startsWith('kanso:')){merged.push(row);continue}
+    const cAt=clearedAt.get(id)??-1
+    const proj=clean(row.project,60)
+    const projSrc=row.projectSource==='input'?'input':row.projectSource==='source'?'source':(proj?(row.annotated?'input':'source'):'none')
+    const projAt=Number.isFinite(row.projectAt)?row.projectAt:boardAt
+    const active=(inputClaims.get(id)??[]).filter(c=>c.at>cAt&&boardAt-c.at<=86400000)
+    const distinct=uniq(active.map(c=>c.project))
+    if(projSrc==='source'&&proj){
+      merged.push(row)
+    }else if(projSrc==='input'&&proj){
+      if(cAt>=projAt||distinct.length>1){
+        const copy={...row,project:''}
+        delete copy.projectSource
+        delete copy.projectAt
+        merged.push(copy)
+      }else{
+        merged.push(row)
+      }
+    }else if(!proj&&row.status!=='done'&&row.status!=='canceled'&&distinct.length===1){
+      merged.push({...row,project:distinct[0],projectSource:'input',annotated:true})
+    }else{
+      merged.push(row)
+    }
+  }
+  return markDuplicateOrcaRefs(sort(merged)).rows
 }
 function assignDisplayIds(rows){
   const used=new Set(),byRow=new Map(),byId=new Map()
@@ -658,7 +717,9 @@ export function task(t){
   const reviewNeeded=review&&asks.test(next||t.title)
   const status=review?(reviewNeeded?'needs_you':'waiting'):kansoStatusMap[t.status]
   assert(t.id&&t.title&&states.includes(status),'Invalid Kanso task')
-  return {id:'kanso:'+t.id,source:'kanso',status,title:clean(t.title),ref:clean(t.ref,32),project:typeof t.project==='string'?clean(t.project,60):'',
+  const project=typeof t.project==='string'?clean(t.project,60):''
+  return {id:'kanso:'+t.id,source:'kanso',status,title:clean(t.title),ref:clean(t.ref,32),project,
+    ...(project?{projectSource:'source'}:{}),
     outcome:review&&!reviewNeeded?'Review · 待核实审核对象':kansoOutcomeMap[t.status],owner:'',next:t.status==='done'?'':next,
     evidence:'Kanso · '+clean(t.ref,32),at:t.updatedAt,priority:kansoPriorityMap[t.priority]||0}
 }
@@ -716,6 +777,74 @@ function authoritativeOwnerMatches(rawItem,expectedBot,botById){
   if(!ownerId)return {ok:false,reason:'mismatch'}
   if(!botById.has(ownerId)||ownerId!==expectedBot.id)return {ok:false,reason:'mismatch'}
   return {ok:true}
+}
+async function collectBotItems(targets,runCli,{rows,botById,displayNames,failed,coverage}){
+  let orcaItemsSource=false,orcaItemsUnsupported=false,orcaAnyFailed=false
+  const results=new Array(targets.length)
+  let cliDown=false,anyOk=false,nextIndex=0
+  const worker=async()=>{
+    while(true){
+      const idx=nextIndex++
+      if(idx>=targets.length||cliDown)return
+      const res=await fetchBotItems(targets[idx],runCli)
+      results[idx]=res
+      if(res.ok||res.partial)anyOk=true
+      else if(res.unavailable&&!anyOk)cliDown=true
+    }
+  }
+  if(targets.length)await Promise.all(Array.from({length:Math.min(MAX_BOT_CONCURRENCY,targets.length)},worker))
+  else orcaItemsSource=true
+  let orcaLoaded=0,orcaSkipped=0,orcaMismatched=0,unfetched=0
+  for(let i=0;i<targets.length;i++){
+    const b=targets[i],res=results[i]
+    if(!res){unfetched++;continue}
+    if(res.ok||res.partial){
+      orcaItemsSource=true
+      for(const rawItem of res.items){
+        let row
+        try{
+          const check=authoritativeOwnerMatches(rawItem,b,botById)
+          if(!check.ok){
+            if(check.reason==='mismatch')orcaMismatched++
+            else orcaSkipped++
+            continue
+          }
+          row=orcaItem(rawItem,b,botById,displayNames)
+        }catch{orcaSkipped++;continue}
+        const prev=rows.get(row.id)
+        if(!prev||row.at>=prev.at){
+          if(!prev)orcaLoaded++
+          rows.set(row.id,row)
+        }
+      }
+    }
+  }
+  orcaItemsUnsupported=Boolean(targets.length&&!orcaItemsSource&&results.some(r=>r?.unsupported)&&results.every(r=>!r||r.unsupported))
+  if(orcaItemsUnsupported){
+    failed.push('Orca items (unsupported)')
+  }else{
+    for(let i=0;i<targets.length;i++){
+      const b=targets[i],res=results[i]
+      if(!res)continue
+      const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
+      const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
+      if(!res.ok){
+        orcaAnyFailed=true
+        if(!(cliDown&&!orcaItemsSource))failed.push(label)
+      }else if(res.truncated){
+        orcaAnyFailed=true
+        failed.push(label+' (limit)')
+      }
+    }
+    if((cliDown&&!orcaItemsSource)||unfetched>0){
+      orcaAnyFailed=true
+      failed.push('Orca items')
+    }
+  }
+  if(orcaItemsSource)coverage.push('Orca items × '+orcaLoaded)
+  if(orcaMismatched){orcaAnyFailed=true;failed.push('Orca items (owner mismatch × '+orcaMismatched+')')}
+  if(orcaSkipped){orcaAnyFailed=true;failed.push('Orca items (skipped '+orcaSkipped+')')}
+  return {orcaItemsSource,orcaItemsUnsupported,orcaAnyFailed}
 }
 export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSync(0,'utf8')}={}){
   const at=Date.now(),failed=[],coverage=[]
@@ -799,7 +928,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   }
   const rawBotTarget=kind==='bot'&&!bot&&opts.stdin?clean(opts.bot,128):''
   const target=team?'overview':opts.project||opts.module||bot?.id||rawBotTarget||w?.identity?.key||w?.id||resolvedFolder
-  if(kind==='bot'&&!config.orca&&!opts.stdin)throw Error('No task source available. Enable Orca or Todo Kanso, or supply verified rows via --stdin.')
+  if(kind==='bot'&&!config.orca&&!opts.stdin)throw Error('No task source available. Enable Orca for bot queries or supply verified rows via --stdin.')
   assert(target&&target.trim(),'Specify --project, --workspace, --module or --bot. No unique workspace.')
   const botLabel=bot?(displayNames.get(bot.id)||bot.name||bot.id):rawBotTarget
   const name=clean(opts.project||opts.module||botLabel||w?.displayName||place?.workspace||target,72)
@@ -937,74 +1066,9 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   if(todos)coverage.push('Kanso × '+rows.size)
   if(kansoSkipped)failed.push('Todo Kanso (skipped '+kansoSkipped+')')
   if(kansoInvalidLinks)failed.push('Todo Kanso (invalid links × '+kansoInvalidLinks+')')
-  let orcaItemsSource=false,orcaItemsUnsupported=false,orcaAnyFailed=false
-  if(config.orca&&((kind==='bot'&&bot)||(team&&botListValid))){
-    const targets=kind==='bot'?[bot]:bots
-    const results=new Array(targets.length)
-    let cliDown=false,anyOk=false,nextIndex=0
-    const worker=async()=>{
-      while(true){
-        const idx=nextIndex++
-        if(idx>=targets.length||cliDown)return
-        const res=await fetchBotItems(targets[idx],runCli)
-        results[idx]=res
-        if(res.ok||res.partial)anyOk=true
-        else if(res.unavailable&&!anyOk)cliDown=true
-      }
-    }
-    if(targets.length)await Promise.all(Array.from({length:Math.min(MAX_BOT_CONCURRENCY,targets.length)},worker))
-    else orcaItemsSource=true
-    let orcaLoaded=0,orcaSkipped=0,orcaMismatched=0,unfetched=0
-    for(let i=0;i<targets.length;i++){
-      const b=targets[i],res=results[i]
-      if(!res){unfetched++;continue}
-      if(res.ok||res.partial){
-        orcaItemsSource=true
-        for(const rawItem of res.items){
-          let row
-          try{
-            const check=authoritativeOwnerMatches(rawItem,b,botById)
-            if(!check.ok){
-              if(check.reason==='mismatch')orcaMismatched++
-              else orcaSkipped++
-              continue
-            }
-            row=orcaItem(rawItem,b,botById,displayNames)
-          }catch{orcaSkipped++;continue}
-          const prev=rows.get(row.id)
-          if(!prev||row.at>=prev.at){
-            if(!prev)orcaLoaded++
-            rows.set(row.id,row)
-          }
-        }
-      }
-    }
-    orcaItemsUnsupported=Boolean(targets.length&&!orcaItemsSource&&results.some(r=>r?.unsupported)&&results.every(r=>!r||r.unsupported))
-    if(orcaItemsUnsupported){
-      failed.push('Orca items (unsupported)')
-    }else{
-      for(let i=0;i<targets.length;i++){
-        const b=targets[i],res=results[i]
-        if(!res)continue
-        const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
-        const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
-        if(!res.ok){
-          orcaAnyFailed=true
-          if(!(cliDown&&!orcaItemsSource))failed.push(label)
-        }else if(res.truncated){
-          orcaAnyFailed=true
-          failed.push(label+' (limit)')
-        }
-      }
-      if((cliDown&&!orcaItemsSource)||unfetched>0){
-        orcaAnyFailed=true
-        failed.push('Orca items')
-      }
-    }
-    if(orcaItemsSource)coverage.push('Orca items × '+orcaLoaded)
-    if(orcaMismatched){orcaAnyFailed=true;failed.push('Orca items (owner mismatch × '+orcaMismatched+')')}
-    if(orcaSkipped){orcaAnyFailed=true;failed.push('Orca items (skipped '+orcaSkipped+')')}
-  }
+  const targets=config.orca&&bot?[bot]:config.orca&&team&&botListValid?bots:null
+  const {orcaItemsSource,orcaItemsUnsupported,orcaAnyFailed}=targets?
+    await collectBotItems(targets,runCli,{rows,botById,displayNames,failed,coverage}):{}
   const {rows:checkedOrcaRows,dups:dupOrcaNums}=markDuplicateOrcaRefs([...rows.values()])
   if(dupOrcaNums.size){
     rows.clear()
@@ -1012,6 +1076,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     for(const num of [...dupOrcaNums].sort((a,b)=>a-b))failed.push('Orca items (duplicate #'+num+')')
   }
   let stdinSummary=null
+  const withdrawnProjects=new Map()
   if(opts.stdin){
     const rawInput=readStdin()
     assert(Buffer.byteLength(rawInput)<512000)
@@ -1085,13 +1150,20 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         continue
       }
       if(old&&(old.status==='done'||old.status==='canceled'))continue
-      if(old?.source==='kanso'&&!oldInScope&&kind==='project'&&projExplicit&&!projField.value)continue
-      pending.push({item,old,ref,suppliedProject:projField.value,projExplicit})
+      if(old?.source==='kanso'&&!oldInScope&&kind==='project'&&projExplicit&&!projField.value){
+        pending.push({item,old,ref,suppliedProject:'',projExplicit,withdrawOnly:true})
+        continue
+      }
+      pending.push({item,old,ref,suppliedProject:projField.value,projExplicit,withdrawOnly:false})
     }
     const conflictingKansoProjectRows=new Set([...kansoProjectClaims.entries()].filter(([,s])=>s.size>1).map(([id])=>id))
-    for(const {item,old,ref,suppliedProject,projExplicit} of pending){
+    for(const {item,old,ref,suppliedProject,projExplicit,withdrawOnly} of pending){
       if(old?.source==='kanso'&&conflictingKansoProjectRows.has(old.id)&&(suppliedProject||!rows.has(old.id))){
         inputConflicts++
+        continue
+      }
+      if(withdrawOnly){
+        if(old&&!sourceProjectByRow.get(old.id))withdrawnProjects.set(old.id,at)
         continue
       }
       if(old?.source==='kanso'&&!rows.has(old.id)){
@@ -1116,8 +1188,9 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         })
       }else if(cur?.source==='kanso'){
         const srcProj=sourceProjectByRow.get(cur.id)||''
+        const projectWithdrawn=Boolean(!srcProj&&projExplicit&&!suppliedProject)
         const fallbackProj=srcProj?'':(suppliedProject||(!projExplicit?scopeProject:''))
-        const nextProject=srcProj||cur.project||fallbackProj
+        const nextProject=projectWithdrawn?'':(srcProj||cur.project||fallbackProj)
         const projectApplied=Boolean(!srcProj&&fallbackProj&&fallbackProj!==cur.project)
         const suppliedOwner=clean(item.owner||botLabel,26)
         const ownerApplied=Boolean(!cur.owner&&suppliedOwner)
@@ -1125,19 +1198,26 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         const statusApplied=Boolean(cur.outcome==='Review · 待核实审核对象'&&nextStatus!==cur.status)
         const suppliedWorkers=Number.isInteger(item.workers)&&item.workers>=0&&item.workers<=99?item.workers:0
         const workersApplied=Boolean(!cur.workers&&suppliedWorkers>0)
-        if(!projectApplied&&!ownerApplied&&!statusApplied&&!suppliedNext&&!suppliedEvidence&&!suppliedOutcome&&!workersApplied)continue
-        inputApplied++
-        rows.set(id,{
+        if(!projectWithdrawn&&!projectApplied&&!ownerApplied&&!statusApplied&&!suppliedNext&&!suppliedEvidence&&!suppliedOutcome&&!workersApplied)continue
+        if(projectWithdrawn)withdrawnProjects.set(id,at)
+        else if(projectApplied)withdrawnProjects.delete(id)
+        const updatedRow={
           ...cur,
-          annotated:true,
+          ...(projectWithdrawn&&!ownerApplied&&!statusApplied&&!suppliedNext&&!suppliedEvidence&&!suppliedOutcome&&!workersApplied?{}:{annotated:true}),
           project:nextProject,
+          ...(srcProj?{projectSource:'source'}:projectApplied?{projectSource:'input',projectAt:at}:{}),
+          ...(projectWithdrawn?{projectWithdrawnAt:at}:{}),
           owner:cur.owner||suppliedOwner,
           status:nextStatus,
           next:suppliedNext||cur.next||'',
           ...(suppliedEvidence?{inputEvidence:suppliedEvidence}:{}),
           ...(suppliedOutcome?{inputOutcome:suppliedOutcome}:{}),
           workers:cur.workers||suppliedWorkers
-        })
+        }
+        if(projectWithdrawn){delete updatedRow.projectSource;delete updatedRow.projectAt}
+        else if(projectApplied)delete updatedRow.projectWithdrawnAt
+        if(!projectWithdrawn||ownerApplied||statusApplied||suppliedNext||suppliedEvidence||suppliedOutcome||workersApplied)inputApplied++
+        rows.set(id,updatedRow)
       }else{
         inputApplied++
         const baseEv=clean(item.evidence,90)
@@ -1202,7 +1282,25 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       orcaItemsSource?(orcaAnyFailed?'partial':'ok'):
       orcaItemsUnsupported?'unsupported':'unavailable'
   }
-  const b={at,key,name,kind,prompt,coverage,failed,sources,rows:sort([...rows.values()]),bots:team?members:[]}
+  if(priorBoard&&!priorBoard.deleted){
+    const carryWithdrawal=(id,wAt)=>{
+      if(typeof id!=='string'||!Number.isFinite(wAt))return
+      const live=rows.get(id)||allKansoById.get(id)?.row
+      if(live&&live.project)return
+      withdrawnProjects.set(id,Math.max(withdrawnProjects.get(id)??-1,wAt))
+    }
+    for(const w of priorBoard.withdrawnProjects??[])if(w)carryWithdrawal(w.id,w.at)
+    for(const pr of priorBoard.rows??[]){
+      if(!pr||(pr.source!=='kanso'&&!pr.id?.startsWith('kanso:')))continue
+      if(Number.isFinite(pr.projectWithdrawnAt))carryWithdrawal(pr.id,pr.projectWithdrawnAt)
+      else if(pr.project&&(pr.projectSource==='source'||(!pr.projectSource&&!pr.annotated))){
+        const live=rows.get(pr.id)||allKansoById.get(pr.id)?.row
+        if(live&&!live.project)carryWithdrawal(pr.id,priorBoard.at)
+      }
+    }
+  }
+  const b={at,key,name,kind,prompt,coverage,failed,sources,rows:sort([...rows.values()]),bots:team?members:[],
+    ...(withdrawnProjects.size?{withdrawnProjects:[...withdrawnProjects.entries()].map(([id,wAt])=>({id,at:wAt}))}:{})}
   return {b,rev}
 }
 export async function main(argv=process.argv.slice(2),io={}){

@@ -15,8 +15,11 @@ const legacy={
 }
 const guide="references/use-cases"
 const intents=readdirSync(join(source,guide,"intents")).filter(f=>/^[a-z][a-z-]*\.md$/.test(f)).sort()
+const checkup="references/workspace-checkup"
+const checkupDocs=readdirSync(join(source,checkup)).filter(f=>/^(?:README|[a-z][a-z-]*)\.md$/.test(f)).sort()
 export const files=[...Object.keys(legacy),
   guide+"/README.md",...intents.map(f=>guide+"/intents/"+f),
+  ...checkupDocs.map(f=>checkup+"/"+f),
   ...readdirSync(join(source,'basic')).filter(f=>/^[a-z][a-z0-9-]{0,47}\.jsx$/.test(f)).sort().map(f=>'basic/'+f),
   'package.json','package-lock.json','references/jsx.md','references/jsx.en.md','references/reply.md',
   ...['compiler.mjs','export.mjs','runtime.mjs','expressions.mjs','plot.mjs','relations.mjs','library.mjs','theme.css'].map(f=>'engine/'+f),
@@ -24,6 +27,9 @@ export const files=[...Object.keys(legacy),
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 export const releases={
+  '4.9.1-rc.1':'a2ba2df64d8510d28e936f1d602e2796bcd62910488311fee060f854224515b1',
+  '4.9.0':'cc9513fdff346667751ed87b324d6e325d56fa0c6aa5167c8626424c47dc626f',
+  '4.9.0-rc.1':'76278df9a715ea441bf400bcbddf99829e29f655414c8b291c5264af17af9e0b',
   '4.8.2-rc.1':'ecc1c1832732e229389c1efd0bcc6aa3591a5f1eb031f4ee16a0517564cb3a3f',
   '4.8.1':'c54823bf5055ac27de590cf4da10a391b9c79221ce7838d605359d5d7effdbec',
   '4.8.1-rc.7':'0b2a34ffe6f17b4636b4f0337b7761a5b14a182d0e1b0cf35ada4ad775dcab5e',

@@ -10,6 +10,19 @@ import {compile} from '../intelligent-ui/engine/compiler.mjs'
 import {newer} from '../plugin/updates.mjs'
 import {task,orcaItem,itemLink,unwrapItemPage,view,aggregate} from '../intelligent-ui/scripts/orca-boards.mjs'
 
+// Old releases have their own file lists. Read the original blobs without line-ending conversion.
+function seedFromGit(ref,destDir){
+  const git=(...args)=>execFileSync('git',args,{stdio:'pipe'})
+  try{git('cat-file','-e',ref+':intelligent-ui/package.json')}catch{return false}
+  const paths=git('ls-tree','-r','--name-only',ref+':intelligent-ui').toString().trim().split('\n')
+  for(const f of paths){
+    const dest=join(destDir,f)
+    mkdirSync(dirname(dest),{recursive:true})
+    writeFileSync(dest,git('show',ref+':intelligent-ui/'+f))
+  }
+  return true
+}
+
 const one=task({id:'a',title:'Verify | \\ ; details',status:'review',ref:'A-1',description:'- [ ] 用户确认',project:'A'})
 const sample={name:'one',at:1,rows:[one],failed:[],coverage:[],key:'a'.repeat(64)}
 test('scopes merge stable identities and distinguish external review',()=>{
@@ -74,7 +87,7 @@ test('settings, independent saves, stale writes, preview, archive and tombstones
   deploy(home,'--upgrade',{preserveBoards:true})
   assert(!config().save&&!config().orca&&!config().kanso)
   deploy(home,'--upgrade')
-  assert(!config().save&&!config().orca&&!config().kanso,'Upgrade preserves user opt-outs')
+  assert(config().save&&config().orca&&config().kanso,'Manual upgrade enables all three settings')
   assert.equal(configure('all','on'),'all=true')
   assert(config().save&&config().orca&&config().kanso)
   const run=flags=>execFileSync(process.execPath,[script,'scope','--module','demo','--stdin',...flags],
@@ -563,7 +576,7 @@ test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty state
     await main(['configure','orca','off'],{log:()=>{}})
     let calledWhenOff=false
     const trapCli=async()=>{calledWhenOff=true;throw Error('Should not be called')}
-    await assert.rejects(()=>main(['scope','--bot','QuietBot'],{runCli:trapCli,log:()=>{},err:()=>{},write:()=>{}}),/No task source available/)
+    await assert.rejects(()=>main(['scope','--bot','QuietBot'],{runCli:trapCli,log:()=>{},err:()=>{},write:()=>{}}),/Enable Orca for bot queries/)
     assert.equal(calledWhenOff,false)
     // Overview with orca=off and kanso=off falls back to saved scopes without invoking CLI
     const fallback=await main(['overview'],{runCli:trapCli,log:()=>{},err:()=>{},write:()=>{}})
@@ -942,7 +955,7 @@ test('malformed ok:true null/missing/falsy responses never erase populated mixed
   `)
 })
 
-test('upgrades, auto-upgrades, reinstalls and incomplete settings preserve user privacy opt-outs while keeping fresh-install defaults and install.mjs restore',async t=>{
+test('manual installs enable all settings, automatic upgrades preserve opt-outs and reads fail closed',async t=>{
   // 1. Fresh install keeps approved defaults {save:true, kanso:true, orca:true}
   const home=mkdtempSync(join(tmpdir(),'boards-optout-upgrade-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
@@ -955,14 +968,13 @@ test('upgrades, auto-upgrades, reinstalls and incomplete settings preserve user 
   assert.equal(freshCfg.kanso,true)
   assert.equal(freshCfg.orca,true)
 
-  // 2. Opt out of orca and save -> manual upgrade, reinstall (Kept), and ordinary panel open preserve opt-outs
   execFileSync(process.execPath,[mod,'configure','orca','off'],{env,stdio:'pipe'})
   execFileSync(process.execPath,[mod,'configure','save','off'],{env,stdio:'pipe'})
   assert.equal(deploy(home,'--upgrade'),'Kept')
   assert.equal(deploy(home),'Kept')
   let cfg=JSON.parse(readFileSync(settingsPath,'utf8'))
-  assert.equal(cfg.orca,false,'Reinstall/Kept preserves orca opt-out')
-  assert.equal(cfg.save,false,'Reinstall/Kept preserves save opt-out')
+  assert.equal(cfg.orca,true)
+  assert.equal(cfg.save,true)
   assert.equal(cfg.kanso,true,'Unchanged kanso preference preserved')
 
   // 3. Automatic upgrade via plugin/worker.mjs catalog handler from 4.8.0 preserves opt-outs
@@ -973,15 +985,10 @@ test('upgrades, auto-upgrades, reinstalls and incomplete settings preserve user 
   try{execFileSync('git',['cat-file','-e','bdd0ba6:intelligent-ui/package.json'],{stdio:'ignore'});has480=true}catch{}
   if(has480){
     const shared=join(autoHome,'.agents','skills','intelligent-ui')
-    for(const f of deployFiles){
-      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
-      const dest=join(shared,f)
-      mkdirSync(dirname(dest),{recursive:true})
-      writeFileSync(dest,bytes)
-    }
+    seedFromGit('bdd0ba6',shared)
     execFileSync(process.execPath,[mod,'configure','orca','off'],{env:autoEnv,stdio:'pipe'})
     execFileSync(process.execPath,[mod,'configure','save','off'],{env:autoEnv,stdio:'pipe'})
-    // Invoke actual worker.mjs catalog handler with autoUpdate=true
+    // Invoke actual worker.mjs catalog handler with autoSkill=true
     execFileSync(process.execPath,['--input-type=module','-e',`
       import assert from 'node:assert/strict'
       import {readFileSync,existsSync} from 'node:fs'
@@ -992,10 +999,11 @@ test('upgrades, auto-upgrades, reinstalls and incomplete settings preserve user 
       activate({
         host:true,
         panels:{handle:(k,fn)=>handlers.set(k,fn)},
-        settings:{get:async k=>k==='autoUpdate'?true:null,set:async()=>{}}
+        settings:{get:async k=>k==='autoSkill'?true:null,set:async()=>{}}
       })
       const cat=await handlers.get('catalog')({lang:'en'})
       assert.equal(cat.ok,true)
+      assert.equal(cat.value.version,JSON.parse(readFileSync('orca-plugin.json','utf8')).version)
       assert.equal(cat.value.retained,false,'Auto-upgrade from 4.8.0 succeeded cleanly')
       const cfg=JSON.parse(readFileSync(join(${JSON.stringify(autoHome)},'.agents','intelligent-ui','boards','settings.json'),'utf8'))
       assert.equal(cfg.orca,false,'Auto-upgrade preserved orca=false')
@@ -1023,22 +1031,17 @@ test('upgrades, auto-upgrades, reinstalls and incomplete settings preserve user 
     const installScript=join(process.cwd(),'install.mjs')
     const instEnv={...process.env,USERPROFILE:instHome,HOME:instHome,ORCA_CLI_COMMAND:process.execPath,FAKE_PLAN:planJson}
     const instShared=join(instHome,'.agents','skills','intelligent-ui')
-    for(const f of deployFiles){
-      const bytes=execFileSync('git',['show','bdd0ba6:intelligent-ui/'+f],{maxBuffer:16*1024*1024})
-      const dest=join(instShared,f)
-      mkdirSync(dirname(dest),{recursive:true})
-      writeFileSync(dest,bytes)
-    }
+    seedFromGit('bdd0ba6',instShared)
     execFileSync(process.execPath,[mod,'configure','orca','off'],{env:instEnv,stdio:'pipe'})
     const upOut=execFileSync(process.execPath,[installScript,'--upgrade'],{cwd:instHome,env:instEnv,encoding:'utf8',stdio:'pipe'})
     assert.match(upOut,/Installed V4/)
-    assert.equal(JSON.parse(readFileSync(join(instHome,'.agents','intelligent-ui','boards','settings.json'),'utf8')).orca,false,'install.mjs --upgrade preserved orca=false')
+    assert.equal(JSON.parse(readFileSync(join(instHome,'.agents','intelligent-ui','boards','settings.json'),'utf8')).orca,true,'install.mjs --upgrade enables Orca')
     const restOut=execFileSync(process.execPath,[installScript,'--restore-4.8.0'],{cwd:instHome,env:instEnv,encoding:'utf8',stdio:'pipe'})
     assert.match(restOut,/Restored V4\.8\.0/)
     assert.throws(()=>execFileSync(process.execPath,[installScript,'--restore-9.9.9'],{cwd:instHome,env:instEnv,stdio:'pipe'}))
   }
 
-  // 5. Incomplete settings file fails closed (missing keys default to false, never accidentally enabled by settings() or upgrade)
+  // 5. Incomplete settings file fails closed (missing keys default to false, never accidentally enabled by settings() before installation)
   const incHome=mkdtempSync(join(tmpdir(),'boards-incomplete-cfg-'))
   t.after(()=>rmSync(incHome,{recursive:true,force:true}))
   const incDir=join(incHome,'.agents','intelligent-ui','boards')
@@ -1056,8 +1059,8 @@ test('upgrades, auto-upgrades, reinstalls and incomplete settings preserve user 
   assert.equal(deploy(incHome),'Installed V4')
   const incAfter=JSON.parse(readFileSync(join(incDir,'settings.json'),'utf8'))
   assert.equal(incAfter.kanso,true)
-  assert.equal(incAfter.orca,false,'Install/upgrade must not enable missing orca on incomplete settings')
-  assert.equal(incAfter.save,false,'Install/upgrade must not enable missing save on incomplete settings')
+  assert.equal(incAfter.orca,true)
+  assert.equal(incAfter.save,true)
 })
 
 test('attention filter uses one filtered projection across figure, summary, counts, priority, links and batches without overwriting full saved board',t=>{
@@ -2558,16 +2561,385 @@ test('inline board figure pins requested locale regardless of bot name while pre
   assert.throws(()=>runRender('<UI title="Test"><Text>Ok</Text></UI>',['--lang','fr']))
 })
 
-test('upgrade contract: stable 4.8.0, 4.8.1 and previous candidates -> 4.8.2-rc.1 -> next release recognition, automatic upgrade ordering, backups, autoSkill opt-out preservation and tamper refusal',async t=>{
+test('Blocker 1: native-only bot refresh with Kanso off advances populated saved snapshots across chat inventory gaps while keeping activity warnings and protecting incomplete task sources',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-b1-native-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readFresh=(opts,code)=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel(${JSON.stringify(opts)});const tasks=p.page?p.page.ui.children[0].p.tasks:[];${code}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+
+  const body=`
+    import assert from 'node:assert/strict'
+    import {main,panel} from '${mod}'
+    const now=1700030000000
+    let chatMode='ok'
+    let itemMode='ok'
+    let kansoResp=[]
+    let itemsResp=[
+      {uid:'u-101',number:101,title:'B1_ITEM_101_INITIAL',status:'needs_you',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+10},
+      {uid:'u-102',number:102,title:'B1_ITEM_102_TO_CLOSE',status:'in_progress',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+20}
+    ]
+    let stdinData=[]
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'BotOne',paused:false},{id:'b-2',name:'BotTwo',paused:false}]}
+      if(args[0]==='bot'&&args[1]==='chats'){
+        if(chatMode==='truncated')return {chats:[{id:'c-1'}],truncated:true}
+        if(chatMode==='denied')throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
+        if(chatMode==='malformed-entry')return {chats:[null,{id:'c-1'}]}
+        if(chatMode==='malformed-container')return {chats:null}
+        return {chats:[{id:'c-1'}]}
+      }
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'c-1',workspaceId:'bot:b-1',state:'working'}]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        if(itemMode==='truncated')return {items:itemsResp,nextCursor:'next-page-stuck',truncated:true}
+        if(itemMode==='denied')throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
+        if(itemMode==='unsupported')throw Object.assign(Error('unknown subcommand: item'),{stderr:'unknown subcommand: item'})
+        if(itemMode==='skipped')return {items:[...itemsResp,{uid:'u-bad',number:199,title:'Bad',status:'constructor',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+30}],nextCursor:null}
+        return {items:itemsResp,nextCursor:null}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}}
+
+    // Disable Kanso; seed populated native-only bot board
+    await main(['configure','kanso','off'],{log:()=>{}})
+    const seed=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(seed.saved,true)
+    assert.equal(seed.board.rows.length,2)
+    const botKey=seed.board.key
+
+    // 1. Refresh with changed statuses, removed #102, added #103 across ALL chat inventory gaps
+    const modes=[
+      ['truncated','Bot chats (limit)','Unavailable Bot chats (limit)','未核实 Bot 会话（已达上限）'],
+      ['denied','Bot chats','Unavailable Bot chats','未核实 Bot 会话'],
+      ['malformed-entry','Bot chats (invalid × 1)','Unavailable Bot chats (1 invalid)','未核实 Bot 会话（1 项无效）'],
+      ['malformed-container','Bot chats','Unavailable Bot chats','未核实 Bot 会话']
+    ]
+    let step=0
+    for(const [mode,failTag,enMeta,zhMeta] of modes){
+      step++
+      chatMode=mode
+      itemsResp=[
+        {uid:'u-101',number:101,title:'B1_ITEM_101_UPDATED_'+step,status:'in_progress',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+100*step},
+        {uid:'u-103',number:103,title:'B1_ITEM_103_ADDED_'+step,status:'waiting',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+100*step+1}
+      ]
+      const r=await main(['scope','--bot','b-1','--en'],io)
+      assert.equal(r.saved,true,'Native-only refresh with Kanso off must advance saved board under chat gap: '+mode)
+      assert.equal(r.board.sources.kanso,'off')
+      assert.equal(r.board.sources.orcaItems,'ok')
+      assert(r.board.failed.includes(failTag),'Activity warning preserved for '+mode+': '+r.board.failed)
+      assert(r.summary.meta.includes(enMeta),'EN activity warning visible for '+mode+': '+r.summary.meta)
+      const p=panel({team:false,key:botKey,en:true})
+      assert.equal(p.total,2,'Reopened sidebar has 2 updated native items after '+mode)
+      assert.equal(p.partial,true,'Partial flag stays true so incomplete chat activity is never promoted as complete')
+      const titles=p.page.ui.children[0].p.tasks.map(x=>x.t)
+      assert(titles.includes('B1_ITEM_101_UPDATED_'+step))
+      assert(titles.includes('B1_ITEM_103_ADDED_'+step))
+      assert(!titles.includes('B1_ITEM_102_TO_CLOSE'))
+      const rZh=await main(['scope','--bot','b-1','--no-save'],io)
+      assert(rZh.summary.meta.includes(zhMeta),'ZH activity warning visible for '+mode+': '+rZh.summary.meta)
+    }
+
+    // 2. --no-save still never overwrites disk even under native-only + truncated chat list
+    chatMode='truncated'
+    itemsResp=[{uid:'u-nosave',number:109,title:'B1_NOSAVE_ONLY',status:'needs_you',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+900}]
+    const rNoSave=await main(['scope','--bot','b-1','--no-save','--en'],io)
+    assert.equal(rNoSave.saved,false)
+    assert(!panel({team:false,key:botKey,en:true}).page.ui.children[0].p.tasks.some(x=>x.t==='B1_NOSAVE_ONLY'))
+
+    // 3. Genuine task-source failures with Kanso off MUST STILL protect populated snapshot
+    itemsResp=[{uid:'u-101',number:101,title:'B1_SHOULD_NOT_OVERWRITE',status:'needs_you',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+1000}]
+    for(const badItemMode of ['truncated','skipped','denied','unsupported']){
+      itemMode=badItemMode
+      if(badItemMode==='denied'||badItemMode==='unsupported'){
+        await assert.rejects(()=>main(['scope','--bot','b-1','--en'],io))
+      }else{
+        const rBad=await main(['scope','--bot','b-1','--en'],io)
+        assert.equal(rBad.saved,false,'Incomplete native items ('+badItemMode+') must protect prior snapshot')
+        assert.equal(rBad.board.sources.orcaItems,'partial')
+      }
+      const pAfterBad=panel({team:false,key:botKey,en:true})
+      assert(pAfterBad.page.ui.children[0].p.tasks.some(x=>x.t==='B1_ITEM_101_UPDATED_4'),'Prior snapshot preserved after '+badItemMode)
+    }
+    itemMode='ok'
+    // Stdin conflict with Kanso off + truncated chat list MUST STILL protect populated snapshot
+    stdinData=[{id:'orca-item:u-missing',title:'Bad Stdin',status:'needs_you'}]
+    const rConf=await main(['scope','--bot','b-1','--stdin','--en'],io)
+    assert.equal(rConf.saved,false,'Stdin conflict must protect prior snapshot even with Kanso off')
+    assert(rConf.board.failed.includes('Input (conflict × 1)'))
+
+    // 4. Complete empty native-only result (all items closed) advances cleanly even with truncated chat list
+    itemsResp=[]
+    const rEmpty=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rEmpty.saved,true,'Complete empty native-only read advances populated snapshot when Kanso is off')
+    assert.equal(panel({team:false,key:botKey,en:true}).total,0)
+
+    // 5. Re-enable Kanso: mixed board with Kanso ON + truncated chat list MUST STILL protect populated mixed snapshot!
+    await main(['configure','kanso','on'],{log:()=>{}})
+    chatMode='ok'
+    kansoResp=[{id:'k-mix-1',title:'B1_KANSO_ROW',status:'doing',ref:'KM-1',project:'Ops',sessions:[{sessionId:'c-1',workspaceId:'bot:b-1'}],updatedAt:now+1500,priority:'high'}]
+    itemsResp=[{uid:'u-105',number:105,title:'B1_MIXED_NATIVE_105',status:'needs_you',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+1500}]
+    const rMixSeed=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rMixSeed.saved,true)
+    assert.equal(rMixSeed.board.rows.length,2)
+    chatMode='truncated'
+    itemsResp=[{uid:'u-105',number:105,title:'B1_MIXED_NATIVE_105_NEW',status:'in_progress',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+1600}]
+    const rMixBlocked=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rMixBlocked.saved,false,'Mixed board with Kanso ON must still be protected on truncated chat list')
+    assert.equal(rMixBlocked.board.sources.kanso,'partial')
+    assert.equal(panel({team:false,key:botKey,en:true}).total,2)
+    assert(panel({team:false,key:botKey,en:true}).page.ui.children[0].p.tasks.some(x=>x.t==='B1_KANSO_ROW'))
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+  readFresh({team:false,en:true},`
+    assert.equal(p.total,2)
+    assert(tasks.some(x=>x.t==='B1_KANSO_ROW'))
+    assert(tasks.some(x=>x.t==='B1_MIXED_NATIVE_105'))
+  `)
+})
+
+test('Blocker 2: saved-only aggregate preserves verified Ops project attribution across unannotated bot refreshes in both orders while respecting authority, withdrawal, conflict, expiry, ineligibility and opt-out',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-b2-saved-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readFresh=(opts,code)=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel(${JSON.stringify(opts)});const tasks=p.page?p.page.ui.children[0].p.tasks:[];${code}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+
+  const runScript=code=>execFileSync(process.execPath,['--input-type=module','-e',`
+    import assert from 'node:assert/strict'
+    import {readFileSync,writeFileSync} from 'node:fs'
+    import {join} from 'node:path'
+    import {main,panel,aggregate} from '${mod}'
+    const home=${JSON.stringify(home)}
+    const now=1700040000000
+    ${code}
+  `],{env,encoding:'utf8',stdio:'pipe'})
+
+  // Phase 1: Order A (sole Ops row) — direct --project Ops --stdin -> unannotated --bot b-1 (status changes doing -> review/needs_you)
+  runScript(`
+    let kansoResp=[{
+      id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'doing',ref:'SV-1',
+      sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1',agent:'codex'}],
+      updatedAt:now+10,priority:'high'
+    }]
+    let stdinData=[{id:'n1',ref:'SV-1',title:'Ignored',status:'in_progress',project:'Ops',next:'Ship check'}]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return kansoResp
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'c-ops',workspaceId:'bot:b-1',state:'working'}]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[],nextCursor:null}
+        throw Error(args.join(' '))
+      },
+      readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}
+    }
+    const rOps=await main(['scope','--project','Ops','--stdin','--en'],io)
+    assert.equal(rOps.saved,true)
+    await new Promise(r=>setTimeout(r,20))
+    // Now Kanso updates lifecycle to review (needs_you), project STILL blank; refresh bot WITHOUT --stdin!
+    kansoResp=[{
+      id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'review',ref:'SV-1',description:'- [ ] Your approval needed',
+      sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1',agent:'codex'}],
+      updatedAt:now+100,priority:'high'
+    }]
+    const rBot=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rBot.saved,true)
+    assert.equal(rBot.board.rows[0].project,'','Bot scope itself stays faithful to live blank Kanso')
+    assert.equal(rBot.board.rows[0].status,'needs_you')
+  `)
+  // Reopen in fresh process: Saved only MUST keep 'Ops' in picker AND filter 'Ops' MUST return updated needs_you task!
+  readFresh({team:true,cached:true,en:true},`
+    assert.deepEqual(p.projects,['Ops'],'Order A sole Ops row: Saved only keeps Ops in project picker')
+    assert.equal(p.total,1)
+    assert.equal(tasks[0].t,'B2_VERIFIED_OPS_TASK')
+    assert.equal(tasks[0].s,'needs_you','Saved only reflects newer lifecycle status from bot refresh')
+  `)
+  readFresh({team:true,cached:true,project:'Ops',en:true},`
+    assert.equal(p.total,1,'Saved only filtered by Ops keeps k-sv-1')
+    assert.equal(tasks[0].t,'B2_VERIFIED_OPS_TASK')
+    assert.equal(tasks[0].s,'needs_you')
+  `)
+
+  // Phase 2: With another Ops row keeping Ops in picker, BOTH Ops rows appear under Saved only filter
+  runScript(`
+    const kansoResp=[
+      {id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'review',ref:'SV-1',description:'- [ ] Your approval needed',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+120,priority:'high'},
+      {id:'k-sv-2',title:'B2_SECOND_OPS_TASK',status:'doing',ref:'SV-2',project:'Ops',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+120,priority:'med'}
+    ]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return kansoResp
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[],nextCursor:null}
+        throw Error(args.join(' '))
+      },
+      log:()=>{},err:()=>{},write:()=>{}
+    }
+    const rBot2=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rBot2.saved,true)
+  `)
+  readFresh({team:true,cached:true,project:'Ops',en:true},`
+    assert.equal(p.total,2,'With another Ops row, Saved only Ops filter returns BOTH verified and authoritative Ops tasks')
+    const titles=tasks.map(x=>x.t)
+    assert(titles.includes('B2_VERIFIED_OPS_TASK'))
+    assert(titles.includes('B2_SECOND_OPS_TASK'))
+  `)
+
+  // Phase 3: Explicit withdrawal via scope --bot --stdin (project: null) FOLLOWED BY another unannotated bot refresh!
+  runScript(`
+    const kansoResp=[
+      {id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'doing',ref:'SV-1',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+200,priority:'high'}
+    ]
+    let stdinData=[{id:'w-1',ref:'SV-1',title:'Withdraw',status:'in_progress',project:null}]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return kansoResp
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[],nextCursor:null}
+        throw Error(args.join(' '))
+      },
+      readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}
+    }
+    await new Promise(r=>setTimeout(r,20))
+    const rWithdraw=await main(['scope','--bot','b-1','--stdin','--en'],io)
+    assert.equal(rWithdraw.saved,true)
+  `)
+  readFresh({team:true,cached:true,en:true},`
+    assert.deepEqual(p.projects,[],'Explicit withdrawal clears Ops from Saved only immediately')
+  `)
+  // Follow with ANOTHER unannotated bot refresh — withdrawn Ops must stay withdrawn!
+  runScript(`
+    const kansoResp=[
+      {id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'doing',ref:'SV-1',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+250,priority:'high'}
+    ]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return kansoResp
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[],nextCursor:null}
+        throw Error(args.join(' '))
+      },
+      log:()=>{},err:()=>{},write:()=>{}
+    }
+    await new Promise(r=>setTimeout(r,20))
+    const rUnannAfterWithdraw=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rUnannAfterWithdraw.saved,true)
+  `)
+  readFresh({team:true,cached:true,en:true},`
+    assert.deepEqual(p.projects,[],'Unannotated bot refresh after explicit withdrawal MUST NOT resurrect Ops')
+  `)
+
+  // Phase 4: Re-assign Ops (Order B: bot first -> Ops --stdin -> unannotated bot), then source changes to Finance, then source clears to blank!
+  runScript(`
+    let kansoResp=[{id:'k-sv-1',title:'B2_VERIFIED_OPS_TASK',status:'doing',ref:'SV-1',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+300,priority:'high'}]
+    let stdinData=[{id:'re-1',ref:'SV-1',title:'Reassign',status:'in_progress',project:'Ops'}]
+    const io={
+      runCli:async(...args)=>{
+        if(args[0]==='plugin')return kansoResp
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'OpsBot',paused:false}]}
+        if(args[0]==='bot'&&args[1]==='chats')return {chats:[{id:'c-ops'}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[],nextCursor:null}
+        throw Error(args.join(' '))
+      },
+      readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}
+    }
+    await new Promise(r=>setTimeout(r,20))
+    assert.equal((await main(['scope','--project','Ops','--stdin','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,['Ops'],'Re-assignment after withdrawal restores Ops')
+
+    // Authoritative source change to Finance supersedes Ops!
+    await new Promise(r=>setTimeout(r,20))
+    kansoResp=[{id:'k-sv-1',title:'B2_NOW_FINANCE',status:'doing',ref:'SV-1',project:'Finance',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+400,priority:'high'}]
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+    assert.deepEqual(panel({team:true,cached:true,en:true}).projects,['Finance'],'Authoritative Finance supersedes verified Ops')
+
+    // Source clears Finance back to blank; unannotated bot refresh MUST NOT resurrect stale Ops@earlier!
+    await new Promise(r=>setTimeout(r,20))
+    kansoResp=[{id:'k-sv-1',title:'B2_CLEARED_AFTER_FINANCE',status:'doing',ref:'SV-1',sessions:[{sessionId:'c-ops',workspaceId:'bot:b-1'}],updatedAt:now+500,priority:'high'}]
+    assert.equal((await main(['scope','--bot','b-1','--en'],io)).saved,true)
+  `)
+  readFresh({team:true,cached:true,en:true},`
+    assert.deepEqual(p.projects,[],'Clearing authoritative Finance to blank MUST NOT resurrect older Ops fallback')
+    assert.equal(tasks[0].t,'B2_CLEARED_AFTER_FINANCE')
+  `)
+
+  // Phase 5: Unit verification of conflicting scopes, expired (>24h), partial/ineligible evidence, done/canceled lifecycle, and opt-out privacy
+  runScript(`
+    const baseRow={id:'kanso:k-edge',source:'kanso',status:'in_progress',title:'Edge Task',ref:'E-1',project:'',outcome:'进行中 · Doing',owner:'OpsBot',next:'',evidence:'Kanso · E-1',at:now,priority:2}
+    // 5a. Conflicting saved fallback scopes (Ops vs Beta) -> neither wins on unannotated bot refresh
+    const confMerged=aggregate([
+      {key:'a'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]},
+      {key:'b'.repeat(64),at:now+2000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Beta',projectSource:'input',projectAt:now+2000,annotated:true}]},
+      {key:'c'.repeat(64),at:now+3000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:''}]}
+    ])
+    assert.equal(confMerged[0].project,'','Conflicting fallback claims across saved scopes must not pick either')
+
+    // 5b. Expired fallback (>24h older than fresh unannotated refresh) -> not carried forward
+    const expMerged=aggregate([
+      {key:'a'.repeat(64),at:now,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now,annotated:true}]},
+      {key:'c'.repeat(64),at:now+86400001,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:''}]}
+    ])
+    assert.equal(expMerged[0].project,'','Expired (>24h) fallback must not carry onto fresh unannotated refresh')
+
+    // 5c. Partial/failed Ops board -> ineligible fallback
+    const partMerged=aggregate([
+      {key:'a'.repeat(64),at:now+1000,failed:['Todo Kanso (invalid links × 1)'],sources:{kanso:'partial'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]},
+      {key:'c'.repeat(64),at:now+2000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:''}]}
+    ])
+    assert.equal(partMerged[0].project,'','Partial saved scope must not supply fallback project')
+
+    // 5d. Ineligible done/canceled lifecycle -> does not inherit fallback project
+    for(const closedStatus of ['done','canceled']){
+      const closedMerged=aggregate([
+        {key:'a'.repeat(64),at:now+1000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,project:'Ops',projectSource:'input',projectAt:now+1000,annotated:true}]},
+        {key:'c'.repeat(64),at:now+2000,failed:[],sources:{kanso:'ok'},rows:[{...baseRow,status:closedStatus,project:''}]}
+      ])
+      assert.equal(closedMerged[0].project,'','Closed ('+closedStatus+') row must not inherit unverified fallback project')
+    }
+
+    // 5e. Opt-out privacy: disabling kanso hides Kanso rows from Saved only without undoing opt-out
+    await main(['configure','kanso','off'],{log:()=>{}})
+    const pOptOut=panel({team:true,cached:true,en:true})
+    assert.equal(pOptOut.total,0,'Kanso opt-out hides saved Kanso rows from Saved only')
+    assert.deepEqual(pOptOut.projects,[])
+    await main(['configure','kanso','on'],{log:()=>{}})
+  `)
+})
+
+test('upgrade contract: stable 4.8.0, 4.8.1, 4.9.0 and previous candidates -> 4.9.1-rc.1 -> next release recognition, automatic upgrade ordering, backups, autoSkill opt-out preservation and tamper refusal',async t=>{
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
   const deploySrc=readFileSync('deploy.mjs','utf8')
 
   await t.test('automatic upgrade version ordering and manifest fingerprint registration',()=>{
     assert.equal(skillPkg.version,manifestPkg.version)
-    assert.equal(skillPkg.version,'4.8.2-rc.1')
+    assert.equal(skillPkg.version,'4.9.1-rc.1')
     assert.equal(newer(manifestPkg.version,'4.8.0'),true,'Automatic upgrade recognizes candidate newer than 4.8.0')
     assert.equal(newer(manifestPkg.version,'4.8.1'),true,'Automatic upgrade recognizes candidate newer than published 4.8.1')
+    assert.equal(newer(manifestPkg.version,'4.8.2-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.8.2-rc.1')
+    assert.equal(newer(manifestPkg.version,'4.9.0-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.9.0-rc.1')
+    assert.equal(newer(manifestPkg.version,'4.9.0'),true,'Automatic upgrade recognizes candidate newer than published 4.9.0')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.1')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.2'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.2')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.3'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.3')
@@ -2575,14 +2947,18 @@ test('upgrade contract: stable 4.8.0, 4.8.1 and previous candidates -> 4.8.2-rc.
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.5'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.5')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.6'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.6')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.7'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.7')
-    assert.equal(newer('4.8.2',manifestPkg.version),true,'Next patch release 4.8.2 is newer than candidate')
-    assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
+    assert.equal(newer('4.9.1',manifestPkg.version),true,'Next patch release 4.9.1 is newer than candidate')
+    assert.equal(newer('4.10.0',manifestPkg.version),true,'Next minor release is newer than candidate')
+    assert.equal(newer('4.9.0',manifestPkg.version),false,'Candidate does not downgrade to 4.9.0')
     assert.equal(newer('4.8.1',manifestPkg.version),false,'Candidate does not downgrade to 4.8.1')
     assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
     const h=f=>createHash('sha256').update(readFileSync(join('intelligent-ui',f))).digest('hex')
     const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
     const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
     assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+    assert(deploySrc.includes("'4.9.0':'cc9513fdff346667751ed87b324d6e325d56fa0c6aa5167c8626424c47dc626f'"),'Published 4.9.0 fingerprint preserved')
+    assert(deploySrc.includes("'4.9.0-rc.1':'76278df9a715ea441bf400bcbddf99829e29f655414c8b291c5264af17af9e0b'"),'Previous candidate 4.9.0-rc.1 fingerprint preserved')
+    assert(deploySrc.includes("'4.8.2-rc.1':'ecc1c1832732e229389c1efd0bcc6aa3591a5f1eb031f4ee16a0517564cb3a3f'"),'Previous candidate 4.8.2-rc.1 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1':'c54823bf5055ac27de590cf4da10a391b9c79221ce7838d605359d5d7effdbec'"),'Published 4.8.1 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.7':'0b2a34ffe6f17b4636b4f0337b7761a5b14a182d0e1b0cf35ada4ad775dcab5e'"),'Previous candidate 4.8.1-rc.7 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.6':'1685fc084d1d16d86024cb882a8416acdd92db8f3736d3971900bac27b0538b9'"),'Previous candidate 4.8.1-rc.6 fingerprint preserved')
@@ -2594,19 +2970,7 @@ test('upgrade contract: stable 4.8.0, 4.8.1 and previous candidates -> 4.8.2-rc.
     assert(deploySrc.includes("'4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823'"),'Published 4.8.0 fingerprint preserved')
   })
 
-  const seedFromGit=(ref,destDir)=>{
-    try{
-      execFileSync('git',['cat-file','-e',ref+':intelligent-ui/package.json'],{stdio:'ignore'})
-      for(const f of deployFiles){
-        const bytes=execFileSync('git',['show',ref+':intelligent-ui/'+f],{maxBuffer:16*1024*1024})
-        const dest=join(destDir,f)
-        mkdirSync(dirname(dest),{recursive:true})
-        writeFileSync(dest,bytes)
-      }
-      return true
-    }catch{return false}
-  }
-  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['c18ac59','4.8.1'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4'],['7e42415','4.8.1-rc.5'],['421aab5','4.8.1-rc.6'],['518b30e','4.8.1-rc.7']]){
+  for(const [ref,ver] of [['05e0e60','4.9.0'],['1a93817','4.9.0-rc.1'],['c43f611','4.8.2-rc.1'],['c18ac59','4.8.1'],['518b30e','4.8.1-rc.7'],['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4'],['7e42415','4.8.1-rc.5'],['421aab5','4.8.1-rc.6']]){
     await t.test('legacy upgrade and restore from '+ver+' ('+ref+')',st=>{
       const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
       st.after(()=>rmSync(home,{recursive:true,force:true}))
@@ -2623,12 +2987,12 @@ test('upgrade contract: stable 4.8.0, 4.8.1 and previous candidates -> 4.8.2-rc.
     })
   }
 
-  await t.test('upstream 4.8.1 autoSkill opt-in upgrades published 4.8.1 to 4.8.2-rc.1 while preserving board opt-outs',st=>{
-    const home=mkdtempSync(join(tmpdir(),'boards-autoskill-481-'))
+  await t.test('upstream 4.9.0 autoSkill opt-in upgrades published 4.9.0 to 4.9.1-rc.1 while preserving board opt-outs',st=>{
+    const home=mkdtempSync(join(tmpdir(),'boards-autoskill-490-'))
     st.after(()=>rmSync(home,{recursive:true,force:true}))
     const shared=join(home,'.agents','skills','intelligent-ui')
-    if(!seedFromGit('c18ac59',shared)){
-      st.skip('Git object c18ac59 (4.8.1) unavailable in shallow checkout')
+    if(!seedFromGit('05e0e60',shared)){
+      st.skip('Git object 05e0e60 (4.9.0) unavailable in shallow checkout')
       return
     }
     const boardsDir=join(home,'.agents','intelligent-ui','boards')
@@ -2644,14 +3008,14 @@ test('upgrade contract: stable 4.8.0, 4.8.1 and previous candidates -> 4.8.2-rc.
       activate({panels:{handle:(k,fn)=>{methods[k]=fn}},settings:{get:k=>k==='autoSkill'}})
       const res=await methods.catalog({lang:'en'})
       assert.equal(res.ok,true,res.error)
-      assert.equal(res.value.version,'4.8.2-rc.1')
+      assert.equal(res.value.version,'4.9.1-rc.1')
       assert.equal(res.value.retained,false)
     `],{env:{...process.env,HOME:home,USERPROFILE:home},timeout:15000})
     const after=JSON.parse(readFileSync(prefsPath,'utf8'))
     assert.equal(after.save,false)
     assert.equal(after.kanso,false)
     assert.equal(after.orca,false)
-    assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v4.8.1','scripts','orca-boards.mjs')))
+    assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v4.9.0','scripts','orca-boards.mjs')))
   })
 
   await t.test('simulated next release upgrade and backup from installed candidate',st=>{

@@ -1,16 +1,18 @@
 # Intelligent UI · Orca · DeepSeek Harness · Antigravity
 
-[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.8.1](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.8.1) · [组件语法](intelligent-ui/references/jsx.md)
+[English](README.md) · [Orca](#orca) · [DeepSeek Harness](#deepseek-harness) · [Antigravity](#antigravity) · [v4.9.0](https://github.com/lyh20073/orca-intelligent-ui/releases/tag/v4.9.0) · [组件语法](intelligent-ui/references/jsx.md)
 
 在聊天正文里插入可以操作的图解。拖动滑块，观察三种方案的结果同步变化，或沿着节点连线理解任务怎样分配。
 
-**Orca 4.8.1 · 任务看板**　打开「任务 → 总览」查看本机 Bot 与项目，或在「分项」分别复制当前工作区、当前 Bot 的提问。将提问粘贴到对应的 Orca 聊天中即可请求更新。勾选只改变本机完成标记，总览、分项与下次查询共享。取消勾选恢复最近一次采集的状态。在当前预发布源码树（`4.8.2-rc.1`，待下个正式版发布）中，当前 Bot 与总览查询还可通过只读 `orca bot item list --json` 读取原生未关闭 Orca Bot 事项，无需安装 Todo Kanso。
+**Orca 4.9.0 · 原生事项与工作区分析**　总览和当前 Bot 可直接读取未关闭的 Orca 原生事项，无需安装 Todo Kanso。内置组件按通用组件（18）、任务跟踪（2）和工作区分析（14）分组。分析视图使用已提供的日志、权限清单、用量报表等证据，不会自动监控电脑或拉取账单。预览数值仅供演示。感谢 @Wabull 贡献[工作区体检](https://github.com/lyh20073/orca-intelligent-ui/pull/4)和[原生事项接入](https://github.com/lyh20073/orca-intelligent-ui/pull/5)。在「组件 → 基础」的三个独立下拉框中选择组件。任务跟踪和工作区分析的 16 个组件均可一键复制提问。
+
+**Orca 4.9.0 · 任务看板**　打开「任务 → 总览」查看本机项目，或在「分项」分别复制当前工作区、当前 Bot 的提问。将提问粘贴到对应的 Orca 聊天中即可请求更新。勾选只改变本机完成标记，总览、分项与下次查询共享。取消勾选恢复最近一次采集的状态。
 
 「组件」收录基础和个人组件。「帮助」提供交互示例和代码预览。「设置」管理主题、语言、下载、接入与更新。感谢 [@Wabull 的 PR #3](https://github.com/lyh20073/orca-intelligent-ui/pull/3) 提供单任务和团队追踪组件。
 
-**本机数据**　首次安装共享技能时默认开启 `save`、`kanso`、`orca`（快照保存、Todo Kanso 只读查询，以及 Orca 工作状态与 `4.8.2-rc.1` 新增的原生 Bot 事项只读读取）。后续手动或自动升级、重装与日常打开面板均会保留已有的关闭选项，不完整的配置文件默认按关闭处理，不会意外启用缺失项。[安装说明提供关闭命令](#关闭任务看板的数据读取与保存)。打开侧栏只读取已有快照，不自动扫描。发起任务查询时，工具强制通过 `--environment local` 检查本机可用来源，查询摘要会进入当前对话。在 `4.8.2-rc.1` 中，当前 Bot（`--bot`）与总览会通过 `orca bot item list --json`（按需携带 `--cursor` 翻页，并以权威 Bot ID 核验归属）读取未关闭的原生 Orca Bot 事项；单 Bot 匹配 Kanso 会话时调用 `orca bot chats --all --json`（旧版 CLI 不支持 `--all` 时回退但绝不将未核实的已关闭会话归属到当前 Bot），扫描过程中立即丢弃聊天预览文本、仅在内存中保留会话 ID。工作区与项目视图保持严格筛选，不混入无关 Bot 事项。Kanso 需要可用的 `todos.list` 接口，来源不可用时可提供已核实的任务。保存在 `~/.agents/intelligent-ui/boards` 的快照与展示输出均经过严格字段白名单投影，仅保留与展示编号/引用、标题、状态、负责人、下一步、简要依据与活跃进程数，绝不保留或展示私密描述、原始聊天文本、附件、备注或凭据。可归档或删除快照。本机勾选独立保存，不回写原任务。单次跳过快照保存请说「这次不保存」。
+**本机数据**　手动安装或升级共享技能时开启快照保存、Todo Kanso 只读查询及 Orca 工作状态与原生事项读取。[安装说明提供关闭命令](#关闭任务看板的数据读取与保存)。打开侧栏只读取已有快照。发起任务查询时，工具尝试访问本机可用的来源，查询摘要会进入当前对话。Kanso 需要可用的 `todos.list` 接口，来源不可用时可提供已核实的任务。任务标题、状态、下一步和简要依据保存在 `~/.agents/intelligent-ui/boards`。可归档或删除快照。本机勾选独立保存，不回写原任务。单次跳过快照保存请说「这次不保存」。
 
-**Orca 4.8.1** 默认把图解放回最终答复。Codex 和 Claude 可按段落分别插图，一次批量生成 1–8 张独立图，不必把不同问题合进同一卡片。
+**Orca 4.9.0** 默认把图解放回最终答复。Codex 和 Claude 可按段落分别插图，一次批量生成 1–8 张独立图，不必把不同问题合进同一卡片。
 
 - 升级共享技能，打开「内联可视化」并新建聊天。Orca 会保留每张图上方的标题栏。
 - MCP Apps 原生卡片默认关闭。开发测试时可在 MCP 服务进程中设置 `INTELLIGENT_UI_NATIVE_CARDS=1` 并重启服务，仍需客户端支持。
@@ -22,11 +24,11 @@
 | --- | --- | --- |
 | [![Card](docs/example-0.png)](examples/summary-card.jsx) | [![Matrix](docs/example-2.png)](examples/matrix-sum.jsx) | [![Controls](docs/example-5.png)](examples/linked-controls.jsx) |
 
-Orca 4.8.1 提供 [20 个基础组件](intelligent-ui/basic)。已发布的 DeepSeek Harness 4.5.0 和 Antigravity 0.1.1 包含 18 个。Orca 和 DeepSeek Harness 还提供 [10 个演示](examples) 和个人组件库。
+Orca 提供 [34 个基础组件](intelligent-ui/basic)。已发布的 DeepSeek Harness 4.5.0 和 Antigravity 0.1.1 包含 18 个。Orca 和 DeepSeek Harness 还提供 [10 个演示](examples) 和个人组件库。
 
 | 宿主 | 当前版本 | 下载 / 索引 | 宿主范围 |
 | --- | --- | --- | --- |
-| Orca | **4.8.1** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.1/Intelligent-UI-4.8.1.zip) | Orca 1.4.314+ |
+| Orca | **4.9.0** | [Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [ZIP 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.9.0/Intelligent-UI-4.9.0.zip) | Orca 1.4.314+ |
 | DeepSeek Harness | **4.5.0** | [TGZ 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.5.0/dsh-intelligent-ui-4.5.0.tgz) · [自定义索引](#deepseek-harness) | DSH `>=0.2.2-rc.2 <0.4.0-0` |
 | Antigravity | **0.1.1** | [插件 ZIP](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.6.1/intelligent-ui-antigravity-0.1.1.zip) · [安装说明](#antigravity) | Antigravity App 2.34+ |
 
@@ -44,13 +46,15 @@ Orca 4.8.1 提供 [20 个基础组件](intelligent-ui/basic)。已发布的 Deep
 
 感谢 [Wabull](https://github.com/Wabull) 在 [PR #2](https://github.com/lyh20073/orca-intelligent-ui/pull/2) 中贡献用途指南。两端均可按需查阅，画法明确时直接绘制，指南缺失时仍可自由组合。
 
-4.5 新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。当前源码树（尚未打包进上述已发布版本）新增的 `task-tracker` 与 `team-tracker` 基础模板（基于 `<TaskTracker>`）提供单机器人与全团队任务进度快照，支持状态筛选、分布条、展开查看下一步与依据，以及团队成员筛选、总览、搜索与分页。图内操作只在当前页面生效，每项任务仅计一次，不能提交审批或修改外部任务。
+4.5 新增独立清单、分类切换、前后对照。查看[组合示例](test/fixtures/components.jsx)。Orca 内置的 `task-tracker` 与 `team-tracker` 基础模板（基于 `<TaskTracker>`）提供单机器人与全团队任务进度快照，支持状态筛选、分布条、展开查看下一步与依据，以及团队成员筛选、总览、搜索与分页。图内操作只在当前页面生效，每项任务仅计一次，不能提交审批或修改外部任务。
+
+对于「给我看看我的工作区」等体检问题，[工作区检查指南](intelligent-ui/references/workspace-checkup/README.md)按理解与优化两区提供 14 个只读模板（`workspace-checkup` 及 13 个 `workspace-*` 视图）。
 
 ## 切换语言
 
 点击 Orca 侧边栏底部的「设置」，选择 **自动 / 中文 / English**。「自动」跟随 Orca，语言设置用于面板界面、使用帮助、控件、当前可用的基础预览和 **10 个内置示例**。
 
-Orca在同一设置页里提供 **单范围任务追踪** 和 **团队任务追踪** 两项独立设置，默认都开启。两项都开时有 20 个基础组件，关闭一项时有 19 个，两项都关闭时有 18 个。同机同用户的新版共享 Skill、CLI、MCP 及侧栏在新建和重编译时读取该设置。历史自包含图解可继续交互，导出仍使用原下载规则。选用模板前先查当前目录，所需模式关闭时可用普通列表。
+Orca在同一设置页里提供 **单范围任务追踪** 和 **团队任务追踪** 两项独立设置，默认都开启。两项都开时有 34 个基础组件，关闭一项时有 33 个，两项都关闭时有 32 个。同机同用户的新版共享 Skill、CLI、MCP 及侧栏在新建和重编译时读取该设置。历史自包含图解可继续交互，导出仍使用原下载规则。选用模板前先查当前目录，所需模式关闭时可用普通列表。
 
 三个插件均提供英文指引和[英文语法速查](intelligent-ui/references/jsx.en.md)。中文详细参考、回复范例、DSH 开发说明和内置模板源文件仍保留中文。英文聊天可要求模型用英文标签现场绘制。
 
@@ -106,28 +110,28 @@ dsh plugin --profile desktop add ./dsh-intelligent-ui-4.5.0.tgz
 
 ## Orca
 
-旧版检查更新失败时，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.8.1`，再升级共享技能。
+旧版检查更新失败时，可在 Orca 设置的插件管理中通过 Git 安装 `lyh20073/orca-intelligent-ui@v4.9.0`，再升级共享技能。
 
-[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.8.1/Intelligent-UI-4.8.1.zip)
+[Orca 插件中心](https://orca.dev/plugins/lyh20073/orca-intelligent-ui) · [下载 Orca 包](https://github.com/lyh20073/orca-intelligent-ui/releases/download/v4.9.0/Intelligent-UI-4.9.0.zip)
 
-> 安装或更新插件后，打开侧边栏「设置 → 聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.8.1。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
+> 安装或更新插件后，打开侧边栏「设置 → 聊天接入 → 安装或升级共享技能」，确认显示 Skill 4.9.0。新生成的聊天图解会在四周留白，旧消息中的 HTML 保持原样。侧边栏演示无需此步骤。
 
-1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.8.1`）。确认作者、版本、代码和权限后再批准。
+1. 需要 Orca 1.4.314 或以上和本机 Node.js 22 或以上。打开设置中的插件功能，在插件中心查找 Intelligent UI，也可以通过 Git 安装已发布版本（例如 `lyh20073/orca-intelligent-ui@v4.9.0`）。确认作者、版本、代码和权限后再批准。
 2. 打开右侧 Intelligent UI 面板。内置示例可直接试用。首次使用请打开「帮助 → 使用帮助」，点击「前往聊天接入」安装共享 Skill。已有安装只升级可识别版本，先备份。面板不修改全局提示。插件设置可以选择首屏示例。
 3. 打开 Settings → Chat UI → Inline visuals，新建支持本地工具和共享 Skill 的原生聊天。试问「用 intelligent-ui 比较单次 30 元和月卡 180 元，让我调整价格和次数。」以后直接提问即可，无需每次打开侧边栏。部分 Agent 需要额外的技能目录链接，见下文。Agent 是否自动选用仍取决于它和会话配置。
 4. 可选。在「设置 → 技能与 MCP → 来自插件」启用 Intelligent UI。正文批量插图无需 MCP 服务。
 
 ### 关闭任务看板的数据读取与保存
 
-首次安装共享技能时默认开启本机快照保存、Todo Kanso 只读查询与 Orca 工作状态读取。后续手动或自动升级、重装以及日常打开面板均会保留已有关闭选项（不完整的配置文件中缺失项默认保持关闭）。如需一次关闭三项，可在 PowerShell 或 bash 中执行以下命令。
+手动安装、升级或重装共享技能都会开启本机快照保存、Todo Kanso 只读查询与 Orca 工作状态读取。安装后可在 PowerShell 或 bash 中执行以下命令，一次关闭三项。
 
 ```sh
 node "$HOME/.agents/skills/intelligent-ui/scripts/orca-boards.mjs" configure all off
 ```
 
-将 `all` 换成 `save`、`kanso` 或 `orca` 即可单独关闭对应功能。将 `off` 换成 `on` 可重新开启。升级与打开面板都会保留你的选择，关闭不会删除已有快照，也不会把已关闭来源的数据作为兜底回传。
+将 `all` 换成 `save`、`kanso` 或 `orca` 即可单独关闭对应功能。将 `off` 换成 `on` 可重新开启。自动升级共享技能与打开面板都会保留你的选择，关闭不会删除已有快照，也不会把已关闭来源的数据作为兜底回传。
 
-**Todo Kanso 为可选依赖。** 没有可用的 `todos.list` 接口时，不能读取实时 Kanso 任务；在 `4.8.2-rc.1` 预发布源码树中，只要开启 `orca` 读取，**总览**和**当前 Bot** 仍可读取本机未关闭的原生 Orca Bot 事项。关闭 `orca` 会同时停止 Orca 状态、Bot 会话 ID 匹配与原生 Bot 事项读取，且在升级后保持关闭。无 Kanso 时的工作区或项目分项仍可由 Agent 提供已核实的任务（`--stdin`），总览也可汇总已保存的分项（`cached`）。所有来源都不可用时会提示缺少数据。普通图解不受影响。
+**Todo Kanso 为可选依赖。** 没有可用的 `todos.list` 接口时，不能读取实时 Kanso 任务。只要开启 `orca` 读取，**总览**和**当前 Bot** 仍可读取本机未关闭的原生 Orca Bot 事项。关闭 `orca` 会同时停止 Orca 状态、Bot 会话 ID 匹配与原生 Bot 事项读取。无 Kanso 时的工作区或项目分项仍可由 Agent 提供已核实的任务（`--stdin`），总览也可汇总已保存的分项（`cached`）。所有来源都不可用时会提示缺少数据。普通图解不受影响。
 
 <a id="recovery"></a>
 
