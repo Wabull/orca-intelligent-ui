@@ -384,7 +384,29 @@ async function checkTrackerSettings(page,dir){
   assert.equal(evalWait("document.querySelector('#basic').textContent.endsWith('34')"),'passed')
   assert.equal(evalWait("document.querySelector('#boardInfo').textContent.includes('No snapshot')"),'passed')
   evalPage("document.getElementById('caption').click()")
-  assert.equal(evalWait("Array.from(document.querySelectorAll('#items optgroup'),g=>g.label).join('|')==='General · 18|Task tracking · 2|Workspace analysis · 14'"),'passed')
+  assert.equal(evalWait("Array.from(document.querySelectorAll('#basicPickers select'),p=>p.length-1).join(',')==='18,2,14'"),'passed')
+  assert.equal(evalPage("String(document.getElementById('componentQuestion').hidden)"),'true')
+  evalPage("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.lastCopy=text}}})")
+  const checkPrompts=async()=>{
+    const [general,...groups]=document.querySelectorAll('#basicPickers select')
+    const pick=async(p,value)=>{
+      p.value=value
+      p.dispatchEvent(new Event('change'))
+      await new Promise(r=>setTimeout(r,0))
+      if(document.querySelectorAll('#basicPickers select[data-active]').length!==1||!p.value)throw Error(value)
+    }
+    for(const p of groups)for(const opt of Array.from(p.options).slice(1)){
+      await pick(p,opt.value)
+      const text=document.getElementById('componentPrompt').textContent
+      if(!text.includes(opt.value)||!document.getElementById('componentQuestion').offsetHeight)throw Error(opt.value)
+      document.getElementById('componentCopy').click()
+      if(window.lastCopy!==text||document.documentElement.scrollWidth>innerWidth+1)throw Error(text)
+    }
+    await pick(general,'interval-relation')
+    return String(document.getElementById('componentQuestion').hidden)
+  }
+  orca('viewport','--page',page,'--width','320','--height','850','--scale','1')
+  assert.equal(evalPage('('+checkPrompts+')()'),'true')
   evalPage("document.getElementById('tasks').click()")
   orca('click','--page',page,'--selector','#gear')
   assert.equal(evalPage("document.querySelectorAll('#optsave,#optkanso,#optorca').length"),'0')
@@ -440,6 +462,13 @@ async function checkTrackerSettings(page,dir){
   console.log('Board panels 320/360/480/800 passed')
   orca('click','--page',page,'--selector','#caption')
   assert.equal(evalWait("document.querySelector('#board').hidden"),'passed')
+  assert.equal(evalWait("document.querySelector('#basicPickers select')?.offsetHeight>0"),'passed')
+  evalPage("navigator.clipboard.writeText=async text=>{window.lastCopy=text}")
+  assert.equal(evalPage('('+checkPrompts+')()'),'true')
+  evalPage("const p=document.querySelectorAll('#basicPickers select')[2];p.value='workspace-checkup';p.dispatchEvent(new Event('change'));document.getElementById('reload').click()")
+  assert.equal(evalWait("document.querySelector('#componentPrompt').textContent.includes('体检当前工作区') && document.querySelector('#basicPickers select[data-active]').value==='workspace-checkup'"),'passed')
+  evalPage("navigator.clipboard.writeText=async()=>{throw Error('blocked')};document.getElementById('componentCopy').click()")
+  assert.equal(evalWait("getSelection().toString()===document.getElementById('componentPrompt').textContent && document.getElementById('componentResult').textContent.includes('Ctrl+C')"),'passed')
   console.log('Orca panel fixture tracker settings 34/33/32/33/34 and bilingual labels passed')
 }
 

@@ -59,12 +59,17 @@ details{margin-top:10px}details p{margin:6px 0;color:var(--sub)}
 #help li+li{margin-top:5px}
 #prompt{border-left:3px solid var(--chart-1);padding-left:10px;color:var(--fg);user-select:all}
 #board{margin:4px 0 8px;overflow-wrap:anywhere}#board:not([hidden])~main{margin-top:8px}#questionBox{background:var(--surface);border-radius:10px;padding:0 12px;margin:4px 0}#questionBox[open]{padding-bottom:10px}#questionBox>summary{padding:7px 0;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}#question{padding-top:2px}
-#question .row{justify-content:space-between;align-items:center}
-#question p{margin:6px 0 0;line-height:1.5;user-select:text;cursor:text}
-#question button{color:var(--accent)}
-#question small{display:block;margin-top:5px}
+:is(#question,#componentQuestion) .row{justify-content:space-between;align-items:center}
+:is(#question,#componentQuestion) p{margin:6px 0 0;line-height:1.5;user-select:text;cursor:text}
+:is(#question,#componentQuestion) button{color:var(--accent)}
+:is(#question,#componentQuestion) small{display:block;margin-top:5px}
+#basicPickers{display:grid;gap:7px;margin:10px 0}
+#basicPickers label{display:grid;grid-template-columns:8em minmax(0,1fr);align-items:center;gap:6px;color:var(--sub);font-size:12px}
+#basicPickers select{min-width:0;font-size:13px}
+#basicPickers select[data-active]{border-color:var(--accent);color:var(--fg)}
+#componentQuestion{background:var(--surface);padding:10px 12px;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
 #botQuestion{border-top:1px solid var(--rule);padding-top:8px;margin-top:8px}
-#question small:empty{display:none}
+:is(#question,#componentQuestion) small:empty{display:none}
 #boardBar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#board button{font-size:12px;padding:4px 8px}#boardBar [aria-pressed=true]{background:var(--chart-1);color:white}#boardInfo{font-size:11.5px;color:var(--sub);line-height:1.45;margin:4px 0}#boardTop{padding-left:20px}#board select{margin-bottom:5px}#board select[hidden],#board[hidden],[hidden]{display:none!important}#boardPager{text-align:center}#boardTop li{margin-bottom:3px;line-height:1.35}#boardTop:empty{display:none}nav{gap:3px}nav button{font-size:12px}
 html,body{height:100%}
 body{display:flex;flex-direction:column;padding:0;--accent:color-mix(in srgb,var(--fg) 35%,#13aa91);--wash:color-mix(in srgb,var(--accent) 13%,var(--bg))}
@@ -172,6 +177,11 @@ body[data-theme=light]{color-scheme:light;--bg:#fafbfd;--fg:#19212c;--accent:#03
 <button id="basic"></button><button id="advanced"></button>
 </div>
 <p id="description"></p>
+<div id="basicPickers" hidden></div>
+<div id="componentQuestion" hidden>
+<div class="row"><strong id="componentTitle"></strong><button id="componentCopy"></button></div>
+<p id="componentPrompt" tabindex="0"></p><small id="componentResult" role="status"></small>
+</div>
 <select id="items" aria-label="Templates"></select>
 <main></main>
 <details id="usage"><summary id="usageTitle"></summary><div id="params"></div></details>
@@ -215,6 +225,7 @@ const labels={
   teamTaskTrackerLabel:['Team task tracker','团队任务追踪'],
   resetTrackerPreferences:['Back up and reset task tracker settings','备份并重置任务追踪设置'],
   inlineCheck:['Check manually · Settings → Chat UI → Inline visuals. Open a new chat after setup.','手动确认 · 设置 → 聊天界面 → 内联可视化。接入后新建聊天。'],
+  componentTitle:['Ask in chat','在对话中提问'],componentCopy:['Copy prompt','复制提问'],
   tryCopy:['Copy a test prompt','复制试玩提示词'],
   updateTitle:['Version & updates','版本与更新'],
   checkVersion:['Check for updates','检查更新'],
@@ -434,7 +445,14 @@ async function preview(previous){
   $('params').textContent=''
   dispose?.()
   document.querySelector('main').replaceChildren()
-  const id=$('items').value
+  const id=selectedItem()
+  const key=id.replace(/^basic:/,'')
+  const question=group==='basic'&&componentQuestions[key]
+  $('componentQuestion').hidden=!question
+  $('componentResult').textContent=''
+  $('componentPrompt').textContent=question?t(
+    'Use Intelligent UI ('+key+') for the current workspace. '+question[0]+' Mark missing evidence as unknown.',
+    '请用 Intelligent UI 的 '+key+' 组件，'+question[1]+'缺少依据的部分请标为未知。') : ''
   const local=group==='advanced'
   const sample=group==='demo'
   $('export').hidden=!local||!id
@@ -614,11 +632,13 @@ function scopePrompt(bot){
   return t('Use Intelligent UI to update the task board for the current '+(bot?'bot':'workspace')+'. What needs my attention, and what should I do next?',
     '请用 Intelligent UI 更新当前'+(bot?'bot':'工作区')+' 的任务分项。有哪些任务需要我处理，下一步是什么？')
 }
+$('componentCopy').onclick=()=>copyQuestion($('componentPrompt'),$('componentResult'))
 $('boardCopy').onclick=()=>copyQuestion($('boardPrompt'),$('copyResult'))
 $('botCopy').onclick=()=>copyQuestion($('botPrompt'),$('botResult'))
 async function copyQuestion(el,result){
   const text=el.textContent
   $('copyResult').textContent=$('botResult').textContent=''
+  result.textContent=''
   let copied=false
   try{await navigator.clipboard.writeText(text);copied=true}
   catch{
@@ -637,6 +657,60 @@ async function checkBoard(){
 }
 setInterval(run(checkBoard),5000)
 document.addEventListener('visibilitychange',run(checkBoard))
+const componentQuestions={
+  'task-tracker':['Show tasks, blockers and next steps for this workspace. Which tasks need me?', '跟踪当前工作区的任务进度、阻塞点和下一步。哪些需要我处理？'],
+  'team-tracker':['Group tasks by member and show ownership, workload and pending decisions.', '按成员汇总当前工作区的团队任务，列出各自的进度、负载和待决策事项。'],
+  'workspace-checkup':['Review workflows and resource use. Separate confirmed issues from items to verify and recommend priorities.', '体检当前工作区的工作流程与资源使用情况，区分已确认问题和待核实项，给出优化顺序。'],
+  'workspace-workflow-hierarchy':['Map verified workflow steps, owners and approval points.', '梳理当前工作区的流程层级，标出已核实的步骤、负责人和审批节点。'],
+  'workspace-context-audit':['Which instructions reached the agent? Identify gaps and conflicts.', '检查当前工作区中实际传给 Agent 的指令，指出遗漏和冲突。'],
+  'workspace-dependency-map':['Map dependencies among tools, tasks and services. Which failures would block other steps?', '梳理当前工作区中工具、任务和服务的依赖关系。哪些环节失效会影响后续工作？'],
+  'workspace-permission-map':['Show who can read, write, publish or spend, and where approval is required. Do not change permissions.', '只读核对当前工作区的读写、发布和付费权限，标出需要审批的操作。'],
+  'workspace-completion-evidence':['Check completed tasks against their acceptance criteria. Which lack evidence?', '按验收条件核对当前工作区已完成任务的证据，指出还缺哪些验证。'],
+  'workspace-run-diff':['Compare the latest run with the last successful run. What changed and which changes might explain the outcome?', '对比当前工作区最近一次运行与上次成功运行，列出关键差异和可能影响。'],
+  'workspace-resource-monitor':['Summarize observed CPU, memory and disk use. Which processes account for it?', '查看当前工作区可核实的 CPU、内存和磁盘占用，指出主要资源消耗来自哪些进程。'],
+  'workspace-automation-timeline':['Plot recent and scheduled automations on a timeline. Flag overlaps and gaps.', '按时间轴展示当前工作区近期及计划中的自动化任务，标出重叠时段和空档。'],
+  'workspace-work-history':['Use activity records to show time spent working, waiting and reworking. Identify coverage gaps.', '根据当前工作区的活动记录，分析执行、等待和返工耗时，标出记录空白。'],
+  'workspace-handoff-delays':['Compare waiting and processing time at each handoff. Where was the longest delay?', '分析当前工作区各次任务交接的等待时间和处理时间。哪个环节延误最久？'],
+  'workspace-cost-usage':['Break down usage and costs by model. Separate billed, estimated and unpriced usage.', '按模型汇总当前工作区的用量和费用，分开列出实际账单、估算费用和未定价用量。'],
+  'workspace-decision-backlog':['List pending decisions, the tasks each blocks and which decision to make first.', '列出当前工作区等待我决定的事项、各自阻塞的任务和处理优先级。'],
+  'workspace-cleanup':['List cleanup candidates, potential savings and risks. Do not modify or delete anything.', '只读列出当前工作区可清理的内容、预计节省的空间和风险，不修改或删除任何文件。']
+}
+let basicChoice='interval-relation'
+const selectedItem=()=>group==='basic'?basicChoice:$('items').value
+function showBasic(items,target){
+  const root=$('basicPickers')
+  root.replaceChildren()
+  const sections=[t('General','通用组件'),t('Task tracking','任务跟踪'),t('Workspace analysis','工作区分析')]
+  const pickers=sections.map(()=>document.createElement('select'))
+  for(const {tier,title,example} of items)if(tier==='basic'){
+    const key=example.use.replace(/^basic:/,'')
+    const index=key.startsWith('workspace-')?2:['task-tracker','team-tracker'].includes(key)?1:0
+    pickers[index].add(new Option(title,example.use))
+  }
+  basicChoice=target||basicChoice
+  if(!pickers.some(p=>Array.from(p.options).some(o=>o.value===basicChoice)))basicChoice=pickers[0].value
+  pickers.forEach((picker,i)=>{
+    if(!picker.length)return
+    const label=document.createElement('label')
+    label.textContent=sections[i]+' · '+picker.length
+    const placeholder=new Option(t('Select…','请选择'),'')
+    placeholder.disabled=true
+    picker.prepend(placeholder)
+    picker.value=basicChoice
+    if(picker.selectedIndex<0)picker.value=''
+    picker.toggleAttribute('data-active',!!picker.value)
+    picker.onchange=run(()=>{
+      basicChoice=picker.value
+      for(const other of pickers){
+        if(other!==picker)other.value=''
+        other.toggleAttribute('data-active',other===picker)
+      }
+      return preview()
+    })
+    label.append(picker)
+    root.append(label)
+  })
+}
 async function show(next,target,previous,stay=false){
   observer.disconnect()
   group=next
@@ -658,29 +732,18 @@ async function show(next,target,previous,stay=false){
     const title=tier==='basic'?t('Basic','基础'):t('Personal','个人')
     $(tier).textContent=title+' · '+items.filter(i=>i.tier===tier).length
   }
+  $('basicPickers').hidden=group!=='basic'
+  $('componentQuestion').hidden=true
   if(isBoard())return showBoard()
   $('time').textContent=''
   $('board').hidden=$('usage').hidden=true
   $('description').hidden=false
-  if(library){
-    const sections=[t('General','通用组件'),t('Task tracking','任务跟踪'),t('Workspace analysis','工作区分析')]
-      .map(label=>Object.assign(document.createElement('optgroup'),{label}))
-    for(const {title,example,tier,id} of items)if(tier===group){
-      const option=new Option(title,example.use)
-      if(tier==='advanced')select.add(option)
-      else{
-        const key=id||example.use.replace(/^basic:/,'')
-        const index=key.startsWith('workspace-')?2:['task-tracker','team-tracker'].includes(key)?1:0
-        sections[index].append(option)
-      }
-    }
-    for(const section of sections)if(section.childElementCount){
-      section.label+=' · '+section.childElementCount
-      select.append(section)
-    }
-    $('description').textContent=group==='basic'?
-      t('Bundled and ready to use. Select a component to try its parameters.','随安装提供。下方可复制单独调用或组合写法。'):
-      t('Personal components saved by you and your agents on this device.','这里收录你和 Agent 在本机创建的组件。')+
+  if(group==='basic'){
+    $('description').hidden=true
+    showBasic(items,target)
+  }else if(group==='advanced'){
+    for(const {title,example,tier} of items)if(tier===group)select.add(new Option(title,example.use))
+    $('description').textContent=t('Personal components saved by you and your agents on this device.','这里收录你和 Agent 在本机创建的组件。')+
       (select.length?'':t(' Import one below to get started.','目前为空，可在下方导入，或让 Agent 在对话中保存。'))
   }else if(group==='demo'){
     samples.forEach((id,i)=>{
@@ -698,7 +761,7 @@ async function show(next,target,previous,stay=false){
   if(select.selectedIndex<0 && select.length)select.selectedIndex=0
   await preview(previous)
 }
-async function refresh(next=group,target=$('items').value,previous){
+async function refresh(next=group,target=selectedItem(),previous){
   const n=++serial
   await localize()
   updateText()
@@ -731,7 +794,7 @@ $('language').onchange=run(async()=>{
   $('language').disabled=true
   try {
     await orca.settings.set('language',$('language').value)
-    await refresh(group,$('items').value,active?.id===$('items').value?dispose:undefined)
+    await refresh(group,selectedItem(),active?.id===selectedItem()?dispose:undefined)
   } finally {
     $('language').disabled=false
   }
