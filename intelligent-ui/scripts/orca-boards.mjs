@@ -87,8 +87,11 @@ export function save(board,rev){
   if(prior?.at>board.at)throw Error('A newer result exists')
   const sameOptionalKansoGap=board.failed.length>0&&board.failed.every(f=>f==='Todo Kanso')&&
     Array.isArray(prior?.failed)&&prior.failed.includes('Todo Kanso')&&
-    !(prior?.rows??[]).some(r=>r.id?.startsWith('kanso:'))
-  if(board.failed.length && prior?.rows?.length && !sameOptionalKansoGap)throw Error('Partial scan. Previous snapshot retained.')
+    !(prior?.rows??[]).some(r=>r.source==='kanso'||r.id?.startsWith('kanso:'))
+  const priorHasOrca=(prior?.rows??[]).some(r=>r.source==='orca'||r.id?.startsWith('orca-item:'))
+  const unsupportedOrcaGap=board.failed.length>0&&board.failed.every(f=>f==='Orca items (unsupported)')&&
+    !priorHasOrca&&board.sources?.kanso==='ok'
+  if(board.failed.length && prior?.rows?.length && !sameOptionalKansoGap && !unsupportedOrcaGap)throw Error('Partial scan. Previous snapshot retained.')
   commit(board.key,board,rev)
 }
 const esc=x=>String(x).replace(/[\\|;]/g,'\\$&')
@@ -222,6 +225,7 @@ function localizeMetaEntry(text,en){
   if((m=/^Orca items \(owner mismatch × (\d+)\)$/.exec(s)))return en?`Orca items (${m[1]} owner mismatch)`:`Orca 事项（${m[1]} 项归属不匹配）`
   if((m=/^Orca items \(skipped (\d+)\)$/.exec(s)))return en?`Orca items (${m[1]} skipped)`:`Orca 事项（跳过 ${m[1]} 项）`
   if((m=/^Orca items \(duplicate #(\d+)\)$/.exec(s)))return en?`Duplicate item #${m[1]}`:`重复事项编号 #${m[1]}`
+  if(s==='Orca items (unsupported)')return en?'Orca items (unsupported CLI)':'Orca 事项（当前 CLI 不支持）'
   if((m=/^Orca items \((.+)\)$/.exec(s)))return en?s:`Orca 事项（${m[1]}）`
   if((m=/^Bots × (\d+)$/.exec(s)))return en?s:`Bot × ${m[1]}`
   if(s==='Bots')return en?s:'Bot 列表'
@@ -405,11 +409,16 @@ export const cli=async(...args)=>{
   return unwrapEnvelope(JSON.parse(stdout))
 }
 const cliErrorText=err=>[err?.message,err?.stderr,err?.stdout].filter(Boolean).join(' ')
-const cliUnavailableError=err=>{
+const itemsCommandUnsupportedError=err=>{
+  if(!err)return false
+  return /\bunknown_command\b|unknown command|unknown subcommand/i.test(cliErrorText(err))
+}
+const cliBinaryMissingError=err=>{
   if(!err)return false
   if(err.code==='ENOENT')return true
-  return /\bunknown_command\b|unknown command|unknown subcommand|is not recognized as an internal or external command/i.test(cliErrorText(err))
+  return /is not recognized as an internal or external command/i.test(cliErrorText(err))
 }
+const cliUnavailableError=err=>itemsCommandUnsupportedError(err)||cliBinaryMissingError(err)
 const limitFlagUnsupported=err=>/unknown flag.*--?limit|invalid_argument.*--?limit/i.test(cliErrorText(err))
 const aliases=w=>uniq([w?.id,w?.identity?.key,w?.identity?.key&&'identity:'+w.identity.key])
 const local=x=>Boolean(x&&typeof x==='object'&&
@@ -522,7 +531,7 @@ export function task(t){
 }
 async function fetchBotItems(bot,runCli=cli){
   const selector=safeArg(bot.id,128)?bot.id:safeArg(bot.name,128)?bot.name:null
-  if(!selector)return {ok:false,items:[],truncated:false,unavailable:false}
+  if(!selector)return {ok:false,partial:false,items:[],truncated:false,unavailable:false,unsupported:false}
   const items=[],seenCursors=new Set()
   let cursor=null,truncated=false,pages=0,succeeded=false,useLimit=true
   while(pages<MAX_ITEM_PAGES){
@@ -535,10 +544,12 @@ async function fetchBotItems(bot,runCli=cli){
         useLimit=false
         try{page=unwrapItemPage(await runCli(...buildArgs(false)))}
         catch(retryErr){
-          return {ok:false,partial:false,items,truncated,unavailable:cliUnavailableError(retryErr)}
+          const unsupported=itemsCommandUnsupportedError(retryErr)
+          return {ok:false,partial:false,items,truncated,unavailable:unsupported||cliBinaryMissingError(retryErr),unsupported}
         }
       }else{
-        return {ok:false,partial:succeeded,items,truncated,unavailable:!succeeded&&cliUnavailableError(err)}
+        const unsupported=!succeeded&&itemsCommandUnsupportedError(err)
+        return {ok:false,partial:succeeded,items,truncated,unavailable:!succeeded&&(unsupported||cliBinaryMissingError(err)),unsupported}
       }
     }
     succeeded=true
@@ -550,7 +561,7 @@ async function fetchBotItems(bot,runCli=cli){
     cursor=page.nextCursor
     if(pages===MAX_ITEM_PAGES)truncated=true
   }
-  return {ok:true,items,truncated,unavailable:false}
+  return {ok:true,partial:false,items,truncated,unavailable:false,unsupported:false}
 }
 function authoritativeOwnerMatches(rawItem,expectedBot,botById){
   if(!rawItem||typeof rawItem!=='object'||Array.isArray(rawItem))return {ok:false,reason:'invalid'}
@@ -689,7 +700,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   }
   if(todos)coverage.push('Kanso × '+rows.size)
   if(kansoSkipped)failed.push('Todo Kanso (skipped '+kansoSkipped+')')
-  let orcaItemsSource=false
+  let orcaItemsSource=false,orcaItemsUnsupported=false,orcaAnyFailed=false
   if(config.orca&&((kind==='bot'&&bot)||(team&&botListValid))){
     const targets=kind==='bot'?[bot]:bots
     const results=new Array(targets.length)
@@ -710,8 +721,6 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     for(let i=0;i<targets.length;i++){
       const b=targets[i],res=results[i]
       if(!res){unfetched++;continue}
-      const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
-      const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
       if(res.ok||res.partial){
         orcaItemsSource=true
         for(const rawItem of res.items){
@@ -732,14 +741,32 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
           }
         }
       }
-      if(!res.ok){
-        if(!(cliDown&&!orcaItemsSource))failed.push(label)
-      }else if(res.truncated)failed.push(label+' (limit)')
     }
-    if((cliDown&&!orcaItemsSource)||unfetched>0)failed.push('Orca items')
+    orcaItemsUnsupported=Boolean(targets.length&&!orcaItemsSource&&results.some(r=>r?.unsupported)&&results.every(r=>!r||r.unsupported))
+    if(orcaItemsUnsupported){
+      failed.push('Orca items (unsupported)')
+    }else{
+      for(let i=0;i<targets.length;i++){
+        const b=targets[i],res=results[i]
+        if(!res)continue
+        const bName=displayNames.get(b.id)||clean(b.name||b.id,26)
+        const label=targets.length===1?'Orca items':'Orca items ('+bName+')'
+        if(!res.ok){
+          orcaAnyFailed=true
+          if(!(cliDown&&!orcaItemsSource))failed.push(label)
+        }else if(res.truncated){
+          orcaAnyFailed=true
+          failed.push(label+' (limit)')
+        }
+      }
+      if((cliDown&&!orcaItemsSource)||unfetched>0){
+        orcaAnyFailed=true
+        failed.push('Orca items')
+      }
+    }
     if(orcaItemsSource)coverage.push('Orca items × '+orcaLoaded)
-    if(orcaMismatched)failed.push('Orca items (owner mismatch × '+orcaMismatched+')')
-    if(orcaSkipped)failed.push('Orca items (skipped '+orcaSkipped+')')
+    if(orcaMismatched){orcaAnyFailed=true;failed.push('Orca items (owner mismatch × '+orcaMismatched+')')}
+    if(orcaSkipped){orcaAnyFailed=true;failed.push('Orca items (skipped '+orcaSkipped+')')}
   }
   const {rows:checkedOrcaRows,dups:dupOrcaNums}=markDuplicateOrcaRefs([...rows.values()])
   if(dupOrcaNums.size){
@@ -796,16 +823,20 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       const kansoRefRow=ref&&!kansoRefAmbiguous?kansoByRef.get(ref)??null:null
       const orcaRefAmbiguous=Boolean(itemRefNum&&(dupOrcaNums.has(itemRefNum)||(orcaByNumber.has(itemRefNum)&&orcaByNumber.get(itemRefNum)===null)))
       const orcaRefRow=itemRefNum&&!orcaRefAmbiguous?orcaByNumber.get(itemRefNum)??null:null
+      const explicitNativeId=/^orca-item:/i.test(item.id)
+      const explicitKansoId=/^kanso:/i.test(item.id)
       const matched=uniq([idRow,kansoRefRow,orcaRefRow])
       const contradiction=
         kansoRefAmbiguous||orcaRefAmbiguous||
         matched.length>1||
+        Boolean(explicitNativeId&&!idRow)||
+        Boolean(explicitKansoId&&!idRow&&matched.length>0)||
         Boolean(idRow?.source==='orca'&&idRow.ambiguousRef)||
         Boolean(idRow?.source==='orca'&&ref&&ref.toLowerCase()!==(idRow.ref||'').toLowerCase())||
         Boolean(idRow?.source==='kanso'&&ref&&idRow.ref&&idRow.ref!==ref)||
         Boolean(itemSource&&!['orca','kanso','input'].includes(itemSource))||
         Boolean(itemSource&&matched.length===1&&matched[0].source!==itemSource)||
-        Boolean(!matched.length&&(itemSource==='orca'||/^orca-item:/i.test(item.id)))
+        Boolean(!matched.length&&itemSource==='orca')
       if(contradiction){
         inputConflicts++
         continue
@@ -871,7 +902,13 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   if(!team&&!opts.stdin&&!rows.size&&kind==='workspace')coverage.push('无关联任务')
   if(!team&&!opts.stdin&&!rows.size&&kind==='bot'&&!orcaItemsSource)throw Error('No reliable task mapping. Supply verified rows via --stdin.')
   if(opts.module&&!opts.stdin&&!rows.size)throw Error('No reliable task mapping. Supply verified rows via --stdin.')
-  const b={at,key,name,kind,prompt,coverage,failed,rows:sort([...rows.values()]),bots:team?members:[]}
+  const sources={
+    kanso:!config.kanso||kind==='module'?'off':todos&&!kansoSkipped?'ok':todos?'partial':'unavailable',
+    orcaItems:!config.orca||!(team||kind==='bot')?'off':
+      orcaItemsSource?(orcaAnyFailed?'partial':'ok'):
+      orcaItemsUnsupported?'unsupported':'unavailable'
+  }
+  const b={at,key,name,kind,prompt,coverage,failed,sources,rows:sort([...rows.values()]),bots:team?members:[]}
   return {b,rev}
 }
 export async function main(argv=process.argv.slice(2),io={}){

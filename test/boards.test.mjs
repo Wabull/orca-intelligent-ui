@@ -573,6 +573,256 @@ test('omissions, permissions, timeouts, older CLI, opt-out, no-save, empty state
   `)
 })
 
+test('stale native ID never falls back to matching live item number across board, snapshot, reopen and export',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-stale-id-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const runBody=`
+    import assert from 'node:assert/strict'
+    import {readFileSync} from 'node:fs'
+    import {join} from 'node:path'
+    import {main,panel} from '${mod}'
+    const home=${JSON.stringify(home)}
+    const now=1700000000000
+    const fakeCli=async(...args)=>{
+      if(args[0]==='plugin')return [
+        {id:'k-1',title:'Kanso task 1',status:'doing',ref:'K-1',project:'Alpha',updatedAt:now,priority:'high'},
+        {id:'k-20',title:'Kanso contested ref 20',status:'ready',ref:'item:20',project:'Alpha',updatedAt:now,priority:'low'}
+      ]
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'bot-1',name:'StaleTestBot',paused:false}]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[
+        {uid:'uid-10',number:10,title:'Live item #10',status:'in_progress',owner:{botId:'bot-1',name:'StaleTestBot'},updatedAt:now+100},
+        {uid:'uid-11',number:11,title:'Live item #11',status:'planned',owner:{botId:'bot-1',name:'StaleTestBot'},updatedAt:now+90},
+        {uid:'uid-12',number:12,title:'Live item #12',status:'planned',owner:{botId:'bot-1',name:'StaleTestBot'},updatedAt:now+80},
+        {uid:'uid-14',number:14,title:'Live item #14',status:'in_progress',owner:{botId:'bot-1',name:'StaleTestBot'},updatedAt:now+70},
+        {uid:'uid-20',number:20,title:'Live item #20',status:'waiting',owner:{botId:'bot-1',name:'StaleTestBot'},updatedAt:now+60}
+      ],nextCursor:null}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const stdinRows=[
+      {id:'orca-item:old-uid',ref:'item:10',title:'Stale ID + live ref 10',status:'waiting',next:'MUST_NOT_LAND_ON_LIVE_10',evidence:'STALE_BAD_EV'},
+      {id:'orca-item:old-uid-missing',ref:'item:999',title:'Stale ID + missing ref',status:'planned',next:'MUST_NOT_APPEAR_MISSING'},
+      {id:'multi-src-20',ref:'item:20',title:'Contested ref 20',status:'planned',next:'MUST_NOT_LAND_ON_20'},
+      {id:'orca-item:uid-11',ref:'item:12',title:'Conflicting live ID 11 vs ref 12',status:'planned',next:'MUST_NOT_LAND_ON_11_OR_12'},
+      {id:'orca-item:uid-14',source:'orca',ref:'item:14',title:'Ignored',status:'waiting',next:'Legit ID+ref note',evidence:'Legit ID+ref ev'},
+      {id:'note-k1',ref:'K-1',title:'Ignored',status:'in_progress',next:'Legit Kanso ref note'},
+      {id:'standalone-pr',ref:'PR-99',title:'Standalone PR follow-up',status:'planned',next:'Open review'}
+    ]
+    const io={runCli:fakeCli,readStdin:()=>JSON.stringify(stdinRows),log:()=>{},err:()=>{},write:()=>{}}
+    const res=await main(['overview','--stdin','--en'],io)
+    assert.equal(res.saved,true,'Initial snapshot saves clean rows with explicit conflict marker')
+    assert(res.board.failed.includes('Input (conflict × 4)'),'All 4 conflicting inputs reported')
+    assert(res.summary.meta.includes('Unavailable Supplied (4 conflict)'),'Visible conflict warning in summary meta')
+    for(const uid of ['orca-item:uid-10','orca-item:uid-11','orca-item:uid-12','orca-item:uid-20','kanso:k-20']){
+      const row=res.board.rows.find(r=>r.id===uid)
+      assert(row,'Expected live row '+uid)
+      assert.equal(row.annotated,undefined,uid+' must not be annotated')
+      assert.equal(row.next,'',uid+' next must remain empty')
+      assert.equal(row.inputEvidence,undefined,uid+' evidence must remain untouched')
+    }
+    const item14=res.board.rows.find(r=>r.id==='orca-item:uid-14')
+    assert.equal(item14.status,'in_progress','Native status preserved')
+    assert.equal(item14.next,'Legit ID+ref note')
+    assert.equal(item14.inputEvidence,'Legit ID+ref ev')
+    const k1=res.board.rows.find(r=>r.id==='kanso:k-1')
+    assert.equal(k1.next,'Legit Kanso ref note')
+    assert(res.board.rows.some(r=>r.ref==='PR-99'&&r.source==='input'),'Standalone input preserved')
+    // Verify saved snapshot JSON, fresh sidebar panel, and exported inline figure HTML never contain rejected instructions
+    const savedJson=readFileSync(join(home,'.agents','intelligent-ui','boards','overview.json'),'utf8')
+    const figFile=res.output.match(/file="([^"]+)"/)[1]
+    const figHtml=readFileSync(join(home,figFile),'utf8')
+    const livePanel=JSON.stringify(panel({team:true,en:true}))
+    for(const bad of ['MUST_NOT_LAND_ON_LIVE_10','STALE_BAD_EV','MUST_NOT_APPEAR_MISSING','MUST_NOT_LAND_ON_20','MUST_NOT_LAND_ON_11_OR_12']){
+      assert(!savedJson.includes(bad),'Saved snapshot leaked rejected input: '+bad)
+      assert(!figHtml.includes(bad),'Exported figure leaked rejected input: '+bad)
+      assert(!livePanel.includes(bad),'Sidebar panel leaked rejected input: '+bad)
+    }
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',runBody],{env,encoding:'utf8',stdio:'pipe'})
+  // Reopen in a completely fresh Node process to prove persisted sidebar readback stays uncorrupted
+  const reopenCode=`
+    import assert from 'node:assert/strict'
+    import {panel} from '${mod}'
+    const p=panel({team:true,en:true})
+    const tasks=p.page.ui.children[0].p.tasks
+    const row10=tasks.find(x=>x.id==='10')
+    assert(row10,'Reopened sidebar has live item #10')
+    assert.equal(row10.n,'','Reopened item #10 has no rejected next instruction')
+    assert.equal(row10.e,'Orca item #10','Reopened item #10 preserves native evidence only')
+    assert(!JSON.stringify(p).includes('MUST_NOT_LAND_ON_LIVE_10'))
+    assert(!JSON.stringify(p).includes('STALE_BAD_EV'))
+    assert.equal(p.partial,true,'Reopened sidebar preserves conflict partial badge')
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',reopenCode],{env,encoding:'utf8',stdio:'pipe'})
+})
+
+test('older CLI without Items updates Kanso-only snapshots across refreshes while preserving native rows and blocking transient/denied/malformed overwrites',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-older-cli-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readSidebarInFreshProcess=checkExpr=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel({team:true,en:true});const tasks=p.page.ui.children[0].p.tasks;${checkExpr}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+
+  // 1. Seed a populated Kanso-only snapshot (simulating upgrade from 4.8.0) and verify two successive refreshes on an older CLI lacking bot item list
+  const phase1=`
+    import assert from 'node:assert/strict'
+    import {save,main,panel,task} from '${mod}'
+    const t0=1700000000000
+    const initial={
+      at:t0,key:'overview',name:'overview',kind:'overview',prompt:'scan',
+      coverage:['Kanso × 2','Bots × 1'],failed:[],bots:[{name:'LegacyBot',paused:false}],
+      rows:[
+        task({id:'k-1',title:'Legacy Kanso 1',status:'doing',ref:'K-1',project:'P',updatedAt:t0,priority:'high'}),
+        task({id:'k-2',title:'Legacy Kanso 2',status:'review',ref:'K-2',project:'P',description:'- [ ] your approval',updatedAt:t0,priority:'med'})
+      ]
+    }
+    save(initial,null)
+    assert.equal(panel({team:true,en:true}).total,2)
+
+    let kansoData=[
+      {id:'k-1',title:'Legacy Kanso 1',status:'done',ref:'K-1',project:'P',updatedAt:t0+1000,priority:'high'},
+      {id:'k-2',title:'Legacy Kanso 2',status:'doing',ref:'K-2',project:'P',updatedAt:t0+1000,priority:'med'},
+      {id:'k-3',title:'Fresh Kanso 3',status:'review',ref:'K-3',project:'P',description:'- [ ] your decision',updatedAt:t0+2000,priority:'high'}
+    ]
+    let itemMode='unsupported'
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoData
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'LegacyBot',paused:false}]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        if(itemMode==='unsupported')throw Object.assign(Error('unknown_command: Unknown subcommand item'),{stderr:'unknown_command: Unknown subcommand: item'})
+        if(itemMode==='denied')throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})
+        if(itemMode==='transient')throw Object.assign(Error('ETIMEDOUT'),{killed:true,code:'ETIMEDOUT'})
+        if(itemMode==='malformed')return {unexpectedShape:true}
+        if(itemMode==='partial'){
+          if(!args.includes('--cursor'))return {items:[{uid:'u-p1',number:90,title:'Page 1 item',status:'planned',owner:{botId:'b-1',name:'LegacyBot'},updatedAt:t0+3000}],nextCursor:'c2'}
+          throw Error('network reset on page 2')
+        }
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,log:()=>{},err:()=>{},write:()=>{}}
+
+    // Refresh #1 on older CLI: must save fresh Kanso-only data over Kanso-only snapshot
+    const r1=await main(['overview','--en'],io)
+    assert.equal(r1.saved,true,'Refresh #1 on older CLI must update Kanso-only snapshot')
+    assert.equal(r1.board.sources.kanso,'ok')
+    assert.equal(r1.board.sources.orcaItems,'unsupported')
+    assert(r1.board.failed.includes('Orca items (unsupported)'))
+    assert(r1.summary.meta.includes('Orca items (unsupported CLI)'))
+    const p1=panel({team:true,en:true})
+    assert.equal(p1.total,3)
+    assert(p1.page.ui.children[0].p.tasks.some(x=>x.t==='Fresh Kanso 3'))
+
+    // Refresh #2 on older CLI: second successive changed Kanso refresh must also save cleanly
+    kansoData=[
+      {id:'k-2',title:'Legacy Kanso 2',status:'done',ref:'K-2',project:'P',updatedAt:t0+4000,priority:'med'},
+      {id:'k-3',title:'Fresh Kanso 3',status:'doing',ref:'K-3',project:'P',updatedAt:t0+4000,priority:'high'},
+      {id:'k-4',title:'Second Refresh Kanso 4',status:'review',ref:'K-4',project:'P',description:'- [ ] your approval',updatedAt:t0+5000,priority:'high'}
+    ]
+    const r2=await main(['overview','--en'],io)
+    assert.equal(r2.saved,true,'Refresh #2 on older CLI must also update Kanso-only snapshot')
+    const p2=panel({team:true,en:true})
+    assert.equal(p2.total,3)
+    assert(p2.page.ui.children[0].p.tasks.some(x=>x.t==='Second Refresh Kanso 4'))
+
+    // Denied, transient, malformed, and partial native reads must NEVER overwrite the populated Kanso snapshot
+    kansoData=[{id:'k-bad',title:'Should Not Overwrite',status:'planned',ref:'K-BAD',project:'P',updatedAt:t0+9000,priority:'low'}]
+    for(const mode of ['denied','transient','malformed','partial']){
+      itemMode=mode
+      const rx=await main(['overview','--en'],io)
+      assert.equal(rx.saved,false,'Native '+mode+' failure must not overwrite saved snapshot')
+      const px=panel({team:true,en:true})
+      assert(px.page.ui.children[0].p.tasks.some(x=>x.t==='Second Refresh Kanso 4'),'Snapshot preserved after '+mode)
+      assert(!px.page.ui.children[0].p.tasks.some(x=>x.t==='Should Not Overwrite'),'Failed scan did not leak into snapshot after '+mode)
+    }
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',phase1],{env,encoding:'utf8',stdio:'pipe'})
+  readSidebarInFreshProcess(`
+    assert.equal(p.total,3)
+    assert(tasks.some(x=>x.t==='Second Refresh Kanso 4'),'Fresh reopen shows second Kanso refresh')
+    assert.equal(p.partial,true)
+  `)
+
+  // 2. Mixed-source snapshot (Kanso + native Orca): losing native support MUST preserve prior native rows
+  const phase2=`
+    import assert from 'node:assert/strict'
+    import {main,panel} from '${mod}'
+    const t0=1700001000000
+    const mixedCli=async(...args)=>{
+      if(args[0]==='plugin')return [{id:'k-10',title:'Mixed Kanso 10',status:'doing',ref:'K-10',project:'M',updatedAt:t0,priority:'med'}]
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'MixedBot',paused:false}]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return {items:[
+        {uid:'uid-77',number:77,title:'Native Mixed #77',status:'needs_you',owner:{botId:'b-1',name:'MixedBot'},updatedAt:t0+100}
+      ],nextCursor:null}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const mixedOk=await main(['overview','--en'],{runCli:mixedCli,log:()=>{},err:()=>{},write:()=>{}})
+    assert.equal(mixedOk.saved,true)
+    assert.equal(panel({team:true,en:true}).total,2)
+
+    const lostSupportCli=async(...args)=>{
+      if(args[0]==='plugin')return [{id:'k-11',title:'Kanso After Downgrade',status:'doing',ref:'K-11',project:'M',updatedAt:t0+5000,priority:'med'}]
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'MixedBot',paused:false}]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')throw Object.assign(Error('unknown_command'),{stderr:'unknown_command: item'})
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const lostRes=await main(['overview','--en'],{runCli:lostSupportCli,log:()=>{},err:()=>{},write:()=>{}})
+    assert.equal(lostRes.saved,false,'Loss of native support over mixed snapshot must preserve previously covered native rows')
+    const afterLoss=panel({team:true,en:true})
+    assert.equal(afterLoss.total,2)
+    assert(afterLoss.page.ui.children[0].p.tasks.some(x=>x.t==='Native Mixed #77'),'Prior native row preserved')
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',phase2],{env,encoding:'utf8',stdio:'pipe'})
+  readSidebarInFreshProcess(`
+    assert.equal(p.total,2)
+    assert(tasks.some(x=>x.t==='Native Mixed #77'),'Reopened mixed snapshot still preserves native row #77')
+  `)
+
+  // 3. When Kanso is off and no saved scopes exist, denied/transient/malformed/unsupported must NEVER produce a clean empty board
+  const freshHome=mkdtempSync(join(tmpdir(),'boards-no-clean-empty-'))
+  t.after(()=>rmSync(freshHome,{recursive:true,force:true}))
+  deploy(freshHome)
+  const freshEnv={...process.env,USERPROFILE:freshHome,HOME:freshHome,ORCA_CHAT_SCRATCH_DIR:freshHome,ORCA_ENVIRONMENT:'local'}
+  const phase3=`
+    import assert from 'node:assert/strict'
+    import {existsSync} from 'node:fs'
+    import {join} from 'node:path'
+    import {main} from '${mod}'
+    const home=${JSON.stringify(freshHome)}
+    await main(['configure','kanso','off'],{log:()=>{}})
+    for(const [label,errFactory] of [
+      ['unsupported',()=>{throw Object.assign(Error('unknown_command'),{stderr:'unknown_command'})}],
+      ['denied',()=>{throw Object.assign(Error('permission_denied'),{stderr:'permission_denied'})}],
+      ['transient',()=>{throw Object.assign(Error('ETIMEDOUT'),{killed:true,code:'ETIMEDOUT'})}],
+      ['malformed',()=>({badShape:true})]
+    ]){
+      const cliFail=async(...args)=>{
+        if(args[0]==='bot'&&args[1]==='list')return {bots:[{id:'b-1',name:'TestBot',paused:false}]}
+        if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+        if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+        if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list')return errFactory()
+        throw Error('Unexpected: '+args.join(' '))
+      }
+      await assert.rejects(()=>main(['overview','--en'],{runCli:cliFail,log:()=>{},err:()=>{},write:()=>{}}),/No task source available/,'Must reject on '+label)
+      assert.equal(existsSync(join(home,'.agents','intelligent-ui','boards','overview.json')),false,'Must not write empty snapshot on '+label)
+    }
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',phase3],{env:freshEnv,encoding:'utf8',stdio:'pipe'})
+})
+
 test('real subprocess CLI binds --environment local, strips pairing env, handles ENOENT and real timeout kills',async t=>{
   const home=mkdtempSync(join(tmpdir(),'boards-subproc-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
@@ -653,25 +903,28 @@ test('inline board figure pins requested locale regardless of bot name while pre
   assert.throws(()=>runRender('<UI title="Test"><Text>Ok</Text></UI>',['--lang','fr']))
 })
 
-test('upgrade contract: stable 4.8.0 and previous 4.8.1-rc.1 -> 4.8.1-rc.2 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',t=>{
-  // 1. Verify current manifest fingerprint is registered in deploy.mjs under current version
+test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.3 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
-  assert.equal(skillPkg.version,manifestPkg.version)
-  assert.equal(newer(manifestPkg.version,'4.8.0'),true,'Automatic upgrade recognizes candidate newer than 4.8.0')
-  assert.equal(newer(manifestPkg.version,'4.8.1-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.1')
-  assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
-  assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
-  assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
-  const h=f=>createHash('sha256').update(readFileSync(join('intelligent-ui',f))).digest('hex')
-  const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
-  const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
   const deploySrc=readFileSync('deploy.mjs','utf8')
-  assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
-  assert(deploySrc.includes("'4.8.1-rc.1':'1eaff0f30f77e1a6d9dd17c39b32de588b83f20532fdcc7a1b4623acfab17f9f'"),'Previous candidate 4.8.1-rc.1 fingerprint preserved')
-  assert(deploySrc.includes("'4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823'"),'Published 4.8.0 fingerprint preserved')
 
-  // 2. Verify upgrades & rollbacks from BOTH published 4.8.0 (bdd0ba6) AND previous candidate 4.8.1-rc.1 (369eeae)
+  await t.test('automatic upgrade version ordering and manifest fingerprint registration',()=>{
+    assert.equal(skillPkg.version,manifestPkg.version)
+    assert.equal(newer(manifestPkg.version,'4.8.0'),true,'Automatic upgrade recognizes candidate newer than 4.8.0')
+    assert.equal(newer(manifestPkg.version,'4.8.1-rc.1'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.1')
+    assert.equal(newer(manifestPkg.version,'4.8.1-rc.2'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.2')
+    assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
+    assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
+    assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
+    const h=f=>createHash('sha256').update(readFileSync(join('intelligent-ui',f))).digest('hex')
+    const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
+    const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
+    assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+    assert(deploySrc.includes("'4.8.1-rc.2':'35195431b3a4f20991f16760fb9d6f43d045942a1f44ee643f7522939e586753'"),'Previous candidate 4.8.1-rc.2 fingerprint preserved')
+    assert(deploySrc.includes("'4.8.1-rc.1':'1eaff0f30f77e1a6d9dd17c39b32de588b83f20532fdcc7a1b4623acfab17f9f'"),'Previous candidate 4.8.1-rc.1 fingerprint preserved')
+    assert(deploySrc.includes("'4.8.0':'599cfc4291efc8d65ebc0637fc666c47e6f35642cb9fb7d454f27de45ca29823'"),'Published 4.8.0 fingerprint preserved')
+  })
+
   const seedFromGit=(ref,destDir)=>{
     try{
       execFileSync('git',['cat-file','-e',ref+':intelligent-ui/package.json'],{stdio:'ignore'})
@@ -684,40 +937,48 @@ test('upgrade contract: stable 4.8.0 and previous 4.8.1-rc.1 -> 4.8.1-rc.2 -> ne
       return true
     }catch{return false}
   }
-  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1']]){
-    const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
-    t.after(()=>rmSync(home,{recursive:true,force:true}))
-    const shared=join(home,'.agents','skills','intelligent-ui')
-    if(seedFromGit(ref,shared)){
+  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2']]){
+    await t.test('legacy upgrade and restore from '+ver+' ('+ref+')',st=>{
+      const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
+      st.after(()=>rmSync(home,{recursive:true,force:true}))
+      const shared=join(home,'.agents','skills','intelligent-ui')
+      if(!seedFromGit(ref,shared)){
+        st.skip('Git object '+ref+' ('+ver+') unavailable in shallow checkout')
+        return
+      }
       assert.equal(deploy(home,'--upgrade'),'Installed V4','Upgrades cleanly from '+ver)
       assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v'+ver,'scripts','orca-boards.mjs')))
       assert.equal(deploy(home,'--restore-'+ver),'Restored V'+ver,'Safe rollback to '+ver)
       assert.equal(deploy(home,'--upgrade'),'Installed V4','Re-upgrades cleanly from '+ver)
       assert.equal(deploy(home,'--upgrade'),'Kept')
+    })
+  }
+
+  await t.test('simulated next release upgrade and backup from installed candidate',st=>{
+    const home=mkdtempSync(join(tmpdir(),'boards-next-home-'))
+    st.after(()=>rmSync(home,{recursive:true,force:true}))
+    assert.equal(deploy(home),'Installed V4')
+    const nextRepo=mkdtempSync(join(tmpdir(),'boards-next-'))
+    st.after(()=>rmSync(nextRepo,{recursive:true,force:true}))
+    for(const f of deployFiles){
+      const dest=join(nextRepo,'intelligent-ui',f)
+      mkdirSync(dirname(dest),{recursive:true})
+      writeFileSync(dest,readFileSync(join('intelligent-ui',f)))
     }
-  }
-  // 3. Simulate a subsequent next release upgrading FROM this installed candidate
-  const home=mkdtempSync(join(tmpdir(),'boards-next-home-'))
-  t.after(()=>rmSync(home,{recursive:true,force:true}))
-  assert.equal(deploy(home),'Installed V4')
-  const nextRepo=mkdtempSync(join(tmpdir(),'boards-next-'))
-  t.after(()=>rmSync(nextRepo,{recursive:true,force:true}))
-  for(const f of deployFiles){
-    const dest=join(nextRepo,'intelligent-ui',f)
-    mkdirSync(dirname(dest),{recursive:true})
-    writeFileSync(dest,readFileSync(join('intelligent-ui',f)))
-  }
-  writeFileSync(join(nextRepo,'intelligent-ui','SKILL.md'),readFileSync(join('intelligent-ui','SKILL.md'),'utf8')+'\n<!-- next -->\n')
-  writeFileSync(join(nextRepo,'deploy.mjs'),deploySrc)
-  const nextRes=execFileSync(process.execPath,['--input-type=module','-e',
-    "import {deploy} from './deploy.mjs';console.log(deploy("+JSON.stringify(home)+",'--upgrade'))"],
-    {cwd:nextRepo,encoding:'utf8'}).trim()
-  assert.equal(nextRes,'Installed V4','Next release must recognize installed candidate and upgrade cleanly')
-  assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v'+skillPkg.version,'scripts','orca-boards.mjs')))
-  // 4. Tampering with installed skill files is refused
-  const tamperHome=mkdtempSync(join(tmpdir(),'boards-tamper-'))
-  t.after(()=>rmSync(tamperHome,{recursive:true,force:true}))
-  assert.equal(deploy(tamperHome),'Installed V4')
-  writeFileSync(join(tamperHome,'.agents','skills','intelligent-ui','SKILL.md'),readFileSync(join('intelligent-ui','SKILL.md'),'utf8')+'\n<!-- tampered -->\n')
-  assert.throws(()=>deploy(tamperHome,'--upgrade'),/Different installed files/)
+    writeFileSync(join(nextRepo,'intelligent-ui','SKILL.md'),readFileSync(join('intelligent-ui','SKILL.md'),'utf8')+'\n<!-- next -->\n')
+    writeFileSync(join(nextRepo,'deploy.mjs'),deploySrc)
+    const nextRes=execFileSync(process.execPath,['--input-type=module','-e',
+      "import {deploy} from './deploy.mjs';console.log(deploy("+JSON.stringify(home)+",'--upgrade'))"],
+      {cwd:nextRepo,encoding:'utf8'}).trim()
+    assert.equal(nextRes,'Installed V4','Next release must recognize installed candidate and upgrade cleanly')
+    assert(existsSync(join(home,'.agents','.orca-skill-backups','intelligent-ui-v'+skillPkg.version,'scripts','orca-boards.mjs')))
+  })
+
+  await t.test('modified-file tamper refusal',st=>{
+    const tamperHome=mkdtempSync(join(tmpdir(),'boards-tamper-'))
+    st.after(()=>rmSync(tamperHome,{recursive:true,force:true}))
+    assert.equal(deploy(tamperHome),'Installed V4')
+    writeFileSync(join(tamperHome,'.agents','skills','intelligent-ui','SKILL.md'),readFileSync(join('intelligent-ui','SKILL.md'),'utf8')+'\n<!-- tampered -->\n')
+    assert.throws(()=>deploy(tamperHome,'--upgrade'),/Different installed files/)
+  })
 })
