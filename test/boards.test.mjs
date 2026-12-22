@@ -1720,6 +1720,314 @@ test('malformed Kanso sessions and bot chats protect populated bot boards and ne
   `)
 })
 
+test('matched Kanso project fallback, authoritative precedence, conflict/repeated/ineligible/withdrawn handling and field-by-field round trips',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-kanso-proj-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readFresh=(opts,code)=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel(${JSON.stringify(opts)});const tasks=p.page.ui.children[0].p.tasks;${code}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+
+  const step1=`
+    import assert from 'node:assert/strict'
+    import {main,panel} from '${mod}'
+    const now=1700008000000
+    let kansoResp=[{id:'k-1',title:'Deploy Ops Pipeline',status:'doing',ref:'K-1',updatedAt:now+10,priority:'high'}]
+    let stdinData=[{id:'note-k1',ref:'K-1',title:'Deploy Ops Pipeline',status:'in_progress',project:'Ops'}]
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}}
+
+    // 1. Smallest case: single unassigned Kanso task + verified Ops project (preview --no-save first, then save)
+    const prev=await main(['overview','--stdin','--no-save','--en'],io)
+    assert.equal(prev.saved,false)
+    assert.equal(prev.board.rows.length,1)
+    assert.equal(prev.board.rows[0].id,'kanso:k-1')
+    assert.equal(prev.board.rows[0].source,'kanso')
+    assert.equal(prev.board.rows[0].project,'Ops','Preview must carry verified Ops fallback project')
+    assert(prev.board.coverage.includes('Input × 1'))
+
+    const saved1=await main(['overview','--stdin','--en'],io)
+    assert.equal(saved1.saved,true)
+    assert.equal(saved1.board.rows[0].project,'Ops')
+    assert.deepEqual(panel({team:true,en:true}).projects,['Ops'])
+    assert.equal(panel({team:true,project:'Ops',en:true}).total,1)
+
+    // Null, empty, and whitespace-only Kanso project fields also accept Ops fallback across repeated refreshes
+    for(const emptyProj of [null,'','   ']){
+      kansoResp=[{id:'k-1',title:'Deploy Ops Pipeline',status:'doing',ref:'K-1',project:emptyProj,updatedAt:now+20,priority:'high'}]
+      const rSame=await main(['overview','--stdin','--en'],io)
+      assert.equal(rSame.saved,true)
+      assert.equal(rSame.board.rows[0].project,'Ops')
+      assert.deepEqual(panel({team:true,en:true}).projects,['Ops'])
+    }
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',step1],{env,encoding:'utf8',stdio:'pipe'})
+  readFresh({team:true,en:true},`
+    assert.deepEqual(p.projects,['Ops'],'Reopened board keeps Ops as sole project choice')
+    assert.equal(p.total,1)
+    assert(tasks[0].r.includes('Ops'),'Row displays Ops project')
+  `)
+  readFresh({team:true,project:'Ops',en:true},`
+    assert.equal(p.total,1,'Filtering by Ops returns the sole Ops Kanso task')
+  `)
+
+  const step2=`
+    import assert from 'node:assert/strict'
+    import {main,panel} from '${mod}'
+    const now=1700008000000
+    let kansoResp=[{id:'k-1',title:'Deploy Ops Pipeline',status:'doing',ref:'K-1',project:'Finance',updatedAt:now+100,priority:'high'}]
+    let stdinData=[]
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[]}
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,readStdin:()=>JSON.stringify(stdinData),log:()=>{},err:()=>{},write:()=>{}}
+
+    // 2. Authoritative Kanso project changes to Finance: moves once with no stale Ops or double-counting
+    const rFin=await main(['overview','--en'],io)
+    assert.equal(rFin.saved,true)
+    assert.equal(rFin.board.rows.length,1)
+    assert.equal(rFin.board.rows[0].project,'Finance')
+    assert.deepEqual(panel({team:true,en:true}).projects,['Finance'])
+    assert.equal(panel({team:true,project:'Finance',en:true}).total,1)
+    assert.equal(panel({team:true,project:'Ops',en:true}).total,0)
+
+    // Stale stdin carrying Ops against authoritative Finance: Finance wins, conflict marked without disclosing 'Ops', Input × 0
+    stdinData=[{id:'stale-ops',ref:'K-1',title:'Deploy Ops Pipeline',status:'in_progress',project:'Ops'}]
+    const rConflictSrc=await main(['overview','--stdin','--no-save','--en'],io)
+    assert.equal(rConflictSrc.board.rows[0].project,'Finance','Authoritative Finance must take precedence over stale Ops')
+    assert(rConflictSrc.board.failed.includes('Input (conflict × 1)'))
+    assert(rConflictSrc.board.coverage.includes('Input × 0'))
+    assert(!rConflictSrc.summary.meta.includes('Ops'),'Conflict metadata must not disclose excluded project name')
+
+    // Same-value stdin carrying Finance agrees with zero conflict; matched reference alone does not inflate Input × 1
+    stdinData=[{id:'same-fin',ref:'K-1',title:'Deploy Ops Pipeline',status:'in_progress',project:'Finance'}]
+    const rSameFin=await main(['overview','--stdin','--no-save','--en'],io)
+    assert.equal(rSameFin.board.rows[0].project,'Finance')
+    assert.deepEqual(rSameFin.board.failed,[])
+    assert(rSameFin.board.coverage.includes('Input × 0'),'Matched ref with no new field must not claim applied')
+
+    // 3. Withdrawn / missing / whitespace-only annotation returns unassigned task to '' (no durable override)
+    kansoResp=[{id:'k-1',title:'Deploy Ops Pipeline',status:'doing',ref:'K-1',updatedAt:now+200,priority:'high'}]
+    const rWithdrawn=await main(['overview','--en'],io)
+    assert.equal(rWithdrawn.saved,true)
+    assert.equal(rWithdrawn.board.rows[0].project,'')
+    assert.deepEqual(panel({team:true,en:true}).projects,[])
+
+    stdinData=[{id:'blank-proj',ref:'K-1',title:'Deploy Ops Pipeline',status:'in_progress',project:'   '}]
+    const rBlank=await main(['overview','--stdin','--no-save','--en'],io)
+    assert.equal(rBlank.board.rows[0].project,'')
+    assert(rBlank.board.coverage.includes('Input × 0'))
+
+    // 4. Ineligible row (status: 'done'): untouched, Input × 0
+    kansoResp=[{id:'k-1',title:'Finished Task',status:'done',ref:'K-1',updatedAt:now+300,priority:'high'}]
+    stdinData=[{id:'inelig',ref:'K-1',title:'Finished Task',status:'in_progress',project:'Ops',next:'MUST_NOT_APPLY'}]
+    const rDone=await main(['overview','--stdin','--no-save','--en'],io)
+    assert.equal(rDone.board.rows[0].project,'')
+    assert.equal(rDone.board.rows[0].next,'')
+    assert.equal(rDone.board.rows[0].annotated,undefined)
+    assert(rDone.board.coverage.includes('Input × 0'),'Ineligible done row must not count as applied')
+
+    // 5. Repeated same-value vs conflicting supplied projects vs invalid type vs ambiguous Kanso ref vs scope disagreement
+    kansoResp=[{id:'k-1',title:'Unassigned Task',status:'doing',ref:'K-1',updatedAt:now+400,priority:'high'}]
+    // Repeated same-value Ops + extra next -> clean Ops + next
+    stdinData=[
+      {id:'rep-1',ref:'K-1',title:'Unassigned Task',status:'in_progress',project:'Ops'},
+      {id:'rep-2',ref:'K-1',title:'Unassigned Task',status:'in_progress',project:'Ops',next:'Run check'}
+    ]
+    const rRep=await main(['overview','--stdin','--en'],io)
+    assert.equal(rRep.saved,true)
+    assert.equal(rRep.board.rows[0].project,'Ops')
+    assert.equal(rRep.board.rows[0].next,'Run check')
+    assert.deepEqual(rRep.board.failed,[])
+
+    // Conflicting supplied projects (Ops vs Finance) on unassigned task -> do NOT choose arbitrarily, protect prior snapshot
+    stdinData=[
+      {id:'c-1',ref:'K-1',title:'Unassigned Task',status:'in_progress',project:'Ops'},
+      {id:'c-2',ref:'K-1',title:'Unassigned Task',status:'in_progress',project:'Finance'}
+    ]
+    const rConfProj=await main(['overview','--stdin','--en'],io)
+    assert.equal(rConfProj.saved,false,'Conflicting supplied projects must protect populated prior snapshot')
+    assert.equal(rConfProj.board.rows[0].project,'','Must not choose arbitrarily between conflicting supplied projects')
+    assert(rConfProj.board.failed.includes('Input (conflict × 2)'))
+    assert(rConfProj.board.coverage.includes('Input × 0'))
+    assert(!rConfProj.summary.meta.includes('Ops')&&!rConfProj.summary.meta.includes('Finance'))
+
+    // Non-string invalid project type -> conflict
+    stdinData=[{id:'bad-type',ref:'K-1',title:'Unassigned Task',status:'in_progress',project:42}]
+    const rBadType=await main(['overview','--stdin','--no-save','--en'],io)
+    assert.equal(rBadType.board.rows[0].project,'')
+    assert(rBadType.board.failed.includes('Input (conflict × 1)'))
+
+    // Ambiguous Kanso ref -> conflict, neither row gets Ops
+    kansoResp=[
+      {id:'k-a',title:'Dup A',status:'doing',ref:'K-DUP',updatedAt:now+410,priority:'high'},
+      {id:'k-b',title:'Dup B',status:'doing',ref:'K-DUP',updatedAt:now+420,priority:'med'}
+    ]
+    stdinData=[{id:'amb-1',ref:'K-DUP',title:'Dup',status:'in_progress',project:'Ops'}]
+    const rAmb=await main(['overview','--stdin','--no-save','--en'],io)
+    assert(rAmb.board.rows.every(r=>r.project===''))
+    assert(rAmb.board.failed.includes('Input (conflict × 1)'))
+
+    // Scope disagreement: --project Ops with stdin carrying Finance -> conflict
+    kansoResp=[{id:'k-p',title:'Ops Task',status:'doing',ref:'K-P',project:'Ops',updatedAt:now+430,priority:'high'}]
+    stdinData=[{id:'scope-bad',ref:'K-P',title:'Ops Task',status:'in_progress',project:'Finance'}]
+    const rScopeBad=await main(['scope','--project','Ops','--stdin','--no-save','--en'],io)
+    assert.equal(rScopeBad.board.rows[0].project,'Ops')
+    assert(rScopeBad.board.failed.includes('Input (conflict × 1)'))
+
+    // 6. Field-by-field round trip (eligible vs ineligible fields on unassigned Kanso doing & unresolved review)
+    kansoResp=[
+      {id:'k-do',title:'Source Title Doing',status:'doing',ref:'K-DO',updatedAt:now+500,priority:'med'},
+      {id:'k-rv',title:'Source Title Review',status:'review',ref:'K-RV',updatedAt:now+510,priority:'high'}
+    ]
+    stdinData=[
+      {id:'ff-do',ref:'K-DO',title:'MUST_NOT_REPLACE_TITLE',status:'waiting',project:'Ops',owner:'OpsOwner',next:'Verify smoke',evidence:'CI log',outcome:'Waiting on staging',workers:2},
+      {id:'ff-rv',ref:'K-RV',title:'MUST_NOT_REPLACE_TITLE',status:'needs_you',project:'Platform',owner:'RevOwner',next:'Sign off',evidence:'Diff checked',outcome:'Needs sign-off',workers:1}
+    ]
+    const rFields=await main(['overview','--stdin','--en'],io)
+    assert.equal(rFields.saved,true)
+    const fDo=rFields.board.rows.find(r=>r.id==='kanso:k-do')
+    assert.equal(fDo.source,'kanso')
+    assert.equal(fDo.title,'Source Title Doing','Ineligible title preserved')
+    assert.equal(fDo.status,'in_progress','Ineligible doing lifecycle preserved')
+    assert.equal(fDo.project,'Ops','Eligible fallback project preserved')
+    assert.equal(fDo.owner,'OpsOwner','Eligible owner preserved')
+    assert.equal(fDo.next,'Verify smoke','Eligible next preserved')
+    assert.equal(fDo.inputEvidence,'CI log','Eligible inputEvidence preserved')
+    assert.equal(fDo.inputOutcome,'Waiting on staging','Eligible inputOutcome preserved')
+    assert.equal(fDo.workers,2,'Eligible workers preserved')
+    const fRv=rFields.board.rows.find(r=>r.id==='kanso:k-rv')
+    assert.equal(fRv.status,'needs_you','Unresolved review accepts verified status')
+    assert.equal(fRv.project,'Platform')
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',step2],{env,encoding:'utf8',stdio:'pipe'})
+  readFresh({team:true,en:true},`
+    assert.deepEqual(p.projects,['Platform','Ops'])
+    const kDo=tasks.find(x=>x.t==='Source Title Doing')
+    assert(kDo&&kDo.r.includes('Ops')&&kDo.o.includes('Waiting on staging')&&kDo.n==='Verify smoke')
+  `)
+})
+
+test('contradictory chat vs bot-workspace pairing never attributes to either bot and inherited-property status keys are skipped cleanly',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-contra-proto-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+
+  const body=`
+    import assert from 'node:assert/strict'
+    import {main,orcaItem,panel,task} from '${mod}'
+    const now=1700009000000
+
+    // 1. Inherited-property status keys must throw in orcaItem() and task(), and priority:'toString' must yield 0
+    for(const badStatus of ['constructor','toString','__proto__','valueOf','hasOwnProperty']){
+      assert.throws(()=>orcaItem({uid:'u-bad',number:99,title:'Bad',status:badStatus,owner:{botId:'b-1'}}),/Invalid Orca item/,'orcaItem must reject '+badStatus)
+      assert.throws(()=>task({id:'k-bad',title:'Bad',status:badStatus,ref:'K-B',updatedAt:now}),/Invalid Kanso task/,'task must reject '+badStatus)
+    }
+    const prioRow=task({id:'k-prio',title:'Proto Priority',status:'doing',ref:'K-P',priority:'toString',updatedAt:now})
+    assert.equal(prioRow.priority,0,'Inherited property priority must default to 0, never Function')
+
+    // 2. Contradictory chat vs bot:<id> workspace pairing on a single session entry + healthy vs prototype-status Orca items
+    let kansoResp=[
+      {id:'k-b1',title:'Bot1 Legit Task',status:'doing',ref:'K-B1',project:'Ops',sessions:[{sessionId:'chat-1',workspaceId:'bot:b-1'}],updatedAt:now+10,priority:'high'},
+      {id:'k-b2',title:'Bot2 Legit Task',status:'doing',ref:'K-B2',project:'Ops',sessions:[{workspaceId:'bot:b-2'}],updatedAt:now+10,priority:'high'}
+    ]
+    let itemsByBot={
+      'b-1':[{uid:'u-60',number:60,title:'Healthy Bot1 Native #60',status:'needs_you',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+20}],
+      'b-2':[{uid:'u-61',number:61,title:'Healthy Bot2 Native #61',status:'in_progress',owner:{botId:'b-2',name:'BotTwo'},updatedAt:now+20}]
+    }
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[
+        {id:'b-1',name:'BotOne',paused:false},
+        {id:'b-2',name:'BotTwo',paused:false}
+      ]}
+      if(args[0]==='bot'&&args[1]==='chats'){
+        const id=args[args.indexOf('--bot')+1]
+        return id==='b-1'?{chats:[{id:'chat-1'}]}:{chats:[{id:'chat-2'}]}
+      }
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        return {items:itemsByBot[id]||[],nextCursor:null}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,log:()=>{},err:()=>{},write:()=>{}}
+
+    // Seed clean populated boards for b-1 and b-2
+    const seed1=await main(['scope','--bot','b-1','--en'],io)
+    const seed2=await main(['scope','--bot','b-2','--en'],io)
+    assert.equal(seed1.saved,true)
+    assert.equal(seed2.saved,true)
+    assert.equal(seed1.board.rows.length,2)
+    assert.equal(seed2.board.rows.length,2)
+
+    // Inject ONE contradictory session entry pairing b-1's chat-1 with bot:b-2 workspace
+    kansoResp=[
+      {id:'k-contra',title:'Contradictory Cross-Bot Task',status:'doing',ref:'K-X',project:'Ops',sessions:[{sessionId:'chat-1',workspaceId:'bot:b-2'}],updatedAt:now+100,priority:'high'}
+    ]
+    const rContra1=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rContra1.saved,false,'Contradictory pairing must protect populated b-1 snapshot')
+    assert(!rContra1.board.rows.some(r=>r.id==='kanso:k-contra'),'Contradictory pairing must NOT attribute work to b-1')
+    assert(rContra1.board.failed.includes('Todo Kanso (invalid links × 1)'))
+    assert.equal(rContra1.board.sources.kanso,'partial')
+    assert.equal(panel({team:false,key:seed1.board.key,en:true}).total,2,'Prior b-1 rows preserved')
+
+    const rContra2=await main(['scope','--bot','b-2','--en'],io)
+    assert.equal(rContra2.saved,false,'Contradictory pairing must protect populated b-2 snapshot')
+    assert(!rContra2.board.rows.some(r=>r.id==='kanso:k-contra'),'Contradictory pairing must NOT attribute work to b-2')
+    assert(rContra2.board.failed.includes('Todo Kanso (invalid links × 1)'))
+    assert.equal(rContra2.board.sources.kanso,'partial')
+    assert.equal(panel({team:false,key:seed2.board.key,en:true}).total,2,'Prior b-2 rows preserved')
+
+    // Legitimate independent links (two separate session objects) work cleanly on BOTH bots without conflict
+    kansoResp=[
+      {id:'k-indep',title:'Independent Multi-Bot Task',status:'doing',ref:'K-I',project:'Ops',sessions:[{sessionId:'chat-1'},{workspaceId:'bot:b-2'}],updatedAt:now+200,priority:'high'},
+      {id:'k-agree',title:'Agreeing Provider+Orca Session',status:'doing',ref:'K-A',project:'Ops',sessions:[{sessionId:'codex-uuid-9',orcaSessionId:'chat-1',workspaceId:'bot:b-1'}],updatedAt:now+200,priority:'med'}
+    ]
+    const rIndep1=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rIndep1.saved,true,'Legitimate independent links save cleanly on b-1')
+    assert(rIndep1.board.rows.some(r=>r.id==='kanso:k-indep'))
+    assert(rIndep1.board.rows.some(r=>r.id==='kanso:k-agree'))
+    assert.deepEqual(rIndep1.board.failed,[])
+    const rIndep2=await main(['scope','--bot','b-2','--en'],io)
+    assert.equal(rIndep2.saved,true,'Legitimate independent links save cleanly on b-2')
+    assert(rIndep2.board.rows.some(r=>r.id==='kanso:k-indep'))
+    assert(!rIndep2.board.rows.some(r=>r.id==='kanso:k-agree'))
+    assert.deepEqual(rIndep2.board.failed,[])
+
+    // 3. Malformed Orca items with status:'constructor' and status:'toString' are skipped cleanly while healthy #60 renders
+    itemsByBot['b-1']=[
+      {uid:'u-60',number:60,title:'Healthy Bot1 Native #60',status:'needs_you',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+300},
+      {uid:'u-ctor',number:62,title:'Proto Constructor Status',status:'constructor',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+300},
+      {uid:'u-tostr',number:63,title:'Proto ToString Status',status:'toString',owner:{botId:'b-1',name:'BotOne'},updatedAt:now+300}
+    ]
+    const rProto=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rProto.saved,false,'Skipped prototype-status items must protect prior snapshot')
+    assert(rProto.board.rows.some(r=>r.id==='orca-item:u-60'),'Healthy native #60 still renders cleanly')
+    assert(!rProto.board.rows.some(r=>r.id==='orca-item:u-ctor'||r.id==='orca-item:u-tostr'))
+    assert(rProto.board.failed.includes('Orca items (skipped 2)'))
+    assert.equal(rProto.board.sources.orcaItems,'partial')
+    assert(rProto.summary.meta.includes('Unavailable Orca items (2 skipped)'))
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+})
+
 test('real subprocess CLI binds --environment local, strips pairing env, handles ENOENT and real timeout kills',async t=>{
   const home=mkdtempSync(join(tmpdir(),'boards-subproc-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
@@ -1800,7 +2108,7 @@ test('inline board figure pins requested locale regardless of bot name while pre
   assert.throws(()=>runRender('<UI title="Test"><Text>Ok</Text></UI>',['--lang','fr']))
 })
 
-test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.6 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
+test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.7 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
   const deploySrc=readFileSync('deploy.mjs','utf8')
@@ -1813,6 +2121,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.6 -> ne
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.3'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.3')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.4'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.4')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.5'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.5')
+    assert.equal(newer(manifestPkg.version,'4.8.1-rc.6'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.6')
     assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
     assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
     assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
@@ -1820,6 +2129,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.6 -> ne
     const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
     const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
     assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+    assert(deploySrc.includes("'4.8.1-rc.6':'1685fc084d1d16d86024cb882a8416acdd92db8f3736d3971900bac27b0538b9'"),'Previous candidate 4.8.1-rc.6 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.5':'47daa2548a7bcd19beff8345fe206576c3419a325e5851a5bf26a8cd974cf619'"),'Previous candidate 4.8.1-rc.5 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.4':'0caacd7b5a0b80e70b3976c5c7be00dedbb539e5ced1ade59fbc3323a6c921dc'"),'Previous candidate 4.8.1-rc.4 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.3':'d67937e233f88374c445d970f789ae4264b4185276182f1ca0a114a9bfa52a5c'"),'Previous candidate 4.8.1-rc.3 fingerprint preserved')
@@ -1840,7 +2150,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.6 -> ne
       return true
     }catch{return false}
   }
-  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4'],['7e42415','4.8.1-rc.5']]){
+  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4'],['7e42415','4.8.1-rc.5'],['421aab5','4.8.1-rc.6']]){
     await t.test('legacy upgrade and restore from '+ver+' ('+ref+')',st=>{
       const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
       st.after(()=>rmSync(home,{recursive:true,force:true}))
