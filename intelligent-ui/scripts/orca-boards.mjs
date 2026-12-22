@@ -256,11 +256,14 @@ function localizeMetaEntry(text,en){
   if((m=/^Bots \(invalid × (\d+)\)$/.exec(s)))return en?`Bots (${m[1]} invalid)`:`Bot 列表（${m[1]} 项无效）`
   if((m=/^Bot chats × (\d+)$/.exec(s)))return en?s:`Bot 会话 × ${m[1]}`
   if(s==='Bot chats')return en?s:'Bot 会话'
+  if(s==='Bot chats (limit)')return en?s:'Bot 会话（已达上限）'
+  if((m=/^Bot chats \(invalid × (\d+)\)$/.exec(s)))return en?`Bot chats (${m[1]} invalid)`:`Bot 会话（${m[1]} 项无效）`
   if((m=/^Snapshots × (\d+)$/.exec(s)))return en?`Saved scopes × ${m[1]}`:`已存分项 × ${m[1]}`
   if(s==='Snapshots')return en?'Saved scopes':'已存分项'
   if((m=/^Input × (\d+)$/.exec(s)))return en?`Supplied × ${m[1]}`:`补充输入 × ${m[1]}`
   if((m=/^Input \(conflict × (\d+)\)$/.exec(s)))return en?`Supplied (${m[1]} conflict)`:`补充输入（${m[1]} 项冲突）`
   if((m=/^Todo Kanso \(skipped (\d+)\)$/.exec(s)))return en?`Todo Kanso (${m[1]} skipped)`:`Todo Kanso（跳过 ${m[1]} 项）`
+  if((m=/^Todo Kanso \(invalid links × (\d+)\)$/.exec(s)))return en?`Todo Kanso (${m[1]} invalid links)`:`Todo Kanso（${m[1]} 项无效关联）`
   if(s==='Worktrees')return en?s:'工作树'
   if(s==='Worktrees (limit)')return en?s:'工作树（已达上限）'
   if(s==='Agents')return en?s:'会话列表'
@@ -621,6 +624,25 @@ export function orcaItem(item,fallbackBot,botById,displayNames){
     ...(workers?{workers}:{})
   }
 }
+const sessionIdKeys=['sessionId','orcaSessionId','workspaceId']
+function parseTaskSessions(t){
+  if(t.sessions===undefined)return {sessions:[],invalid:0}
+  if(!Array.isArray(t.sessions))return {sessions:[],invalid:1}
+  const valid=[]
+  let invalid=0
+  for(const s of t.sessions){
+    if(!s||typeof s!=='object'||Array.isArray(s)){invalid++;continue}
+    let bad=false,hasId=false
+    for(const k of sessionIdKeys){
+      if(s[k]===undefined||s[k]===null)continue
+      if(typeof s[k]!=='string'||!s[k].trim()){bad=true;break}
+      hasId=true
+    }
+    if(bad||!hasId){invalid++;continue}
+    valid.push(s)
+  }
+  return {sessions:valid,invalid}
+}
 export function task(t){
   assert(t&&typeof t==='object'&&!Array.isArray(t),'Invalid Kanso task')
   const open=Array.from((t.description||'').matchAll(/^\s*-\s*\[ \]\s*(.+)$/gm),m=>m[1])
@@ -783,37 +805,62 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     if(Array.isArray(candidate))todos=candidate
     else failed.push('Todo Kanso')
   }
-  const sessions=t=>Array.isArray(t?.sessions)?t.sessions:[]
   const botSessions=new Set()
+  let botChatsIncomplete=false
   if(bot){
     const selector=safeArg(bot.id,128)?bot.id:safeArg(bot.name,128)?bot.name:null
-    const chatsRes=selector?await get('Bot chats','bot','chats',...flagArgs('bot',selector)):null
-    if(chatsRes?.ok){
-      if(!Array.isArray(chatsRes.value)&&Array.isArray(chatsRes.value.chats)){
-        for(const c of chatsRes.value.chats)if(c&&typeof c.id==='string')botSessions.add(c.id)
-        coverage.push('Bot chats × '+chatsRes.value.chats.length)
+    if(!selector){
+      botChatsIncomplete=true
+      failed.push('Bot chats')
+    }else{
+      const chatsRes=await get('Bot chats','bot','chats',...flagArgs('bot',selector))
+      if(!chatsRes?.ok){
+        botChatsIncomplete=true
+      }else if(!Array.isArray(chatsRes.value)&&Array.isArray(chatsRes.value.chats)){
+        if(chatsRes.value.truncated)botChatsIncomplete=true
+        let invalidBotChats=0
+        for(const c of chatsRes.value.chats){
+          if(!c||typeof c!=='object'||Array.isArray(c)){invalidBotChats++;continue}
+          if(!local(c))continue
+          const cid=typeof c.id==='string'?c.id.trim():''
+          if(!cid){invalidBotChats++;continue}
+          botSessions.add(cid)
+        }
+        coverage.push('Bot chats × '+botSessions.size)
+        if(invalidBotChats){
+          botChatsIncomplete=true
+          failed.push('Bot chats (invalid × '+invalidBotChats+')')
+        }
       }else{
+        botChatsIncomplete=true
         failed.push('Bot chats')
       }
     }
   }
-  const sameBot=s=>s&&(botSessions.has(s.sessionId)||botSessions.has(s.orcaSessionId)||s.workspaceId==='bot:'+bot?.id)
-  const relevant=t=>team||(opts.project?t.project===opts.project:bot?sessions(t).some(sameBot):sessions(t).some(s=>s&&ids.includes(s.workspaceId)))
+  const sameBot=s=>Boolean(s&&(
+    botSessions.has(typeof s.sessionId==='string'?s.sessionId.trim():'')||
+    botSessions.has(typeof s.orcaSessionId==='string'?s.orcaSessionId.trim():'')||
+    (typeof s.workspaceId==='string'&&s.workspaceId.trim()==='bot:'+bot?.id)
+  ))
+  const relevant=(t,validSessions)=>team||(opts.project?t.project===opts.project:bot?validSessions.some(sameBot):validSessions.some(s=>typeof s.workspaceId==='string'&&ids.includes(s.workspaceId.trim())))
   const selected=[]
   const rows=new Map()
-  let kansoSkipped=0
+  let kansoSkipped=0,kansoInvalidLinks=0
   for(const t of todos??[]){
     let row
     try{row=task(t)}
     catch{kansoSkipped++;continue}
-    if(!relevant(t))continue
-    selected.push(t)
+    const {sessions:validSessions,invalid}=parseTaskSessions(t)
+    if(invalid)kansoInvalidLinks+=invalid
+    if(!relevant(t,validSessions))continue
+    selected.push({raw:t,sessions:validSessions})
     if(bot)row.owner=clean(botLabel,26)
     rows.set(row.id,row)
   }
-  if(opts.project&&todos&&!selected.length&&!kansoSkipped&&!opts.stdin)throw Error('No matching Kanso project tasks. Check the exact project name.')
+  if(opts.project&&todos&&!selected.length&&!kansoSkipped&&!kansoInvalidLinks&&!opts.stdin)throw Error('No matching Kanso project tasks. Check the exact project name.')
   if(todos)coverage.push('Kanso × '+rows.size)
   if(kansoSkipped)failed.push('Todo Kanso (skipped '+kansoSkipped+')')
+  if(kansoInvalidLinks)failed.push('Todo Kanso (invalid links × '+kansoInvalidLinks+')')
   let orcaItemsSource=false,orcaItemsUnsupported=false,orcaAnyFailed=false
   if(config.orca&&((kind==='bot'&&bot)||(team&&botListValid))){
     const targets=kind==='bot'?[bot]:bots
@@ -889,14 +936,14 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     for(const num of [...dupOrcaNums].sort((a,b)=>a-b))failed.push('Orca items (duplicate #'+num+')')
   }
   if(a){
-    const linked=new Set(selected.flatMap(t=>sessions(t).map(s=>s.sessionId)).filter(Boolean))
+    const linked=new Set(selected.flatMap(x=>x.sessions.flatMap(s=>[s.sessionId,s.orcaSessionId])).filter(Boolean))
     const visible=agents.filter(x=>team||(bot?sameBot(x):opts.project?linked.has(x.orcaSessionId):ids.includes(x.worktreeId)))
     const waiting=visible.filter(x=>['waiting','blocked'].includes(x.state)&&x.orcaSessionId!==sid)
     const working=visible.filter(x=>x.state==='working'&&x.orcaSessionId!==sid)
     if(!opts.project)coverage.push('Agent × '+visible.length+' (运行 '+working.length+', 等待 '+waiting.length+')')
     else coverage.push('项目会话关联未核实')
-    for(const t of selected){
-      const owners=uniq(sessions(t).map(s=>s.agent))
+    for(const {raw:t,sessions:validSessions} of selected){
+      const owners=uniq(validSessions.map(s=>typeof s.agent==='string'?clean(s.agent,40):''))
       const existing=rows.get('kanso:'+t.id)
       if(owners.length&&existing)existing.evidence+=' · '+owners.join(', ')
     }
@@ -918,7 +965,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       }
     }
     const kansoByRef=new Map()
-    for(const t of selected){
+    for(const {raw:t} of selected){
       const kRow=rows.get('kanso:'+t.id)
       const kRef=clean(t.ref,32)
       if(kRow&&kRef)kansoByRef.set(kRef,kansoByRef.has(kRef)?null:kRow)
@@ -1017,7 +1064,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   if(!team&&!opts.stdin&&!rows.size&&kind==='bot'&&!orcaItemsSource)throw Error('No reliable task mapping. Supply verified rows via --stdin.')
   if(opts.module&&!opts.stdin&&!rows.size)throw Error('No reliable task mapping. Supply verified rows via --stdin.')
   const sources={
-    kanso:!config.kanso||kind==='module'?'off':todos&&!kansoSkipped?'ok':todos?'partial':'unavailable',
+    kanso:!config.kanso||kind==='module'?'off':todos&&!kansoSkipped&&!kansoInvalidLinks&&!botChatsIncomplete?'ok':todos?'partial':'unavailable',
     orcaItems:!config.orca||!(team||kind==='bot')?'off':
       orcaItemsSource?(orcaAnyFailed?'partial':'ok'):
       orcaItemsUnsupported?'unsupported':'unavailable'

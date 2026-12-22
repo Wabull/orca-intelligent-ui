@@ -1497,6 +1497,229 @@ test('attention filter projects metadata, footers and duplicate warnings from th
   `],{env,encoding:'utf8',stdio:'pipe'})
 })
 
+test('malformed Kanso sessions and bot chats protect populated bot boards and never throw in overview while valid empty/absent/other-bot links work cleanly',t=>{
+  const home=mkdtempSync(join(tmpdir(),'boards-assoc-integrity-'))
+  t.after(()=>rmSync(home,{recursive:true,force:true}))
+  deploy(home)
+  const env={...process.env,USERPROFILE:home,HOME:home,ORCA_CHAT_SCRATCH_DIR:home,ORCA_ENVIRONMENT:'local'}
+  const mod='./intelligent-ui/scripts/orca-boards.mjs'
+  const readFresh=(opts,code)=>execFileSync(process.execPath,['--input-type=module','-e',
+    `import assert from 'node:assert/strict';import {panel} from '${mod}';const p=panel(${JSON.stringify(opts)});const tasks=p.page.ui.children[0].p.tasks;${code}`],
+    {env,encoding:'utf8',stdio:'pipe'})
+
+  const body=`
+    import assert from 'node:assert/strict'
+    import {main,panel} from '${mod}'
+    const now=1700007000000
+    let kansoResp=[
+      {id:'k-sess',title:'Kanso Linked By Workspace Session',status:'doing',ref:'K-S1',project:'Ops',sessions:[{workspaceId:'bot:b-1',agent:'codex'}],updatedAt:now+10,priority:'high'},
+      {id:'k-chat',title:'Kanso Linked By Bot Chat',status:'doing',ref:'K-C1',project:'Ops',sessions:[{sessionId:'chat-1'}],updatedAt:now+20,priority:'med'}
+    ]
+    let chatsResp={chats:[{id:'chat-1',preview:'SECRET_CHAT_PREVIEW_DO_NOT_KEEP'}]}
+    let itemResp={items:[
+      {uid:'uid-50',number:50,title:'Healthy Native #50',status:'needs_you',owner:{botId:'b-1',name:'AssocBot'},updatedAt:now+100}
+    ],nextCursor:null}
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[
+        {id:'b-1',name:'AssocBot',paused:false},
+        {id:'b-2',name:'OtherBot',paused:false}
+      ]}
+      if(args[0]==='bot'&&args[1]==='chats')return chatsResp
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'chat-1',state:'working'}]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        return id==='b-1'?itemResp:{items:[],nextCursor:null}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,log:()=>{},err:()=>{},write:()=>{}}
+
+    // 1. Seed populated mixed bot board (native #50 + K-S1 via workspaceId + K-C1 via chat-1)
+    const seedBot=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(seedBot.saved,true)
+    assert.equal(seedBot.board.rows.length,3)
+    assert(!JSON.stringify(seedBot).includes('SECRET_CHAT_PREVIEW_DO_NOT_KEEP'),'Raw chat preview never retained')
+    const botKey=seedBot.board.key
+    assert.equal(panel({team:false,key:botKey,en:true}).total,3)
+
+    // 2. Malformed session containers and entries on k-sess MUST mark partial and retain all 3 rows on disk
+    const badSessionCases=[
+      ['non-array string','bad-sessions'],
+      ['null container',null],
+      ['object container',{workspaceId:'bot:b-1'}],
+      ['array with null',[null]],
+      ['empty object entry',[{}]],
+      ['null sessionId',[{sessionId:null}]],
+      ['empty sessionId',[{sessionId:'  '}]],
+      ['numeric workspaceId',[{workspaceId:42}]],
+      ['empty workspaceId alongside valid sessionId',[{sessionId:'chat-other',workspaceId:''}]],
+      ['numeric workspaceId alongside valid sessionId',[{sessionId:'chat-other',workspaceId:42}]],
+      ['agent-only entry without id',[{agent:'codex'}]]
+    ]
+    for(const [label,badSessions] of badSessionCases){
+      kansoResp=[
+        {id:'k-sess',title:'Kanso Linked By Workspace Session',status:'doing',ref:'K-S1',project:'Ops',sessions:badSessions,updatedAt:now+300,priority:'high'},
+        {id:'k-chat',title:'Kanso Linked By Bot Chat',status:'doing',ref:'K-C1',project:'Ops',sessions:[{sessionId:'chat-1'}],updatedAt:now+300,priority:'med'}
+      ]
+      const r=await main(['scope','--bot','b-1','--en'],io)
+      assert.equal(r.saved,false,'Malformed sessions ('+label+') must NOT overwrite saved bot board')
+      assert(r.board.failed.some(f=>f.startsWith('Todo Kanso (invalid links')),'Invalid link failure recorded for '+label+': '+r.board.failed)
+      assert.equal(r.board.sources.kanso,'partial','sources.kanso must be partial for '+label)
+      const p=panel({team:false,key:botKey,en:true})
+      assert.equal(p.total,3,'Prior 3 rows preserved after '+label)
+      assert(p.page.ui.children[0].p.tasks.some(x=>x.t==='Kanso Linked By Workspace Session'),'k-sess preserved after '+label)
+    }
+
+    // 3. Mixed valid + invalid session entries preserve usable row in output while still refusing overwrite
+    kansoResp=[
+      {id:'k-sess',title:'Kanso Linked By Workspace Session',status:'doing',ref:'K-S1',project:'Ops',sessions:[null,{workspaceId:'bot:b-1',agent:'codex'}],updatedAt:now+400,priority:'high'},
+      {id:'k-chat',title:'Kanso Linked By Bot Chat',status:'doing',ref:'K-C1',project:'Ops',sessions:[{sessionId:'chat-1'}],updatedAt:now+400,priority:'med'}
+    ]
+    const rMixSess=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rMixSess.saved,false,'Mixed valid+invalid sessions must protect prior snapshot')
+    assert(rMixSess.board.rows.some(r=>r.id==='kanso:k-sess'),'Usable session link still yields row in preview')
+    assert(rMixSess.board.failed.includes('Todo Kanso (invalid links × 1)'))
+
+    // 4. Malformed bot chats ([null], [{}], [{id:''}], [{id:99}]) MUST record failure and retain k-chat
+    kansoResp=[
+      {id:'k-sess',title:'Kanso Linked By Workspace Session',status:'doing',ref:'K-S1',project:'Ops',sessions:[{workspaceId:'bot:b-1',agent:'codex'}],updatedAt:now+500,priority:'high'},
+      {id:'k-chat',title:'Kanso Linked By Bot Chat',status:'doing',ref:'K-C1',project:'Ops',sessions:[{sessionId:'chat-1'}],updatedAt:now+500,priority:'med'}
+    ]
+    for(const [label,badChats] of [
+      ['null chat entry',[null]],
+      ['missing id',[{}]],
+      ['blank id',[{id:'   '}]],
+      ['numeric id',[{id:99}]]
+    ]){
+      chatsResp={chats:badChats}
+      const r=await main(['scope','--bot','b-1','--en'],io)
+      assert.equal(r.saved,false,'Malformed bot chats ('+label+') must NOT overwrite saved bot board')
+      assert(r.board.failed.includes('Bot chats (invalid × 1)'),'Bot chats invalid failure recorded for '+label+': '+r.board.failed)
+      assert(r.board.coverage.includes('Bot chats × 0'),'Coverage reports only valid chat IDs for '+label)
+      assert.equal(r.board.sources.kanso,'partial','Malformed bot chats marks Kanso bot scope partial for '+label)
+      const p=panel({team:false,key:botKey,en:true})
+      assert.equal(p.total,3,'Prior k-chat preserved after '+label)
+      assert(p.page.ui.children[0].p.tasks.some(x=>x.t==='Kanso Linked By Bot Chat'))
+    }
+    // Malformed bot chats containers ({chats: null}, {chats: 'bad'}, truncated) also protect prior snapshot
+    for(const [label,badContainer,expectedFail] of [
+      ['null chats container',{chats:null},'Bot chats'],
+      ['string chats container',{chats:'bad'},'Bot chats'],
+      ['truncated chats',{chats:[],truncated:true},'Bot chats (limit)']
+    ]){
+      chatsResp=badContainer
+      const r=await main(['scope','--bot','b-1','--en'],io)
+      assert.equal(r.saved,false,'Malformed bot chats ('+label+') must NOT overwrite saved bot board')
+      assert(r.board.failed.includes(expectedFail),'Expected '+expectedFail+' for '+label+': '+r.board.failed)
+      assert.equal(r.board.sources.kanso,'partial')
+    }
+    // Mixed valid + invalid bot chats keeps usable chat-1 match while still refusing overwrite and discarding raw preview
+    chatsResp={chats:[null,{id:'chat-1',preview:'SECRET_MIXED_CHAT_TEXT'}]}
+    const rMixChat=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rMixChat.saved,false)
+    assert(rMixChat.board.rows.some(r=>r.id==='kanso:k-chat'),'Usable chat-1 match preserved')
+    assert(rMixChat.board.coverage.includes('Bot chats × 1'))
+    assert(rMixChat.board.failed.includes('Bot chats (invalid × 1)'))
+    assert(rMixChat.summary.meta.includes('Unavailable Bot chats (1 invalid)'))
+    assert(!JSON.stringify(rMixChat).includes('SECRET_MIXED_CHAT_TEXT'))
+    const rMixChatZh=await main(['scope','--bot','b-1','--no-save'],io)
+    assert(rMixChatZh.summary.meta.includes('未核实 Bot 会话（1 项无效）'),'ZH meta localizes invalid bot chats: '+rMixChatZh.summary.meta)
+
+    // 5. Overview with malformed sessions (including [null]) MUST NOT throw in activity join and keeps healthy native #50
+    chatsResp={chats:[{id:'chat-1'}]}
+    const seedOv=await main(['overview','--en'],io)
+    assert.equal(seedOv.saved,true)
+    kansoResp=[
+      {id:'k-sess',title:'Kanso With Null Session',status:'doing',ref:'K-S1',project:'Ops',sessions:[null,{sessionId:'chat-1',agent:'codex'}],updatedAt:now+600,priority:'high'},
+      {id:'k-bad-s',title:'Kanso Non-Array Session',status:'doing',ref:'K-S2',project:'Ops',sessions:'bad',updatedAt:now+600,priority:'med'}
+    ]
+    const rOvBad=await main(['overview','--en'],io)
+    assert.equal(rOvBad.saved,false,'Malformed sessions protect prior complete overview')
+    assert(rOvBad.board.rows.some(r=>r.id==='orca-item:uid-50'),'Healthy native #50 preserved in overview')
+    assert(rOvBad.board.rows.some(r=>r.id==='kanso:k-sess'&&r.evidence.includes('codex')),'Valid session agent joined safely without throwing')
+    assert(rOvBad.board.failed.includes('Todo Kanso (invalid links × 2)'))
+    assert(rOvBad.summary.meta.includes('Unavailable Todo Kanso (2 invalid links)'))
+    const rOvBadZh=await main(['overview','--no-save'],io)
+    assert(rOvBadZh.summary.meta.includes('未核实 Todo Kanso（2 项无效关联）'),'ZH meta localizes invalid links: '+rOvBadZh.summary.meta)
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',body],{env,encoding:'utf8',stdio:'pipe'})
+  // Reopen in a fresh process after repeated malformed refreshes: all 3 rows still intact!
+  readFresh({team:false,en:true},`
+    assert.equal(p.total,3,'Fresh-process reopen preserves all 3 rows after malformed refreshes')
+    assert(tasks.some(x=>x.t==='Kanso Linked By Workspace Session'))
+    assert(tasks.some(x=>x.t==='Kanso Linked By Bot Chat'))
+    assert(tasks.some(x=>x.t==='Healthy Native #50'))
+    assert.equal(p.partial,false)
+  `)
+  const recoveryBody=`
+    import assert from 'node:assert/strict'
+    import {main} from '${mod}'
+    const now=1700007000000
+    let kansoResp=[]
+    let chatsResp={chats:[{id:'chat-1'}]}
+    let itemResp={items:[
+      {uid:'uid-50',number:50,title:'Healthy Native #50',status:'needs_you',owner:{botId:'b-1',name:'AssocBot'},updatedAt:now+100}
+    ],nextCursor:null}
+    const cliStub=async(...args)=>{
+      if(args[0]==='plugin')return kansoResp
+      if(args[0]==='bot'&&args[1]==='list')return {bots:[
+        {id:'b-1',name:'AssocBot',paused:false},
+        {id:'b-2',name:'OtherBot',paused:false}
+      ]}
+      if(args[0]==='bot'&&args[1]==='chats')return chatsResp
+      if(args[0]==='agent'&&args[1]==='list')return {agents:[{orcaSessionId:'chat-1',state:'working'}]}
+      if(args[0]==='worktree'&&args[1]==='list')return {worktrees:[]}
+      if(args[0]==='bot'&&args[1]==='item'&&args[2]==='list'){
+        const id=args[args.indexOf('--bot')+1]
+        return id==='b-1'?itemResp:{items:[],nextCursor:null}
+      }
+      throw Error('Unexpected: '+args.join(' '))
+    }
+    const io={runCli:cliStub,log:()=>{},err:()=>{},write:()=>{}}
+
+    // 5b. Recovery with restored healthy associations (including nullable optional IDs on valid sessions) saves cleanly
+    chatsResp={chats:[{id:'chat-1'}]}
+    kansoResp=[
+      {id:'k-sess',title:'Kanso Linked By Workspace Session',status:'doing',ref:'K-S1',project:'Ops',sessions:[{workspaceId:'bot:b-1',sessionId:null,orcaSessionId:null,agent:'codex'}],updatedAt:now+750,priority:'high'},
+      {id:'k-chat',title:'Kanso Linked By Bot Chat',status:'doing',ref:'K-C1',project:'Ops',sessions:[{orcaSessionId:'chat-1',workspaceId:null}],updatedAt:now+750,priority:'med'},
+      {id:'k-other-src',title:'Other Source Valid Session',status:'doing',ref:'K-O1',project:'Ops',sessions:[{orcaSessionId:'chat-other',sessionId:null,workspaceId:null}],updatedAt:now+750,priority:'low'}
+    ]
+    const rRestored=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rRestored.saved,true,'Recovery with healthy links including nullable optional IDs saves cleanly')
+    assert.equal(rRestored.board.sources.kanso,'ok')
+    assert.deepEqual(rRestored.board.failed,[])
+    assert.equal(rRestored.board.rows.length,3)
+
+    // 6. Complete valid evidence: absent optional sessions, genuinely empty sessions [], healthy other-bot link, empty bot chats [] -> legitimate removal saves cleanly
+    chatsResp={chats:[]}
+    kansoResp=[
+      {id:'k-sess',title:'Unlinked Empty Sessions',status:'doing',ref:'K-S1',project:'Ops',sessions:[],updatedAt:now+900,priority:'high'},
+      {id:'k-chat',title:'Linked To Other Bot',status:'doing',ref:'K-C1',project:'Ops',sessions:[{workspaceId:'bot:b-2'}],updatedAt:now+900,priority:'med'},
+      {id:'k-absent',title:'No Optional Sessions Field',status:'doing',ref:'K-A1',project:'Ops',updatedAt:now+900,priority:'low'}
+    ]
+    const rRecover=await main(['scope','--bot','b-1','--en'],io)
+    assert.equal(rRecover.saved,true,'Complete valid evidence allows legitimate removal of unlinked Kanso rows')
+    assert.equal(rRecover.board.sources.kanso,'ok')
+    assert.deepEqual(rRecover.board.failed,[])
+    assert.deepEqual(rRecover.board.rows.map(r=>r.id),['orca-item:uid-50'])
+
+    // 7. Empty attention metadata with healthy in_progress native item and empty bot chats stays clean
+    itemResp={items:[{uid:'uid-50',number:50,title:'Healthy Native #50',status:'in_progress',owner:{botId:'b-1',name:'AssocBot'},updatedAt:now+1000}],nextCursor:null}
+    const rAttEmpty=await main(['scope','--bot','b-1','--attention','--no-save','--en'],io)
+    assert.equal(rAttEmpty.summary.total,0)
+    assert(!rAttEmpty.summary.meta.includes('invalid')&&!rAttEmpty.summary.meta.includes('#50'))
+    assert(rAttEmpty.summary.meta.includes('Orca items × 0')&&rAttEmpty.summary.meta.includes('Kanso × 0'))
+  `
+  execFileSync(process.execPath,['--input-type=module','-e',recoveryBody],{env,encoding:'utf8',stdio:'pipe'})
+  readFresh({team:false,en:true},`
+    assert.equal(p.total,1)
+    assert(tasks.some(x=>x.t==='Healthy Native #50'))
+    assert.equal(p.partial,false)
+  `)
+})
+
 test('real subprocess CLI binds --environment local, strips pairing env, handles ENOENT and real timeout kills',async t=>{
   const home=mkdtempSync(join(tmpdir(),'boards-subproc-'))
   t.after(()=>rmSync(home,{recursive:true,force:true}))
@@ -1577,7 +1800,7 @@ test('inline board figure pins requested locale regardless of bot name while pre
   assert.throws(()=>runRender('<UI title="Test"><Text>Ok</Text></UI>',['--lang','fr']))
 })
 
-test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.5 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
+test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.6 -> next release recognition, automatic upgrade ordering, backups and tamper refusal',async t=>{
   const skillPkg=JSON.parse(readFileSync('intelligent-ui/package.json','utf8'))
   const manifestPkg=JSON.parse(readFileSync('orca-plugin.json','utf8'))
   const deploySrc=readFileSync('deploy.mjs','utf8')
@@ -1589,6 +1812,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.5 -> ne
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.2'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.2')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.3'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.3')
     assert.equal(newer(manifestPkg.version,'4.8.1-rc.4'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.4')
+    assert.equal(newer(manifestPkg.version,'4.8.1-rc.5'),true,'Automatic upgrade recognizes candidate newer than 4.8.1-rc.5')
     assert.equal(newer('4.8.1',manifestPkg.version),true,'Next patch release is newer than candidate')
     assert.equal(newer('4.9.0',manifestPkg.version),true,'Next minor release is newer than candidate')
     assert.equal(newer('4.8.0',manifestPkg.version),false,'Candidate does not downgrade to 4.8.0')
@@ -1596,6 +1820,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.5 -> ne
     const liveManifest=Object.fromEntries(deployFiles.map(f=>[f,h(f)]))
     const liveFingerprint=createHash('sha256').update(JSON.stringify(Object.entries(liveManifest).sort())).digest('hex')
     assert(deploySrc.includes("'"+skillPkg.version+"':'"+liveFingerprint+"'"),'Current skill manifest fingerprint must be registered in deploy.mjs')
+    assert(deploySrc.includes("'4.8.1-rc.5':'47daa2548a7bcd19beff8345fe206576c3419a325e5851a5bf26a8cd974cf619'"),'Previous candidate 4.8.1-rc.5 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.4':'0caacd7b5a0b80e70b3976c5c7be00dedbb539e5ced1ade59fbc3323a6c921dc'"),'Previous candidate 4.8.1-rc.4 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.3':'d67937e233f88374c445d970f789ae4264b4185276182f1ca0a114a9bfa52a5c'"),'Previous candidate 4.8.1-rc.3 fingerprint preserved')
     assert(deploySrc.includes("'4.8.1-rc.2':'35195431b3a4f20991f16760fb9d6f43d045942a1f44ee643f7522939e586753'"),'Previous candidate 4.8.1-rc.2 fingerprint preserved')
@@ -1615,7 +1840,7 @@ test('upgrade contract: stable 4.8.0 and previous candidates -> 4.8.1-rc.5 -> ne
       return true
     }catch{return false}
   }
-  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4']]){
+  for(const [ref,ver] of [['bdd0ba6','4.8.0'],['369eeae','4.8.1-rc.1'],['fa943ca','4.8.1-rc.2'],['94139bf','4.8.1-rc.3'],['1968568','4.8.1-rc.4'],['7e42415','4.8.1-rc.5']]){
     await t.test('legacy upgrade and restore from '+ver+' ('+ref+')',st=>{
       const home=mkdtempSync(join(tmpdir(),'boards-upgrade-'+ver+'-'))
       st.after(()=>rmSync(home,{recursive:true,force:true}))
