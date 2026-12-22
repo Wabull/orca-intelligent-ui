@@ -16,7 +16,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Run logs, approval receipts, and delivery timestamps from the authorized task record (observed run).
 - Never infer reporting lines from list order, names, or adjacency. If no verified links exist (or links are missing, single-role, or inconsistent), keep `showTopology: 0` and pass `showRoles: 1` with `roleRows` as an evidence list naming each observed role and its link state (`Unknown`, `Unlinked`, or `Conflicting`). If an approval receipt is absent, record `No receipt` and note that offline approval may still exist.
 
-**Computed vs caller fields**: All five optional sections have completely independent gates defaulting to `0` (`showTopology`, `showRoles`, `showLanes`, `showDiff`, `showSequence`) so an empty report draws **no** organization chart and enabling an evidence table or comparison never fabricates a placeholder sequence. Set `showTopology: 1` only with verified `topologyNodes`/`topologyEdges` (supports direct 2-node `Owner -> Worker`, explicit split delegation/approval, and partial/disconnected nodes); set `showRoles: 1` for observed roles and link evidence; set `showLanes: 1` for the three-perspective table; set `showDiff: 1` for `<Comparison>` (`Changed X / Y` computed automatically from `diffRows`); set `showSequence: 1` only when supplying verified `handoffNodes`/`handoffEdges`.
+**Computed vs caller fields**: All five optional sections have completely independent gates defaulting to `0` (`showTopology`, `showRoles`, `showLanes`, `showDiff`, `showSequence`) so an empty report lists **no** reporting paths and enabling an evidence table or comparison never fabricates a placeholder sequence. Set `showTopology: 1` only with explicit verified directed paths in `topologyRows` (`From → To|Relationship & evidence`, searchable via local text filter so every source-to-target endpoint stays unambiguous with zero visual edge occlusion); set `showRoles: 1` for observed roles and link evidence; set `showLanes: 1` for the three-perspective table; set `showDiff: 1` for `<Comparison>` (`Changed X / Y` computed automatically from `diffRows`); set `showSequence: 1` only when supplying verified `handoffNodes`/`handoffEdges`.
 
 **Isolated labeled example (fictional data)**
 
@@ -26,11 +26,11 @@ All templates default to neutral **Unknown** values and keep optional detail tab
   "params": {
     "heading": "Sample · Workflow hierarchy",
     "gapBadge": "Sample · Approval gap",
-    "noLinksNote": "No verified reporting or approval links were supplied, so no organization chart is drawn and no hierarchy is inferred from order, names or adjacency.",
+    "noLinksNote": "No verified reporting or approval links were supplied, so no directed paths are listed and no hierarchy is inferred from order, names or adjacency.",
     "showTopology": 1,
-    "topologyLabel": "Verified delegation and separate owner approval topology",
-    "topologyNodes": "Owner|Release lead|Approval gate|Editor agent|Publisher agent",
-    "topologyEdges": "1>2:Delegate coordination;1>3:Hold owner approval;2>4:Assign draft;2>5:Coordinate package;3>5:Owner approval required",
+    "topologyLabel": "Verified delegation and separate owner approval paths",
+    "topologyColumns": "From → To|Relationship & evidence",
+    "topologyRows": "Owner → Release lead|Delegate coordination (policy doc);Owner → Approval gate|Hold owner approval (policy doc);Release lead → Editor agent|Assign draft (handoff spec);Release lead → Publisher agent|Coordinate package (handoff spec);Approval gate → Publisher agent|Owner approval required (missing receipt)",
     "showRoles": 1,
     "rolesLabel": "Observed roles and link evidence",
     "roleColumns": "Role|Scope|Link evidence",
@@ -111,7 +111,7 @@ All templates default to neutral **Unknown** values and keep optional detail tab
 - Record each verified directional edge (`dependency > dependent:role`).
 - Count each shared dependency **once** in summary metrics; note unverified runtime or dynamic calls as **Unknown**.
 
-**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `dedicatedCount` is computed as `uniqueCount - sharedCount` only when both counts are `>= 0` and `sharedCount <= uniqueCount` (otherwise `Unknown`). The focus selector (`showFocus`), directed dependency `<Graph>` (`showGraph`), and removal impact `<Table>` (`showImpact`) are gated independently and default to `0`: a single observed tool with zero or unknown downstream callers can set `showImpact: 1` with `showGraph: 0` to display the real inventory row without emitting placeholder nodes or edges; include `"All components"` as index `0` in `focusOptions` when enabling `showFocus: 1`.
+**Computed vs caller fields**: All counts default to `-1` (`Unknown`). `dedicatedCount` is computed as `uniqueCount - sharedCount` only when both counts are `>= 0` and `sharedCount <= uniqueCount` (otherwise `Unknown`). The verified directed paths table (`showLinks`) and removal impact table (`showImpact`) are gated independently and default to `0`. Every verified edge lists explicit `Source → Target|Dependency & evidence` rows so multi-hop and crossing dependencies never suffer visual line occlusion, and each table filters locally by text identity rather than unsafe positional index coupling across differing entity sets. A single observed tool with zero or unknown downstream callers sets `showImpact: 1` with `showLinks: 0` to display the real inventory row with zero placeholder links.
 
 **Isolated labeled example (fictional data)**
 
@@ -123,14 +123,6 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "sharedBadge": "Sample · Shared deps counted 1x",
     "impactBadge": "Verify impact before removal",
     "missingText": "Unknown",
-    "showFocus": 1,
-    "showGraph": 1,
-    "showImpact": 1,
-    "focusLabel": "Highlight component row and graph (if shown)",
-    "focusOptions": "All components|Validator|Team rules|Build agent|Release flow|Nightly report",
-    "graphLabel": "Directed arrows run from each dependency to affected workflows",
-    "nodes": "Validator|Team rules|Build agent|Release flow|Nightly report",
-    "edges": "1>3:Validate input;1>4:Pre-release check;1>5:Format check;2>3:Scope guard;2>4:Approval gate;3>4:Build artifact",
     "uniqueLabel": "Unique deps",
     "uniqueCount": 3,
     "sharedLabel": "Shared (1x)",
@@ -138,11 +130,16 @@ All templates default to neutral **Unknown** values and keep optional detail tab
     "dedicatedLabel": "Dedicated",
     "impactedLabel": "Affected flows",
     "impactedCount": 3,
+    "showLinks": 1,
+    "linksLabel": "Verified dependency paths (Source → Target)",
+    "linkColumns": "Source → Target|Dependency & evidence",
+    "linkRows": "Validator → Build agent|Validate input (build config);Validator → Release flow|Pre-release check (release gate);Validator → Nightly report|Format check (cron manifest);Team rules → Build agent|Scope guard (workspace guide);Team rules → Release flow|Approval gate (workspace guide);Build agent → Release flow|Build artifact (pipeline spec)",
+    "showImpact": 1,
     "impactLabel": "Removal impact per component",
     "impactColumns": "Component & uses|If removed",
-    "impactRows": "Check tool (Tool) · 3 uses (Shared 1x)|Build, release and nightly checks fail;Team rules (Guide) · 2 uses (Shared 1x)|Build and release lose approval guard;Build agent (Agent) · 1 use (Dedicated)|Release lacks build artifact;Release flow (Flow) · 0 uses (Leaf)|Delivery pauses, nightly safe;Nightly report (Flow) · 0 uses (Leaf)|Daily digest stops, release safe",
+    "impactRows": "Validator (Tool) · 3 uses (Shared 1x)|Build, release and nightly checks fail;Team rules (Guide) · 2 uses (Shared 1x)|Build and release lose approval guard;Build agent (Agent) · 1 use (Dedicated)|Release lacks build artifact;Release flow (Flow) · 0 uses (Leaf)|Delivery pauses, nightly safe;Nightly report (Flow) · 0 uses (Leaf)|Daily digest stops, release safe",
     "guardFold": "Expand: Deduplication and unknown dependency note",
-    "dedupNote": "Shared dependencies are counted once rather than multiplied by reference count; the dependency graph appears only when verified links exist, and dynamic runtime lookups stay unknown."
+    "dedupNote": "Shared dependencies are counted once rather than multiplied by reference count; verified directed paths appear only when backed by evidence, and both tables filter independently by text without positional coupling. Dynamic runtime lookups stay unknown."
   }
 }
 ```

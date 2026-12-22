@@ -60,8 +60,11 @@ function mountHtml(html) {
     checked: false,
     hidden: false,
     open: false,
+    _text: '',
     children: [],
     attributes: {},
+    get textContent(){ return this.tag === 'tr' ? this.children.map(c => c._text || '').join(' ') : this._text },
+    set textContent(v){ this._text = String(v ?? '') },
     style: {
       vars: {},
       setProperty(k, v){ this.vars[k] = String(v) }
@@ -278,9 +281,9 @@ test('all 14 isolated labeled fictional examples compile, label themselves as Sa
       assert(rendered.includes('Measured lanes 3: 1 h overlap'), 'Automation overlap badge must report measured lane count')
     }
     if (sample.use === 'workspace-decision-backlog') {
-      assert(rendered.includes('Unlocks unique tasks: 4'), 'Blocked downstream tasks must not double-count shared targets')
-      assert(rendered.includes('row and drawn node') && !rendered.includes('downstream edges'),
-        'Decision backlog highlighting wording must match actual row + drawn node behavior')
+      assert(rendered.includes('Unlocks (1x): 4'), 'Blocked downstream tasks must not double-count shared targets')
+      assert(rendered.includes('without positional coupling') && !rendered.includes('downstream edges'),
+        'Decision backlog wording must reflect text-filtered tables without positional coupling')
     }
     if (sample.use === 'workspace-cleanup') {
       assert(rendered.includes('~18 GB unique disk est.') && rendered.includes('3.4 GB'), 'Cleanup must separate disk GB from idle RAM GB')
@@ -296,7 +299,7 @@ test('all 14 isolated labeled fictional examples compile, label themselves as Sa
 
   const optGuide = read('intelligent-ui/references/workspace-checkup/optimization.md')
   assert(!optGuide.includes('downstream edges'), 'optimization.md must not claim selection highlights downstream edges')
-  assert(optGuide.includes('row and drawn node'), 'optimization.md must state selection highlights row and drawn node')
+  assert(optGuide.includes('without positional coupling'), 'optimization.md must document text-filtered tables without positional coupling')
 })
 
 test('all 14 views stay internally consistent across tables, expanded details, badges, and chart marks on complete second inputs', () => {
@@ -353,9 +356,9 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       heading: 'Docs release hierarchy',
       gapBadge: 'Pending sign-off receipt',
       showTopology: 1,
-      topologyLabel: 'Verified docs delegation and sign-off topology',
-      topologyNodes: 'Product owner|Docs coordinator|Writer bot|Site deployer',
-      topologyEdges: '1>2:Set scope;2>3:Assign docs;2>4:Coordinate stage;1>4:Final sign-off',
+      topologyLabel: 'Verified docs delegation and sign-off paths',
+      topologyColumns: 'From → To|Relationship & evidence',
+      topologyRows: 'Product owner → Docs coordinator|Set scope (policy doc);Docs coordinator → Writer bot|Assign docs (handoff spec);Docs coordinator → Site deployer|Coordinate stage (handoff spec);Product owner → Site deployer|Final sign-off (policy doc)',
       showRoles: 1,
       rolesLabel: 'Observed docs roles and link evidence',
       roleColumns: 'Role|Scope|Link evidence',
@@ -416,14 +419,11 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       sharedBadge: 'Shared deps counted 1x',
       impactBadge: 'Check before removal',
       missingText: 'Unknown',
-      showFocus: 1,
-      showGraph: 1,
+      showLinks: 1,
+      linksLabel: 'Verified dependencies across minimal pipeline',
+      linkColumns: 'Source → Target|Dependency & evidence',
+      linkRows: 'Linter → Builder|Lint (CI config);Signer → Deploy|Sign (release config);Builder → Deploy|Artifact (pipeline spec)',
       showImpact: 1,
-      focusLabel: 'Highlight component row and graph (if shown)',
-      focusOptions: 'All components|Linter|Signer|Builder|Deploy',
-      graphLabel: 'Directed dependencies across minimal pipeline',
-      nodes: 'Linter|Signer|Builder|Deploy',
-      edges: '1>3:Lint;2>4:Sign;3>4:Artifact',
       uniqueLabel: 'Unique deps',
       uniqueCount: 3,
       sharedLabel: 'Shared (1x)',
@@ -730,7 +730,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
       heading: 'Single release decision',
       waitingSuffix: ' waiting on owner',
-      unlockPrefix: 'Unlocks unique tasks: ',
+      unlockPrefix: 'Unlocks (1x): ',
       clearBadge: 'No waiting decisions',
       waitingLabel: 'Waiting decisions',
       waitingCount: 1,
@@ -738,21 +738,19 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       blockedCount: 2,
       oldestLabel: 'Oldest wait',
       oldestWait: '3h',
+      showLinks: 1,
+      linksLabel: 'Single waiting decision and its 2 unlocked release tasks',
+      linkColumns: 'Decision → Task|Unlock condition',
+      linkRows: 'Approve tag → Publish zip|Allows zip;Approve tag → Post changelog|Allows notes',
       showDetails: 1,
-      showGraph: 1,
-      focusLabel: 'Highlight decision row and graph (if shown)',
-      focusOptions: 'All decisions|Approve tag',
-      graphLabel: 'Single waiting decision and its 2 unlocked release tasks',
-      nodes: 'Approve tag|Publish zip|Post changelog',
-      edges: '1>2:Allows zip;1>3:Allows notes',
       backlogLabel: 'Single waiting release decision',
       backlogColumns: 'Decision|Wait & status|Unlocks',
       backlogRows: 'Approve tag|3h · Owner · Waiting|Publish zip, changelog',
       noteFold: 'Expand: Single-decision boundary',
-      noteBody: 'Selecting an option only highlights its node and table row locally and never approves.'
+      noteBody: 'Filtering searches locally by text and never approves.'
     }))
     const vis = visibleText(m)
-    assert(vis.includes('1 waiting on owner') && vis.includes('Unlocks unique tasks: 2') && vis.includes('Approve tag'))
+    assert(vis.includes('1 waiting on owner') && vis.includes('Unlocks (1x): 2') && vis.includes('Approve tag'))
     assert(!vis.includes('Approve scope'))
   }
 
@@ -999,39 +997,30 @@ test('regression: overnight automation timeline wraps across midnight, deduplica
 })
 
 test('regression: decision backlog supports 1 real decision with or without links, unknown totals, 0 decisions empty queue, and zero placeholders', () => {
-  // 1a. 1-decision queue WITH verified links (showDetails=1, showGraph=1)
+  // 1a. 1-decision queue WITH verified links (showLinks=1, showDetails=1)
   {
     const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
       heading: 'One waiting decision with links',
       waitingSuffix: ' waiting on owner',
-      unlockPrefix: 'Unlocks unique tasks: ',
+      unlockPrefix: 'Unlocks (1x): ',
       clearBadge: 'No waiting decisions',
       waitingCount: 1,
       blockedCount: 2,
       oldestWait: '3h',
+      showLinks: 1,
+      linkRows: 'Approve tag → Publish zip|Allows zip;Approve tag → Post changelog|Allows notes',
       showDetails: 1,
-      showGraph: 1,
-      focusOptions: 'All decisions|Approve tag',
-      nodes: 'Approve tag|Publish zip|Post changelog',
-      edges: '1>2:Allows zip;1>3:Allows notes',
       backlogRows: 'Approve tag|3h · Owner · Waiting|Publish zip, changelog'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, false, 'Choice visible')
-    assert.equal(shows[1].hidden, false, 'Graph visible when showGraph=1')
-    assert.equal(shows[2].hidden, false, 'Table visible when showDetails=1')
-    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-    assert.equal(btns.length, 2)
-    assert.equal(btns[0].textContent, 'All decisions')
-    assert.equal(btns[1].textContent, 'Approve tag')
-    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0].classList.has('selected'), false)
-    btns[1].click()
-    assert.equal(rows[0].classList.has('selected'), true)
+    assert.equal(shows[0].hidden, false, 'Links table visible when showLinks=1')
+    assert.equal(shows[1].hidden, false, 'Backlog table visible when showDetails=1')
+    assert.equal(shows[2].hidden, true, 'Empty box hidden when waitingCount=1')
+    const vis = visibleText(m)
+    assert(vis.includes('Approve tag → Publish zip') && vis.includes('Approve tag → Post changelog') && vis.includes('Unlocks (1x): 2'))
   }
 
-  // 1b. 1-decision queue with ZERO / UNKNOWN downstream links (showDetails=1, showGraph=0): selector + row work, NO placeholder graph
+  // 1b. 1-decision queue with ZERO / UNKNOWN downstream links (showDetails=1, showLinks=0): real row works, NO placeholder paths
   {
     const m = mountHtml(renderCompiled(compile(load('basic:workspace-decision-backlog'), {
       heading: 'Single decision without links',
@@ -1039,20 +1028,14 @@ test('regression: decision backlog supports 1 real decision with or without link
       blockedCount: 0,
       oldestWait: '2h',
       showDetails: 1,
-      focusOptions: 'All decisions|Approve policy',
       backlogRows: 'Approve policy|2h · Owner · Waiting|None verified'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, false, 'Choice selector must remain usable without graph')
-    assert.equal(shows[1].hidden, true, 'Graph must stay hidden when showGraph=0')
-    assert.equal(shows[2].hidden, false, 'Real backlog row must be visible')
+    assert.equal(shows[0].hidden, true, 'Links table must stay hidden when showLinks=0')
+    assert.equal(shows[1].hidden, false, 'Real backlog row must be visible')
     const vis = visibleText(m)
-    assert(vis.includes('Approve policy') && vis.includes('None verified') && vis.includes('Unlocks unique tasks: 0'))
-    assert(!vis.includes('Decision A') && !vis.includes('Task A') && !vis.includes('→'), 'Must not leak placeholder graph edge: ' + vis)
-    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
-    btns[1].click()
-    assert.equal(rows[0].classList.has('selected'), true, 'Selector must highlight real row even when graph is hidden')
+    assert(vis.includes('Approve policy') && vis.includes('None verified') && vis.includes('Unlocks (1x): 0'))
+    assert(!vis.includes('Decision A') && !vis.includes('Task A') && !vis.includes('→'), 'Must not leak placeholder unlock path: ' + vis)
   }
 
   // 1c. Known backlog row when total waitingCount is unknown (-1): independent evidence stays visible
@@ -1063,23 +1046,21 @@ test('regression: decision backlog supports 1 real decision with or without link
       blockedCount: -1,
       oldestWait: 'Unknown',
       showDetails: 1,
-      focusOptions: 'All decisions|Confirm retention',
       backlogRows: 'Confirm retention|Unknown · Owner · Waiting|Unknown'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, false)
-    assert.equal(shows[1].hidden, true)
-    assert.equal(shows[2].hidden, false)
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, false)
     const vis = visibleText(m)
     assert(vis.includes('Waiting decisions: Unknown') && vis.includes('Confirm retention') && !vis.includes('Decision A'))
   }
 
-  // 2. 0-decision empty queue (even if showDetails/showGraph passed): Choice, Graph and Table stay hidden, explicit empty state visible
+  // 2. 0-decision empty queue (even if showDetails/showLinks passed): both tables stay hidden, explicit empty state visible
   {
     const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
       heading: 'Empty decision queue',
       waitingSuffix: ' waiting on owner',
-      unlockPrefix: 'Unlocks unique tasks: ',
+      unlockPrefix: 'Unlocks (1x): ',
       clearBadge: 'No waiting decisions',
       waitingLabel: 'Waiting decisions',
       waitingCount: 0,
@@ -1087,16 +1068,15 @@ test('regression: decision backlog supports 1 real decision with or without link
       blockedCount: 0,
       oldestLabel: 'Oldest wait',
       oldestWait: 'None',
+      showLinks: 1,
       showDetails: 1,
-      showGraph: 1,
       emptyNote: 'No decisions are waiting on the owner right now.'
     }))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows.length, 4)
-    assert.equal(shows[0].hidden, true, 'Choice hidden when waitingCount is 0')
-    assert.equal(shows[1].hidden, true, 'Graph hidden when waitingCount is 0')
-    assert.equal(shows[2].hidden, true, 'Table hidden when waitingCount is 0')
-    assert.equal(shows[3].hidden, false, 'Empty-queue notice must be visible when waitingCount is 0')
+    assert.equal(shows.length, 3)
+    assert.equal(shows[0].hidden, true, 'Links table hidden when waitingCount is 0')
+    assert.equal(shows[1].hidden, true, 'Backlog table hidden when waitingCount is 0')
+    assert.equal(shows[2].hidden, false, 'Empty-queue notice must be visible when waitingCount is 0')
     const vis = visibleText(m)
     assert(vis.includes('0 waiting on owner') && vis.includes('No waiting decisions') && vis.includes('No decisions are waiting on the owner right now.'))
     assert(!vis.includes('确认发布范围') && !vis.includes('Approve scope'))
@@ -1915,20 +1895,22 @@ test('interactive controls update state locally without mutating external state'
   assert.equal(tabBtns[1].attributes['aria-pressed'], 'true')
   assert.equal(tabBtns[0].attributes['aria-pressed'], 'false')
 
-  // 2. Dependency map Choice shifts focus across components
+  // 2. Dependency map search filters verified paths and impact tables independently by text identity
   const dep = mountHtml(render(load('basic:workspace-dependency-map'), {
-    showFocus: 1,
-    showGraph: 1,
+    showLinks: 1,
+    linkRows: 'Validator → Build agent|Validate;Validator → Release flow|Check;Team rules → Release flow|Guard;Build agent → Release flow|Build;Validator → Nightly report|Format',
     showImpact: 1,
-    focusOptions: 'All components|Validator|Team rules|Build agent|Release flow|Nightly report',
-    nodes: 'Validator|Team rules|Build agent|Release flow|Nightly report',
-    edges: '1>3:Validate;1>4:Check;2>4:Guard;3>4:Build;1>5:Format',
     impactRows: 'Validator · 3|Fails;Team rules · 2|No guard;Build agent · 1|No build;Release flow · 0|Paused;Nightly · 0|Stops'
   }))
-  const choiceBtns = descendants(dep).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-  assert.equal(choiceBtns.length, 6)
-  choiceBtns[2].click()
-  assert.equal(choiceBtns[2].attributes['aria-pressed'], 'true')
+  const depFilters = descendants(dep).filter(n => n.tag === 'input' && n.type === 'search')
+  assert.equal(depFilters.length, 2)
+  depFilters[0].value = 'Team rules'
+  depFilters[0].oninput()
+  const linkRowsDom = descendants(dep).filter(n => n.tag === 'tbody')[0].children
+  assert.equal(linkRowsDom.filter(r => !r.hidden).length, 1)
+  depFilters[0].value = ''
+  depFilters[0].oninput()
+  assert.equal(linkRowsDom.filter(r => !r.hidden).length, 5)
 
   // 3. Run diff comparison toggles Differences only
   const diff = mountHtml(render(load('basic:workspace-run-diff'), {
@@ -2001,8 +1983,7 @@ test('edge cases: escaping, zero denominators, long permission labels, duplicate
   const dupActors = mountHtml(render(load('basic:workspace-workflow-hierarchy'), {
     heading: 'Duplicate actor disambiguation',
     showTopology: 1,
-    topologyNodes: 'Owner (Primary)|Release Lead (Coord)|Reviewer Agent (A)|Reviewer Agent (B)',
-    topologyEdges: '1>2:Scope;2>3:Assign first review;2>4:Assign second review',
+    topologyRows: 'Owner (Primary) → Release Lead (Coord)|Scope;Release Lead (Coord) → Reviewer Agent (A)|Assign first review;Release Lead (Coord) → Reviewer Agent (B)|Assign second review',
     showSequence: 1,
     handoffNodes: 'Owner|Release Lead|Reviewer Agent (A)|Reviewer Agent (B)',
     handoffEdges: '1>2:Scope;2>3:Assign draft;3>4:Second review;4>1:No receipt'
@@ -2027,23 +2008,22 @@ test('edge cases: escaping, zero denominators, long permission labels, duplicate
 test('regression: workflow hierarchy gates topology, roles, lanes, diff and sequence independently without inventing roles or links', () => {
   const src = load('basic:workspace-workflow-hierarchy')
 
-  // Removed hardcoded 4-role and coupled showDetails params must be rejected cleanly
-  for (const legacy of ['ownerLabel', 'leadLabel', 'workerALabel', 'workerBLabel', 'hierarchyLabel', 'showDetails']) {
+  // Removed hardcoded 4-role, coupled showDetails, and occluded Graph topology params must be rejected cleanly
+  for (const legacy of ['ownerLabel', 'leadLabel', 'workerALabel', 'workerBLabel', 'hierarchyLabel', 'showDetails', 'topologyNodes', 'topologyEdges']) {
     assert.throws(() => compile(src, {[legacy]: legacy === 'showDetails' ? 1 : 'x'}), new RegExp('Unknown parameter ' + legacy))
   }
-  // Invalid edge reference must fail compilation rather than inventing defaults
+  // Invalid column count in topologyRows must fail compilation cleanly
   assert.throws(() => compile(src, {
     showTopology: 1,
-    topologyNodes: 'Owner|Worker',
-    topologyEdges: '1>3:Invalid target'
-  }), /1-based edges/)
+    topologyRows: 'Owner|Worker|ExtraColumn'
+  }), /Expected 2–2/)
 
   // 1. Empty report (EN and ZH): zero invented org chart, zero coordinator/workers, all 5 optional sections hidden
   for (const [lang, html] of [['EN', renderCompiled(compile(src, {}, false, translateAst))], ['ZH', render(src)]]) {
     const m = mountHtml(html)
     const vis = visibleText(m)
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, `${lang} Graph hidden`)
+    assert.equal(shows[0].hidden, true, `${lang} Topology links table hidden`)
     assert.equal(shows[1].hidden, true, `${lang} Roles table hidden`)
     assert.equal(shows[2].hidden, true, `${lang} Inline note hidden when empty`)
     assert.equal(shows[3].hidden, false, `${lang} Empty no-links box visible`)
@@ -2052,52 +2032,50 @@ test('regression: workflow hierarchy gates topology, roles, lanes, diff and sequ
     assert.equal(shows[7].hidden, true, `${lang} Sequence fold hidden`)
     assert.equal(descendants(m).filter(n => n.className.includes('network')).length, 0, `${lang} Must not render hardcoded Network`)
     assert(!vis.includes('Coordinator') && !vis.includes('Worker A') && !vis.includes('Worker B') && !vis.includes('协调角色') && !vis.includes('执行角色'), `${lang} Default must not invent roles: ${vis}`)
-    assert(vis.includes(lang === 'EN' ? 'no organization chart' : '不绘制组织结构图'), `${lang} Must explain no org chart drawn`)
+    assert(vis.includes(lang === 'EN' ? 'no directed paths are listed' : '不列出汇报与审批路径'), `${lang} Must explain no links listed`)
   }
 
-  // 2. Direct owner-to-worker report: ONLY 2 nodes and 1 arrow, never adds coordinator or second worker
+  // 2. Direct owner-to-worker report: ONLY 1 verified link, never adds coordinator or second worker
   {
     const m = mountHtml(renderCompiled(compile(src, {
       heading: 'Direct owner-to-worker workflow',
       gapBadge: 'Direct report verified',
       showTopology: 1,
       topologyLabel: 'Verified direct reporting link',
-      topologyNodes: 'Owner|Worker',
-      topologyEdges: '1>2:Direct report and approval',
+      topologyRows: 'Owner → Worker|Direct report and approval (policy doc)',
       showRoles: 1,
       rolesLabel: 'Observed direct roles',
       roleColumns: 'Role|Scope|Link evidence',
       roleRows: 'Owner|Approves and assigns|Verified direct link to Worker;Worker|Executes and reports directly|Verified direct report to Owner'
     }, false, translateAst)))
     const vis = visibleText(m)
-    assert(vis.includes('Owner → Worker · Direct report and approval'), 'Accessible edge list must mirror diagram: ' + vis)
+    assert(vis.includes('Owner → Worker') && vis.includes('Direct report and approval (policy doc)'))
     assert(!vis.includes('Coordinator') && !vis.includes('Worker B') && !vis.includes('Release lead'))
-    const graphSvg = descendants(m).find(n => n.tag === 'svg' && n.attributes.role === 'img')
-    assert(graphSvg, 'Verified 2-node topology must render a Graph SVG')
-    assert.equal(descendants(graphSvg).filter(n => n.tag === 'rect').length, 2, 'Direct report must draw exactly 2 node boxes')
-    assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 2, '1 edge draws exactly 1 stroke path + 1 arrowhead path')
+    assert.equal(descendants(m).filter(n => n.tag === 'tbody')[0].children.length, 1, 'Exactly 1 verified link row')
   }
 
-  // 3. Explicit split delegation & separate owner approval topology
+  // 3. Explicit split delegation & separate owner approval paths (including skip-rank Owner -> Worker) with zero occlusion
   {
     const m = mountHtml(renderCompiled(compile(src, {
       heading: 'Split delegation and approval',
       gapBadge: 'Approval separate from coordination',
       showTopology: 1,
       topologyLabel: 'Verified delegation and separate owner approval',
-      topologyNodes: 'Owner|Release lead|Approval gate|Editor agent|Publisher agent',
-      topologyEdges: '1>2:Delegate coordination;1>3:Hold owner approval;2>4:Assign draft;2>5:Coordinate package;3>5:Owner approval required'
+      topologyRows: 'Owner → Release lead|Delegate coordination;Owner → Approval gate|Hold owner approval;Release lead → Editor agent|Assign draft;Release lead → Publisher agent|Coordinate package;Approval gate → Publisher agent|Owner approval required;Owner → Publisher agent|Direct override approval'
     }, false, translateAst)))
     const vis = visibleText(m)
-    assert(vis.includes('Owner → Release lead · Delegate coordination'))
-    assert(vis.includes('Owner → Approval gate · Hold owner approval'))
-    assert(vis.includes('Approval gate → Publisher agent · Owner approval required'))
-    const graphSvg = descendants(m).find(n => n.tag === 'svg' && n.attributes.role === 'img')
-    assert.equal(descendants(graphSvg).filter(n => n.tag === 'rect').length, 5)
-    assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 10)
+    assert(vis.includes('Owner → Release lead') && vis.includes('Owner → Approval gate') && vis.includes('Approval gate → Publisher agent') && vis.includes('Owner → Publisher agent'))
+    assert.equal(descendants(m).filter(n => n.tag === 'tbody')[0].children.length, 6)
+    const visibleSvgs = (function walkVis(n, out = []) {
+      if (n.hidden) return out
+      if (n.tag === 'svg' && n.attributes.role === 'img') out.push(n)
+      for (const c of n.children || []) walkVis(c, out)
+      return out
+    })(m)
+    assert.equal(visibleSvgs.length, 0, 'No occluding Graph SVG')
   }
 
-  // 4. Roles supplied WITHOUT verified links (including inconsistent or single-role evidence): table only, NO diagram or sequence
+  // 4. Roles supplied WITHOUT verified links (including inconsistent or single-role evidence): table only, NO paths or sequence
   {
     const m = mountHtml(renderCompiled(compile(src, {
       heading: 'Roles observed, links unverified',
@@ -2109,32 +2087,30 @@ test('regression: workflow hierarchy gates topology, roles, lanes, diff and sequ
       roleRows: 'Owner|Stated approver|No verified handoff receipt;Build worker|Runs tests|Conflicting docs: link unverified;Audit bot|Reads logs|Unlinked (unknown)'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, 'Graph hidden')
+    assert.equal(shows[0].hidden, true, 'Topology paths table hidden')
     assert.equal(shows[1].hidden, false, 'Roles table visible')
     assert.equal(shows[2].hidden, false, 'No-links note visible')
     assert.equal(shows[5].hidden, true, 'Lanes hidden')
     assert.equal(shows[6].hidden, true, 'Diff hidden')
     assert.equal(shows[7].hidden, true, 'Sequence hidden')
     const vis = visibleText(m)
-    assert(vis.includes('Conflicting docs: link unverified') && vis.includes('Unlinked (unknown)') && vis.includes('no organization chart'))
+    assert(vis.includes('Conflicting docs: link unverified') && vis.includes('Unlinked (unknown)') && vis.includes('no directed paths are listed'))
   }
 
-  // 5. Partial / disconnected evidence: 3 roles where only 2 have a verified link -> 3 boxes, ONLY 1 arrow (3rd node unlinked)
+  // 5. Partial / disconnected evidence: 3 roles where only 2 have a verified link -> 1 verified link row, 3rd role unlinked in roles table
   {
     const m = mountHtml(renderCompiled(compile(src, {
       heading: 'Partial verified topology',
       gapBadge: '1 role unlinked',
       showTopology: 1,
       topologyLabel: 'Verified link with disconnected role preserved',
-      topologyNodes: 'Owner|Worker A|Reviewer (unlinked)',
-      topologyEdges: '1>2:Direct report',
+      topologyRows: 'Owner → Worker A|Direct report (verified)',
       showRoles: 1,
       roleColumns: 'Role|Scope|Link evidence',
       roleRows: 'Owner|Approves|Verified link to Worker A;Worker A|Builds|Verified direct report;Reviewer (unlinked)|Reviews|No verified reporting link (unknown)'
     }, false, translateAst)))
-    const graphSvg = descendants(m).find(n => n.tag === 'svg' && n.attributes.role === 'img')
-    assert.equal(descendants(graphSvg).filter(n => n.tag === 'rect').length, 3, 'All 3 roles rendered')
-    assert.equal(descendants(graphSvg).filter(n => n.tag === 'path').length, 2, 'Only the 1 verified edge drawn; 3rd node stays disconnected')
+    assert.equal(descendants(m).filter(n => n.tag === 'tbody')[0].children.length, 1, 'Only the 1 verified link listed')
+    assert.equal(descendants(m).filter(n => n.tag === 'tbody')[1].children.length, 3, 'All 3 roles preserved in roles table')
     assert(visibleText(m).includes('Reviewer (unlinked)') && visibleText(m).includes('No verified reporting link (unknown)'))
   }
 
@@ -2265,7 +2241,7 @@ test('supported CLI render path produces leak-free English with explicit caller 
 
   // Representative Chinese CLI output using defaults
   const zhOut = execFileSync(process.execPath, [renderer], {
-    input: JSON.stringify({ use: 'workspace-decision-backlog', params: { waitingCount: 1, blockedCount: 0, oldestWait: '2小时', showDetails: 1, focusOptions: '全部待决|确认发布范围', backlogRows: '确认发布范围|2小时 · 负责人 · 待决定|无已核实下游' } }),
+    input: JSON.stringify({ use: 'workspace-decision-backlog', params: { waitingCount: 1, blockedCount: 0, oldestWait: '2小时', showDetails: 1, backlogRows: '确认发布范围|2小时 · 负责人 · 待决定|无已核实下游' } }),
     encoding: 'utf8',
     env: { ...process.env, ORCA_CHAT_SCRATCH_DIR: scratch }
   }).trim()
@@ -2385,22 +2361,26 @@ test('regression (R8): workspace-checkup splits Understanding into uRowsA and uR
   assert(zhAll.includes('预发布链路缺少一项基线快照') && zhAll.includes('旧分支需先核对提交历史'))
 })
 
-test('regression (R8): workspace-dependency-map decouples table, graph, and focus across missing, 1-tool linkless, table-only, graph-only, and linked states', () => {
+test('regression (R8): workspace-dependency-map decouples verified links and impact tables across missing, 1-tool linkless, links-only, and full states', () => {
   const src = load('basic:workspace-dependency-map')
 
-  // 1. Default missing state (0/0/0): no placeholder table, graph, or choice
+  // Removed positional/occluding Graph params must be rejected cleanly
+  for (const legacy of ['showFocus', 'focusLabel', 'focusOptions', 'showGraph', 'graphLabel', 'nodes', 'edges']) {
+    assert.throws(() => compile(src, {[legacy]: legacy.startsWith('show') ? 1 : 'x'}), new RegExp('Unknown parameter ' + legacy))
+  }
+
+  // 1. Default missing state (0/0): no placeholder links or impact table
   {
     const m = mountHtml(renderCompiled(compile(src, {}, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows.length, 3)
-    assert.equal(shows[0].hidden, true, 'Choice hidden by default')
-    assert.equal(shows[1].hidden, true, 'Graph hidden by default')
-    assert.equal(shows[2].hidden, true, 'Impact table hidden by default')
+    assert.equal(shows.length, 2)
+    assert.equal(shows[0].hidden, true, 'Links table hidden by default')
+    assert.equal(shows[1].hidden, true, 'Impact table hidden by default')
     const vis = visibleText(m)
-    assert(!vis.includes('Item A') && !vis.includes('Item B'))
+    assert(!vis.includes('Item A') && !vis.includes('Flow B'))
   }
 
-  // 2. Single observed tool with ZERO / UNKNOWN downstream links (showImpact=1, showGraph=0, showFocus=0)
+  // 2. Single observed tool with ZERO / UNKNOWN downstream links (showImpact=1, showLinks=0)
   {
     const m = mountHtml(renderCompiled(compile(src, {
       heading: 'Single linkless tool inventory',
@@ -2410,89 +2390,56 @@ test('regression (R8): workspace-dependency-map decouples table, graph, and focu
       impactRows: 'formatter-cli · 0 verified uses|No verified downstream callers, dynamic hooks unverified'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, 'Choice stays hidden when showFocus=0')
-    assert.equal(shows[1].hidden, true, 'Graph stays hidden when showGraph=0')
-    assert.equal(shows[2].hidden, false, 'Real inventory row MUST be visible when showImpact=1')
-    const headers = descendants(descendants(m).find(n => n.tag === 'thead')).filter(n => n.tag === 'th').map(h => h.textContent)
+    assert.equal(shows[0].hidden, true, 'Links table stays hidden when showLinks=0')
+    assert.equal(shows[1].hidden, false, 'Real inventory row MUST be visible when showImpact=1')
+    const headers = descendants(descendants(m).filter(n => n.tag === 'thead')[1]).filter(n => n.tag === 'th').map(h => h.textContent)
     assert.deepEqual(headers, ['Component & uses', 'If removed'])
     const vis = visibleText(m)
     assert(vis.includes('formatter-cli') && vis.includes('No verified downstream callers'))
-    assert(!vis.includes('Item A') && !vis.includes('Item B') && !vis.includes('→'), 'Zero placeholder nodes/edges allowed: ' + vis)
+    assert(!vis.includes('Item A') && !vis.includes('Flow B') && !vis.includes('→'), 'Zero placeholder paths allowed: ' + vis)
   }
 
-  // 3. Table + Focus WITHOUT graph (showImpact=1, showFocus=1, showGraph=0)
+  // 3. Links only (showLinks=1, showImpact=0)
   {
     const m = mountHtml(renderCompiled(compile(src, {
-      heading: 'Inventory with focus selector only',
+      heading: 'Verified links only',
       uniqueCount: 2,
       sharedCount: 0,
-      showFocus: 1,
-      focusOptions: 'All components|formatter-cli|lint-hook',
-      showImpact: 1,
-      impactRows: 'formatter-cli · 0 verified uses|Static links none;lint-hook · Unknown|Dynamic invocation unverified'
+      showLinks: 1,
+      linkRows: 'formatter-cli → build-step|Formats source (build config)'
     }, false, translateAst)))
     const shows = descendants(m).filter(n => n.className === 'show')
     assert.equal(shows[0].hidden, false)
-    assert.equal(shows[1].hidden, true, 'Graph must stay hidden')
-    assert.equal(shows[2].hidden, false)
-    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-    assert.equal(btns.length, 3)
-    assert.equal(btns[0].textContent, 'All components')
-    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
-    assert.equal(rows[0].classList.has('selected'), false)
-    btns[1].click()
-    assert.equal(rows[0].classList.has('selected'), true)
-    assert.equal(rows[1].classList.has('selected'), false)
-    btns[2].click()
-    assert.equal(rows[1].classList.has('selected'), true)
-    assert(!visibleText(m).includes('Item A') && !visibleText(m).includes('Item B'))
-  }
-
-  // 4. Graph only (showGraph=1, showImpact=0, showFocus=0) + disconnected 3-node graph (1 edge only)
-  {
-    const m = mountHtml(renderCompiled(compile(src, {
-      heading: 'Partial disconnected graph',
-      uniqueCount: 3,
-      sharedCount: 1,
-      showGraph: 1,
-      nodes: 'formatter-cli|build-step|standalone-audit',
-      edges: '1>2:Formats source'
-    }, false, translateAst)))
-    const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true)
-    assert.equal(shows[1].hidden, false)
-    assert.equal(shows[2].hidden, true, 'Impact table must stay hidden when showImpact=0')
+    assert.equal(shows[1].hidden, true, 'Impact table must stay hidden when showImpact=0')
     const vis = visibleText(m)
-    assert(vis.includes('formatter-cli') && vis.includes('standalone-audit') && vis.includes('Formats source'))
+    assert(vis.includes('formatter-cli → build-step') && vis.includes('Formats source'))
     assert(!vis.includes('Item A'))
   }
 
-  // 5. Verified linked map (showFocus=1, showGraph=1, showImpact=1) with index-0 All components
+  // 4. Verified linked map (showLinks=1, showImpact=1) with text-based search filter
   {
     const m = mountHtml(render(src, {
       heading: 'Linked dependency map',
       uniqueCount: 3,
       sharedCount: 1,
-      showFocus: 1,
-      focusOptions: 'All components|Schema checker|Build worker|Release gate',
-      showGraph: 1,
-      nodes: 'Schema checker|Build worker|Release gate',
-      edges: '1>2:Checks input;2>3:Builds bundle',
+      showLinks: 1,
+      linkRows: 'Schema checker → Build worker|Checks input;Build worker → Release gate|Builds bundle;Schema checker → Release gate|Direct skip-rank check',
       showImpact: 1,
       impactRows: 'Schema checker · 2 uses|Blocks build & release;Build worker · 1 use|Blocks release;Release gate · 0 uses|Final step'
     }))
-    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-    assert.equal(btns.length, 4)
-    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
-    btns[1].click()
-    assert.equal(rows[0].classList.has('selected'), true)
-    btns[0].click()
-    assert.equal(rows[0].classList.has('selected'), false)
+    const visibleSvgs = (function walkVis(n, out = []) {
+      if (n.hidden) return out
+      if (n.tag === 'svg' && n.attributes.role === 'img') out.push(n)
+      for (const c of n.children || []) walkVis(c, out)
+      return out
+    })(m)
+    assert.equal(visibleSvgs.length, 0, 'No occluding Graph SVG')
+    const vis = visibleText(m)
+    assert(vis.includes('Schema checker → Release gate') && vis.includes('Direct skip-rank check'))
   }
 
-  // 6. Invalid single-node or out-of-range graph edges are rejected cleanly by the compiler
-  assert.throws(() => compile(src, { heading: 'Solo node', showGraph: 1, nodes: 'Solo tool', edges: '1>1:Self' }), /Expected 2–12/)
-  assert.throws(() => compile(src, { heading: 'Out-of-range edge', showGraph: 1, nodes: 'Tool A|Tool B', edges: '1>99:Invalid target' }), /Use 1-based edges/)
+  // 5. Invalid column count in linkRows rejected cleanly
+  assert.throws(() => compile(src, { heading: 'Bad link row', showLinks: 1, linkRows: 'A|B|C' }), /Expected 2–2/)
 })
 
 test('regression (R8): workspace-automation-timeline covers all 27 measured/absent/unknown lane arrangements in EN and ZH', () => {
@@ -2667,15 +2614,17 @@ test('regression (R8): independent section flags across all mixed-evidence views
     assert(visibleText(chkOnly).includes('Confirm release tag exists') && chkShows[0].hidden === true && chkShows[1].hidden === false && !visibleText(chkOnly).includes('Candidate A'))
   }
 
-  // 6. workspace-decision-backlog: 3-column default header in EN and ZH
+  // 6. workspace-decision-backlog: 3-column default header in EN and ZH + legacy Graph/Choice params rejected
   {
     const src = load('basic:workspace-decision-backlog')
+    for (const legacy of ['showGraph', 'focusLabel', 'focusOptions', 'graphLabel', 'nodes', 'edges']) {
+      assert.throws(() => compile(src, {[legacy]: legacy === 'showGraph' ? 1 : 'x'}), new RegExp('Unknown parameter ' + legacy))
+    }
     const enM = mountHtml(renderCompiled(compile(src, {
       waitingCount: 1, blockedCount: 1, oldestWait: '2h', showDetails: 1,
-      focusOptions: 'All decisions|Approve patch',
       backlogRows: 'Approve patch|2h · Owner · Waiting|Deploy hotfix'
     }, false, translateAst)))
-    const enHeaders = descendants(descendants(enM).find(n => n.tag === 'thead')).filter(n => n.tag === 'th').map(h => h.textContent)
+    const enHeaders = descendants(descendants(enM).filter(n => n.tag === 'thead')[1]).filter(n => n.tag === 'th').map(h => h.textContent)
     assert.deepEqual(enHeaders, ['Decision', 'Wait & status', 'Unlocks'])
   }
 })
@@ -2683,7 +2632,7 @@ test('regression (R8): independent section flags across all mixed-evidence views
 test('systematic (R8): missing-one-input-at-a-time partial sweep across all 14 workspace views stays honest and leak-free', () => {
   const partialCases = [
     ['workspace-checkup', { heading: 'Partial checkup', confirmedCount: 2, unverifiedCount: -1, clearCount: 1, waitingCount: -1 }],
-    ['workspace-workflow-hierarchy', { heading: 'Partial hierarchy', showTopology: 1, topologyNodes: 'Owner|Worker', topologyEdges: '1>2:Assign' }],
+    ['workspace-workflow-hierarchy', { heading: 'Partial hierarchy', showTopology: 1, topologyRows: 'Owner → Worker|Assign (verified)' }],
     ['workspace-context-audit', { heading: 'Partial audit', loadedCount: 4, unverifiedCount: -1, conflictCount: -1, showSources: 1, sourceRows: 'Guide|Loaded' }],
     ['workspace-dependency-map', { heading: 'Partial deps', uniqueCount: 2, sharedCount: -1, showImpact: 1, impactRows: 'cli-tool · Unknown|Not checked' }],
     ['workspace-permission-map', { heading: 'Partial perms', grantedCount: 1, restrictedCount: -1, unverifiedCount: 2 }],
@@ -2694,7 +2643,7 @@ test('systematic (R8): missing-one-input-at-a-time partial sweep across all 14 w
     ['workspace-work-history', { heading: 'Partial history', buildHours: 4, verifyHours: 1, reviewHours: -1, reworkHours: 1 }],
     ['workspace-handoff-delays', { heading: 'Partial handoff', draftMin: 10, queueMin: -1, reviewMin: 5, confirmMin: -1 }],
     ['workspace-cost-usage', { heading: 'Partial cost', chargeValue: '12.50 USD', poolPct: -1, unpricedValue: '1 session' }],
-    ['workspace-decision-backlog', { heading: 'Partial backlog', waitingCount: -1, blockedCount: 2, oldestWait: 'Unknown', showDetails: 1, focusOptions: 'All decisions|Confirm policy', backlogRows: 'Confirm policy|Unknown · Owner · Waiting|2 tasks' }],
+    ['workspace-decision-backlog', { heading: 'Partial backlog', waitingCount: -1, blockedCount: 2, oldestWait: 'Unknown', showDetails: 1, backlogRows: 'Confirm policy|Unknown · Owner · Waiting|2 tasks' }],
     ['workspace-cleanup', { heading: 'Partial cleanup', uniqueDiskGb: 5, sharedDiskGb: -1, idleRamGb: -1, uncertainCount: 1, showCandidates: 1, candidateRows: 'tmp-build · 5 GB|Unused|Check logs' }]
   ]
   assert.equal(partialCases.length, 14)
@@ -2705,5 +2654,148 @@ test('systematic (R8): missing-one-input-at-a-time partial sweep across all 14 w
     assert(!/\bNaN\b/.test(vis) && !/\bundefined\b(?![\s,.;]*(?:and bars|shares))/.test(vis), `${id} rendered NaN/undefined: ${vis}`)
     assert(!vis.includes('Item A') && !vis.includes('Source A') && !vis.includes('Candidate A') && !vis.includes('Actor A'), `${id} leaked placeholder: ${vis}`)
     assert(vis.includes('Unknown') || id === 'workspace-workflow-hierarchy', `${id} must mark omitted metrics Unknown: ${vis}`)
+  }
+})
+
+test('regression (R9): dependency-map, decision-backlog, and workflow-hierarchy preserve exact Source -> Target endpoints with zero edge occlusion and zero positional highlight mismatch', () => {
+  const samples = loadDocumentedSamples()
+
+  // 1. Documented dependency-map sample explicitly preserves Team rules -> Release flow and Validator -> Release flow with ZERO false Nightly report -> Release flow path and ZERO Graph SVGs
+  {
+    const m = mountHtml(render(load('basic:workspace-dependency-map'), samples['workspace-dependency-map'].params))
+    assert.equal(descendants(m).filter(n => n.tag === 'svg' && n.attributes.role === 'img').length, 0)
+    const vis = visibleText(m)
+    assert(vis.includes('Team rules → Release flow') && vis.includes('Approval gate (workspace guide)'))
+    assert(vis.includes('Validator → Release flow') && vis.includes('Pre-release check (release gate)'))
+    assert(!vis.includes('Nightly report → Release flow'), 'Must never attribute Team rules edge to Nightly report')
+  }
+
+  // 2. Permuted Build-first vs Deploy-first + extra linkless row + duplicate labels in dependency-map: text filter matches ONLY intended rows and clearing restores all
+  {
+    const m = mountHtml(renderCompiled(compile(load('basic:workspace-dependency-map'), {
+      heading: 'Permuted dependency order + linkless item',
+      uniqueCount: 3, sharedCount: 1, impactedCount: 2,
+      showLinks: 1,
+      linkRows: 'Deploy → Prod (us-east)|Release push (deploy spec);Build → Deploy|Artifact handoff (CI);Validator (A) → Deploy|Schema check;Validator (B) → Deploy|Policy check',
+      showImpact: 1,
+      impactRows: 'Build · 1 use|Stops Deploy;Deploy · 1 use|Stops Prod;Lint (linkless) · 0 verified uses|No verified links;Validator (A) · 1 use|Skips schema;Validator (B) · 1 use|Skips policy'
+    }, false, translateAst)))
+    assert.equal(descendants(m).filter(n => n.classList.has('selected')).length, 0, 'No unsafe positional .selected state')
+    const [linkFilter, impactFilter] = descendants(m).filter(n => n.tag === 'input' && n.type === 'search')
+    const [linkBody, impactBody] = descendants(m).filter(n => n.tag === 'tbody')
+
+    // Filtering Build in links shows ONLY Build -> Deploy; filtering Build in impact shows ONLY Build row
+    linkFilter.value = 'Build'
+    linkFilter.oninput()
+    const visibleLinks = linkBody.children.filter(r => !r.hidden).map(r => allText(r))
+    assert.equal(visibleLinks.length, 1)
+    assert(visibleLinks[0].includes('Build → Deploy'))
+
+    impactFilter.value = 'Build'
+    impactFilter.oninput()
+    const visibleImpacts = impactBody.children.filter(r => !r.hidden).map(r => allText(r))
+    assert.equal(visibleImpacts.length, 1)
+    assert(visibleImpacts[0].includes('Build · 1 use') && !visibleImpacts[0].includes('Deploy · 1 use'))
+
+    // Filtering linkless item in impact finds ONLY Lint; filtering in links finds 0 rows without mis-highlighting Deploy
+    impactFilter.value = 'Lint'
+    impactFilter.oninput()
+    assert.equal(impactBody.children.filter(r => !r.hidden).length, 1)
+    linkFilter.value = 'Lint'
+    linkFilter.oninput()
+    assert.equal(linkBody.children.filter(r => !r.hidden).length, 0)
+
+    // Duplicate-prefix disambiguation: Validator (A) vs Validator (B)
+    impactFilter.value = 'Validator (B)'
+    impactFilter.oninput()
+    const valB = impactBody.children.filter(r => !r.hidden).map(r => allText(r))
+    assert.equal(valB.length, 1)
+    assert(valB[0].includes('Validator (B)') && !valB[0].includes('Validator (A)'))
+
+    // Clearing filter returns to All rows
+    linkFilter.value = ''; linkFilter.oninput()
+    impactFilter.value = ''; impactFilter.oninput()
+    assert.equal(linkBody.children.filter(r => !r.hidden).length, 4)
+    assert.equal(impactBody.children.filter(r => !r.hidden).length, 5)
+  }
+
+  // 3. Permuted decision-backlog (Approve scope first in table, Approve notice first in links + linkless decision) + compact badge & no Graph min-width expansion
+  {
+    const m = mountHtml(renderCompiled(compile(load('basic:workspace-decision-backlog'), {
+      heading: 'Permuted backlog + linkless decision',
+      waitingCount: 3, blockedCount: 2, oldestWait: '1d',
+      showLinks: 1,
+      linkRows: 'Approve notice → Send notice|Allows send;Approve scope → Approve notice|Scope before notice;Approve scope → Send notice|Direct skip-rank gate',
+      showDetails: 1,
+      backlogRows: 'Approve scope|1d · Owner · Waiting|Approve notice, Send notice;Approve notice|2h · Owner · Waiting|Send notice;Confirm retention|4h · Owner · Waiting|None verified'
+    }, false, translateAst)))
+    assert.equal(descendants(m).filter(n => n.tag === 'svg' && n.attributes.role === 'img').length, 0, 'No wide/occluding Graph SVG')
+    assert(visibleText(m).includes('Unlocks (1x): 2'))
+    const [linkFilter, detailFilter] = descendants(m).filter(n => n.tag === 'input' && n.type === 'search')
+    const [linkBody, detailBody] = descendants(m).filter(n => n.tag === 'tbody')
+    linkFilter.value = 'Approve scope'
+    linkFilter.oninput()
+    assert.equal(linkBody.children.filter(r => !r.hidden).length, 2)
+    detailFilter.value = 'Confirm retention'
+    detailFilter.oninput()
+    const retRows = detailBody.children.filter(r => !r.hidden).map(r => allText(r))
+    assert.equal(retRows.length, 1)
+    assert(retRows[0].includes('Confirm retention'))
+    linkFilter.value = ''; linkFilter.oninput()
+    detailFilter.value = ''; detailFilter.oninput()
+    assert.equal(linkBody.children.filter(r => !r.hidden).length, 3)
+    assert.equal(detailBody.children.filter(r => !r.hidden).length, 3)
+  }
+})
+
+test('regression (R9): automation timeline renders accessible HH:MM text windows and durations in timeline-only mode (showSchedule=0) in EN and ZH', () => {
+  const src = load('basic:workspace-automation-timeline')
+
+  // 1. Daytime 3-job timeline-only (showSchedule=0) in EN and ZH
+  {
+    const params = {
+      heading: 'Timeline-only accessible windows',
+      jobALabel: 'Repo index', jobAStart: 1, jobADur: 2,
+      jobBLabel: 'Dep audit', jobBStart: 2, jobBDur: 2,
+      jobCLabel: 'Snap sync', jobCStart: 5, jobCDur: 1,
+      showSchedule: 0
+    }
+    const enVis = visibleText(mountHtml(renderCompiled(compile(src, params, false, translateAst))))
+    assert(enVis.includes('Repo index: 01:00–03:00 (2 h)'), 'EN missing Job A text window: ' + enVis)
+    assert(enVis.includes('Dep audit: 02:00–04:00 (2 h)'), 'EN missing Job B text window: ' + enVis)
+    assert(enVis.includes('Snap sync: 05:00–06:00 (1 h)'), 'EN missing Job C text window: ' + enVis)
+
+    const zhVis = visibleText(mountHtml(render(src, params)))
+    assert(zhVis.includes('Repo index: 01:00–03:00 (2 小时)'), 'ZH missing Job A text window: ' + zhVis)
+    assert(zhVis.includes('Dep audit: 02:00–04:00 (2 小时)'), 'ZH missing Job B text window: ' + zhVis)
+    assert(zhVis.includes('Snap sync: 05:00–06:00 (1 小时)'), 'ZH missing Job C text window: ' + zhVis)
+  }
+
+  // 2. Overnight wrap, exact 24:00 end, 0h measured idle, fractional minutes, and 1-second precision
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Boundary timing windows',
+      jobALabel: 'Overnight', jobAStart: 23, jobADur: 2,
+      jobBLabel: 'ExactEnd', jobBStart: 23, jobBDur: 1,
+      jobCLabel: 'IdleZero', jobCStart: 6, jobCDur: 0,
+      showSchedule: 0
+    }, false, translateAst)))
+    const vis = visibleText(m)
+    assert(vis.includes('Overnight: 23:00–01:00 (2 h)'), 'Overnight window wrong: ' + vis)
+    assert(vis.includes('ExactEnd: 23:00–24:00 (1 h)'), 'Exact 24:00 end wrong: ' + vis)
+    assert(vis.includes('IdleZero: 06:00–06:00 (0 h)'), '0h idle window wrong: ' + vis)
+  }
+  {
+    const m = mountHtml(renderCompiled(compile(src, {
+      heading: 'Sub-minute and 1s precision windows',
+      jobALabel: 'OneSecWrap', jobAStart: 23, jobADur: 1 + 1 / 3600,
+      jobBLabel: 'TinyDur', jobBStart: 6.1, jobBDur: 1 / 3600,
+      jobCLabel: 'AbsentSlot', jobCStart: -2, jobCDur: -2,
+      showSchedule: 0
+    }, false, translateAst)))
+    const vis = visibleText(m)
+    assert(vis.includes('OneSecWrap: 23:00–00:00:01 (1 h)'), '1s wrap window wrong: ' + vis)
+    assert(vis.includes('TinyDur: 06:06–06:06:01 (<0.01 h)'), 'Tiny 1s duration wrong: ' + vis)
+    assert(vis.includes('AbsentSlot: Absent'), 'Absent slot wrong: ' + vis)
   }
 })

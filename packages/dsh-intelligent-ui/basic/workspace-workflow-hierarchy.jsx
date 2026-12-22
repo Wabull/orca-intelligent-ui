@@ -1,13 +1,13 @@
 <UI title={heading}>
   <Param name="heading" value="协作层级与交接"/>
   <Param name="gapBadge" value="状态未知"/>
-  <Param name="noLinksNote" value="未提供已核实的汇报或审批链接回执，因此不绘制组织结构图，也不按顺序、名称或邻接关系推断上下级。"/>
+  <Param name="noLinksNote" value="未提供已核实的汇报或审批链接回执，因此不列出汇报与审批路径，也不按顺序、名称或邻接关系推断上下级。"/>
   <Param name="showTopology" value={0}/>
-  <Param name="topologyLabel" value="已核实汇报、委派与审批关系图（仅绘制有证据的边）"/>
-  <Param name="topologyNodes" value="未提供角色 A|未提供角色 B"/>
-  <Param name="topologyEdges" value="1>2:未知"/>
+  <Param name="topologyLabel" value="已核实汇报、委派与审批路径（仅列有证据的有向链接）"/>
+  <Param name="topologyColumns" value="发起方 → 接收方|关系与证据"/>
+  <Param name="topologyRows" value="未提供角色 A → 未提供角色 B|未知"/>
   <Param name="showRoles" value={0}/>
-  <Param name="rolesLabel" value="已观测角色与关系证据（无核实链接时不绘制组织图）"/>
+  <Param name="rolesLabel" value="已观测角色与关系证据（无核实链接时不推断组织层级）"/>
   <Param name="roleColumns" value="角色|职责范围|关系证据"/>
   <Param name="roleRows" value="未提供角色|未知|未提供关系回执"/>
   <Param name="showLanes" value={0}/>
@@ -30,7 +30,7 @@
     <Badge color={2}>{gapBadge}</Badge>
   </Row>
   <Show when={showTopology>0}>
-    <Graph label={topologyLabel} nodes={topologyNodes} edges={topologyEdges}/>
+    <Table label={topologyLabel} columns={topologyColumns} rows={topologyRows} filter/>
   </Show>
   <Show when={showRoles>0}>
     <Table label={rolesLabel} columns={roleColumns} rows={roleRows}/>

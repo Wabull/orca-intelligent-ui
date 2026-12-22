@@ -63,7 +63,7 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 - Convert every charted bar (`jobAStart`/`jobADur`, `jobBStart`/`jobBDur`, `jobCStart`/`jobCDur`) into one shared 24-hour base time zone before checking overlaps.
 - Read-only last-run logs and next scheduled timestamps; mark missing logs as **Unknown**.
 
-**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Each of the three lane slots supports three explicit states: **measured** (`0 <= start <= 24`, `0 <= dur <= 24`, including measured `dur: 0` idle), **known absent / empty slot** (`start: -2`, labeled `absentText`, never counted as `Unknown`), and **unknown / unmeasured** (`start: -1` or out-of-range, labeled `missingText`). Whenever fewer than all three lanes are measured — **including when zero durations are measured** — per-slot status badges explicitly display every slot's name and state (`Job A: Absent`, `Job B: Unknown`, etc.) so mixed absent/unknown arrangements such as `[-2, -1, -1]` and `[-1, -2, -1]` remain distinct. Only measured lanes draw an idle background track and bars; every measured start and duration normalizes to **1-second integer precision** on a circular 24-hour clock (`86,400 s`) and compares as half-open `[start, end)` intervals with **exclusive ends**, using those exact normalized seconds for chart geometry, badge status, and explanation alike. The top badge names the actual measured lane count (`Measured lanes N: ...`) alongside `K / 3 Unknown` only when unknown lanes exist, so a 2-job schedule with an explicitly absent 3rd slot (`-2`) reports `Measured lanes 2: No overlap` with no unknown badge, while 2 colliding jobs + 1 unknown lane reports `Measured lanes 2: 1 h overlap` and `1 / 3 Unknown`. Adjacent schedules such as `6.1` for `0.2 h` beside `6.3` for `0.5 h` touch cleanly with `0` overlap, while genuine short overlaps `>= 1 s` (including `15 s` or `1 s` across midnight) stay distinct (`<0.01 h overlap`). If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the charted overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
+**Computed vs caller fields**: All lane timings default to `-1` (`Unknown`). Each of the three lane slots supports three explicit states: **measured** (`0 <= start <= 24`, `0 <= dur <= 24`, including measured `dur: 0` idle), **known absent / empty slot** (`start: -2`, labeled `absentText`, never counted as `Unknown`), and **unknown / unmeasured** (`start: -1` or out-of-range, labeled `missingText`). For every lane — including timeline-only mode (`showSchedule: 0`) and zero-measured schedules — per-slot status badges explicitly display each measured job's formatted window and duration (`Job A: 01:00–03:00 (2 h)`) alongside every absent (`Job B: Absent`) and unknown (`Job C: Unknown`) slot so text-only readers and mixed absent/unknown arrangements such as `[-2, -1, -1]` and `[-1, -2, -1]` stay explicit and distinct. Only measured lanes draw an idle background track and bars; every measured start and duration normalizes to **1-second integer precision** on a circular 24-hour clock (`86,400 s`) and compares as half-open `[start, end)` intervals with **exclusive ends**, using those exact normalized seconds for chart geometry, badge status, and explanation alike. The top badge names the actual measured lane count (`Measured lanes N: ...`) alongside `K / 3 Unknown` only when unknown lanes exist, so a 2-job schedule with an explicitly absent 3rd slot (`-2`) reports `Measured lanes 2: No overlap` with no unknown badge, while 2 colliding jobs + 1 unknown lane reports `Measured lanes 2: 1 h overlap` and `1 / 3 Unknown`. Adjacent schedules such as `6.1` for `0.2 h` beside `6.3` for `0.5 h` touch cleanly with `0` overlap, while genuine short overlaps `>= 1 s` (including `15 s` or `1 s` across midnight) stay distinct (`<0.01 h overlap`). If `scheduleRows` contains additional jobs beyond the three charted lanes, those extra rows are outside the charted overlap calculation. The schedule table stays hidden until `showSchedule: 1` is passed.
 
 **Isolated labeled example (fictional data)**
 
@@ -244,9 +244,9 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
 
 **Authorized read-only inputs**
 - Authorized waiting-on-owner items, wait ages, decision owners (distinct from drafting leads), and verified **unique** downstream dependent tasks (do not double-count a task blocked by two decisions).
-- Local selection highlights the chosen decision's **node and table row** only; it never grants approval or mutates tasks.
+- Both tables support local text filtering by decision or task name and never grant approval or mutate tasks.
 
-**Computed vs caller fields**: `waitingCount` and `blockedCount` default to `-1` (`Unknown`), `oldestWait` defaults to `Unknown`, and `showDetails` (backlog table) and `showGraph` (verified unlock graph) default independently to `0` (hidden). Include an `"All decisions"` option first in `focusOptions` (index `0`, no single row highlighted) so 1-decision queues need only `"All decisions|<Decision>"` with zero filler decisions — and when a decision has zero or unknown verified downstream links, set `showDetails: 1` with `showGraph: 0` so the real decision row and selector work cleanly with no placeholder graph. When `waitingCount: 0`, `<Choice>`, `<Graph>`, and `<Table>` stay hidden and `emptyNote` and `clearBadge` render with zero placeholder rows; when `showDetails: 1` (and optionally `showGraph: 1`) with `waitingCount !== 0`, selecting a decision highlights its table row (and graph node when shown) locally.
+**Computed vs caller fields**: `waitingCount` and `blockedCount` default to `-1` (`Unknown`), `oldestWait` defaults to `Unknown`, and `showLinks` (verified `Decision → Task` unlock paths table) and `showDetails` (waiting decision backlog table) default independently to `0` (hidden). Listing verified unlock paths as explicit `Decision → Task|Unlock condition` rows guarantees zero edge occlusion, keeps narrow 360px phone exports compact, and eliminates positional coupling between decision rows and downstream links. When a decision has zero or unknown verified downstream links, set `showDetails: 1` with `showLinks: 0` so the real decision row displays cleanly with no placeholder paths. When `waitingCount: 0`, both tables stay hidden and `emptyNote` and `clearBadge` render with zero placeholder rows.
 
 **Isolated labeled example (fictional data)**
 
@@ -255,8 +255,8 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
   "use": "workspace-decision-backlog",
   "params": {
     "heading": "Sample · Decision backlog",
-    "waitingSuffix": " waiting on owner",
-    "unlockPrefix": "Unlocks unique tasks: ",
+    "waitingSuffix": " waiting",
+    "unlockPrefix": "Unlocks (1x): ",
     "clearBadge": "No waiting decisions",
     "missingText": "Unknown",
     "waitingLabel": "Waiting decisions",
@@ -265,19 +265,17 @@ All templates default to neutral **Unknown** values (`-1` for unmeasured numeric
     "blockedCount": 4,
     "oldestLabel": "Oldest wait",
     "oldestWait": "2d 4h",
+    "showLinks": 1,
+    "linksLabel": "Verified unlock paths (Decision → Task; shared tasks counted once)",
+    "linkColumns": "Decision → Task|Unlock condition",
+    "linkRows": "Approve scope → Merge candidate|Unlocks merge;Approve scope → Update docs|Unlocks docs;Approve scope → Send notice|Scope before notice;Approve notice → Send notice|Allows send;Pick archive policy → Prune snapshots|Unlocks archive",
     "showDetails": 1,
-    "showGraph": 1,
-    "focusLabel": "Highlight decision row and graph (if shown)",
-    "focusOptions": "All decisions|Approve scope|Approve notice|Pick archive policy",
-    "graphLabel": "Arrows run from each waiting decision to downstream tasks (shared tasks counted once)",
-    "nodes": "Approve scope|Approve notice|Pick archive policy|Merge candidate|Update docs|Send notice|Prune snapshots",
-    "edges": "1>4:Unlocks merge;1>5:Unlocks docs;2>6:Allows send;3>7:Unlocks archive;1>6:Scope before notice",
-    "emptyNote": "No decisions are currently waiting on the owner. When waiting items exist, their backlog and unlock graph appear here.",
     "backlogLabel": "Waiting decisions and downstream impact",
     "backlogColumns": "Decision|Wait & status|Unlocks",
     "backlogRows": "Approve scope|2d 4h · Owner · Waiting|Merge, docs, notice;Approve notice|1d 1h · Owner · Blocked on scope|Send notice;Pick archive policy|6h · Owner · Waiting|Prune snapshots",
+    "emptyNote": "No decisions are currently waiting on the owner. When waiting items exist, their backlog and verified unlock paths appear here.",
     "noteFold": "Expand: Deduplication and approval boundary",
-    "noteBody": "Blocked tasks are deduplicated (a task blocked by multiple decisions is counted once); the unlock graph appears only when verified links exist. Selecting an option only highlights its row and drawn node locally and never approves or updates tasks."
+    "noteBody": "Blocked tasks are deduplicated (a task blocked by multiple decisions is counted once); verified unlock paths appear only when backed by evidence. Filtering searches each table locally by text without positional coupling and never approves or updates tasks."
   }
 }
 ```

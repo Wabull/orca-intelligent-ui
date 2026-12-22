@@ -41,14 +41,38 @@
   <Let name="aD" value={hasA?min(86400,max(0,round(jobADur*3600))):0}/>
   <Let name="a1" value={min(aD,86400-aS)}/>
   <Let name="a2" value={max(0,aD-a1)}/>
+  <Let name="aEnd" value={(aS+aD)%86400}/>
+  <Let name="aSH" value={floor(aS/3600)}/>
+  <Let name="aSM" value={floor((aS%3600)/60)}/>
+  <Let name="aSS" value={aS%60}/>
+  <Let name="aEH" value={aS+aD===86400&&aD>0?24:floor(aEnd/3600)}/>
+  <Let name="aEM" value={aS+aD===86400&&aD>0?0:floor((aEnd%3600)/60)}/>
+  <Let name="aES" value={aS+aD===86400&&aD>0?0:aEnd%60}/>
+  <Let name="aDurR" value={round(100*aD/3600)/100}/>
   <Let name="bS" value={hasB?round(jobBStart*3600)%86400:0}/>
   <Let name="bD" value={hasB?min(86400,max(0,round(jobBDur*3600))):0}/>
   <Let name="b1" value={min(bD,86400-bS)}/>
   <Let name="b2" value={max(0,bD-b1)}/>
+  <Let name="bEnd" value={(bS+bD)%86400}/>
+  <Let name="bSH" value={floor(bS/3600)}/>
+  <Let name="bSM" value={floor((bS%3600)/60)}/>
+  <Let name="bSS" value={bS%60}/>
+  <Let name="bEH" value={bS+bD===86400&&bD>0?24:floor(bEnd/3600)}/>
+  <Let name="bEM" value={bS+bD===86400&&bD>0?0:floor((bEnd%3600)/60)}/>
+  <Let name="bES" value={bS+bD===86400&&bD>0?0:bEnd%60}/>
+  <Let name="bDurR" value={round(100*bD/3600)/100}/>
   <Let name="cS" value={hasC?round(jobCStart*3600)%86400:0}/>
   <Let name="cD" value={hasC?min(86400,max(0,round(jobCDur*3600))):0}/>
   <Let name="c1" value={min(cD,86400-cS)}/>
   <Let name="c2" value={max(0,cD-c1)}/>
+  <Let name="cEnd" value={(cS+cD)%86400}/>
+  <Let name="cSH" value={floor(cS/3600)}/>
+  <Let name="cSM" value={floor((cS%3600)/60)}/>
+  <Let name="cSS" value={cS%60}/>
+  <Let name="cEH" value={cS+cD===86400&&cD>0?24:floor(cEnd/3600)}/>
+  <Let name="cEM" value={cS+cD===86400&&cD>0?0:floor((cEnd%3600)/60)}/>
+  <Let name="cES" value={cS+cD===86400&&cD>0?0:cEnd%60}/>
+  <Let name="cDurR" value={round(100*cD/3600)/100}/>
   <Let name="ovAB" value={hasA&&hasB?max(0,min(aS+a1,bS+b1)-max(aS,bS))+max(0,min(aS+a1,b2)-aS)+max(0,min(a2,bS+b1)-bS)+min(a2,b2):0}/>
   <Let name="ovAC" value={hasA&&hasC?max(0,min(aS+a1,cS+c1)-max(aS,cS))+max(0,min(aS+a1,c2)-aS)+max(0,min(a2,cS+c1)-cS)+min(a2,c2):0}/>
   <Let name="ovBC" value={hasB&&hasC?max(0,min(bS+b1,cS+c1)-max(bS,cS))+max(0,min(bS+b1,c2)-bS)+max(0,min(b2,cS+c1)-cS)+min(b2,c2):0}/>
@@ -64,22 +88,21 @@
       <Badge color={4}>{unknownLanes+" / 3 "+missingText}</Badge>
     </Show>
   </Row>
-  <Show when={allLanes>0}>
-    <Legend>
-      <Key color={1} label={jobALabel}/>
-      <Key color={2} label={jobBLabel}/>
-      <Key color={3} label={jobCLabel}/>
-      <Key mark="empty" label={kIdle}/>
-    </Legend>
-  </Show>
-  <Show when={allLanes===0}>
+  <Stack>
     <Row>
-      <Badge color={hasA?1:(isAbsA?5:4)}>{hasA?jobALabel:(isAbsA?jobALabel+": "+absentText:jobALabel+": "+missingText)}</Badge>
-      <Badge color={hasB?2:(isAbsB?5:4)}>{hasB?jobBLabel:(isAbsB?jobBLabel+": "+absentText:jobBLabel+": "+missingText)}</Badge>
-      <Badge color={hasC?3:(isAbsC?5:4)}>{hasC?jobCLabel:(isAbsC?jobCLabel+": "+absentText:jobCLabel+": "+missingText)}</Badge>
+      <Badge color={hasA?1:(isAbsA?5:4)}>1</Badge>
+      <Stack><Text>{hasA?jobALabel+": "+(aSH<10?"0":"")+aSH+":"+(aSM<10?"0":"")+aSM+(aSS>0?(":"+(aSS<10?"0":"")+aSS):"")+"–"+(aEH<10?"0":"")+aEH+":"+(aEM<10?"0":"")+aEM+(aES>0?(":"+(aES<10?"0":"")+aES):"")+" ("+(aD>0&&aDurR===0?"<0.01":aDurR)+hourUnit+")":(isAbsA?jobALabel+": "+absentText:jobALabel+": "+missingText)}</Text></Stack>
     </Row>
-  </Show>
-  <Show when={anyLane>0&&allLanes===0}>
+    <Row>
+      <Badge color={hasB?2:(isAbsB?5:4)}>2</Badge>
+      <Stack><Text>{hasB?jobBLabel+": "+(bSH<10?"0":"")+bSH+":"+(bSM<10?"0":"")+bSM+(bSS>0?(":"+(bSS<10?"0":"")+bSS):"")+"–"+(bEH<10?"0":"")+bEH+":"+(bEM<10?"0":"")+bEM+(bES>0?(":"+(bES<10?"0":"")+bES):"")+" ("+(bD>0&&bDurR===0?"<0.01":bDurR)+hourUnit+")":(isAbsB?jobBLabel+": "+absentText:jobBLabel+": "+missingText)}</Text></Stack>
+    </Row>
+    <Row>
+      <Badge color={hasC?3:(isAbsC?5:4)}>3</Badge>
+      <Stack><Text>{hasC?jobCLabel+": "+(cSH<10?"0":"")+cSH+":"+(cSM<10?"0":"")+cSM+(cSS>0?(":"+(cSS<10?"0":"")+cSS):"")+"–"+(cEH<10?"0":"")+cEH+":"+(cEM<10?"0":"")+cEM+(cES>0?(":"+(cES<10?"0":"")+cES):"")+" ("+(cD>0&&cDurR===0?"<0.01":cDurR)+hourUnit+")":(isAbsC?jobCLabel+": "+absentText:jobCLabel+": "+missingText)}</Text></Stack>
+    </Row>
+  </Stack>
+  <Show when={anyLane>0}>
     <Legend>
       <Key mark="empty" label={kIdle}/>
     </Legend>
