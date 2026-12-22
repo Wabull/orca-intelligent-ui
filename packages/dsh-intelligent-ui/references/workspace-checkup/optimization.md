@@ -148,9 +148,9 @@ All examples below use **fictional sample data**. Replace parameters with author
 
 **Authorized read-only inputs**
 - Authorized handoff timestamps: work start, handoff/request sent, recipient pickup, feedback returned, and owner confirmation.
-- Separate active **Drafting effort**, **Queue wait (to pickup)**, **Active review**, and **Confirmation**; mark missing receipts as **Unknown**.
+- Separate active **Drafting effort**, **Queue wait (to pickup)**, **Active review**, and **Confirmation**; pass `-1` for any pending or missing-receipt phase so it renders explicitly as **Unknown** without implying a duration, queue share, or end-to-end total.
 
-**Computed vs caller fields**: End-to-end total (`rawTotal`), queue-wait share (`waitPct`), both top badges, stacked bar segment widths, and the summary ratio note update automatically from `draftMin`, `queueMin`, `reviewMin`, and `confirmMin`. Callers supply `eventRows`, `seqNodes`, `seqEdges`, and `takeaway` (state any speedup assumption explicitly if citing savings).
+**Computed vs caller fields**: When all four durations (`draftMin`, `queueMin`, `reviewMin`, `confirmMin`) are `>= 0`, end-to-end total (`rawTotal`), queue-wait share (`waitPct`), top badges, stacked bar segment widths, and the summary ratio note update automatically. Whenever any phase is `-1` (pending or missing receipt), that phase renders as `missingText`, the stacked bar and ratio note are hidden in favor of `pendingBadge`, `{missingCount} / 4 {missingText}`, and `pendingNote`, and no elapsed total or queue share is implied. Callers supply `eventRows`, `seqNodes`, `seqEdges`, and `takeaway` (state any speedup assumption explicitly if citing savings).
 
 **Fictional sample call**
 
@@ -161,18 +161,21 @@ All examples below use **fictional sample data**. Replace parameters with author
     "heading": "Handoff delays",
     "waitSuffix": " queue wait",
     "totalSuffix": " end-to-end",
+    "pendingBadge": "Handoff pending · Total unknown",
+    "missingText": "Unknown",
     "draftMin": 8,
     "queueMin": 190,
     "reviewMin": 12,
     "confirmMin": 6,
     "meterLabel": "End-to-end split: drafting effort, queue wait (to pickup), active review and confirmation",
+    "pendingNote": "End-to-end total and queue share remain unknown while any phase is pending or missing a receipt; known and unknown phases are listed below.",
     "kDraft": "Drafting effort",
     "kQueue": "Queue wait (to pickup)",
     "kReview": "Active review",
     "kConfirm": "Confirmation",
     "eventsLabel": "Handoff timestamps",
-    "eventColumns": "Time|Event|Actor|Stage",
-    "eventRows": "09:00|Draft started|Author agent|Drafting;09:08|Review requested|Author agent|Queued;12:18|Reviewer took ownership|Reviewer agent|Picked up (wait ended);12:30|Feedback returned|Reviewer agent|Active review done;12:36|Owner confirmed|Owner|Confirmed",
+    "eventColumns": "Time & stage|Event & actor",
+    "eventRows": "09:00 · Drafting|Draft started · Author agent;09:08 · Queued|Review requested · Author agent;12:18 · Picked up (wait ended)|Reviewer took ownership · Reviewer agent;12:30 · Active review done|Feedback returned · Reviewer agent;12:36 · Confirmed|Owner confirmed · Owner",
     "stallRow": 3,
     "seqFold": "Expand: Handoff message sequence",
     "seqLabel": "Handoff request and receipt flow",

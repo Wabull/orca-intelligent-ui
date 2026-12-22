@@ -198,7 +198,7 @@ All examples below use **fictional sample data**. Replace parameters with author
 - Build checksums/logs, automated test results, deployment/version readbacks, and real user/device confirmation records inside the authorized task scope.
 - Never treat build, merge, or deploy alone as real user confirmation.
 
-**Computed vs caller fields**: The top progress badge (`{verifiedSteps} / 4`), gap-vs-complete badge, `<Band>` percentage bar, and `<Steps>` checkmarks all update automatically from numeric `verifiedSteps` (0–4). Callers supply stage descriptions, `evidenceRows`, and `takeaway`.
+**Computed vs caller fields**: Supply each stage's verification status independently with `stage1Verified`–`stage4Verified` (`1` = verified, `0` = missing/unverified). Each stage badge (`verifiedTag` vs `unverifiedTag`), the aggregate count (`verifiedSteps = s1 + s2 + s3 + s4`), top progress/gap badges, and `<Band>` percentage derive automatically from those four per-stage flags so a missing intermediate receipt never checks off the wrong stage. Callers supply stage descriptions, `evidenceRows`, `gapRow` (`0` when no gap), and `takeaway`.
 
 **Fictional sample call**
 
@@ -210,12 +210,17 @@ All examples below use **fictional sample data**. Replace parameters with author
     "gapBadge": "Live user proof missing",
     "completeBadge": "All 4 stages verified",
     "verifiedSuffix": " verified",
-    "verifiedSteps": 3,
+    "verifiedTag": "✓ Verified",
+    "unverifiedTag": "Unverified",
     "progressLabel": "Verified stages",
     "stage1": "Built · Candidate digest verified",
+    "stage1Verified": 1,
     "stage2": "Tests pass · Automated unit and regression checks green",
+    "stage2Verified": 1,
     "stage3": "Deployed · Target environment version confirmed",
+    "stage3Verified": 1,
     "stage4": "User confirmation · Exported file not yet opened on phone",
+    "stage4Verified": 0,
     "evidenceLabel": "Promised outcome and evidence per stage",
     "evidenceColumns": "Stage|Evidence|Verdict",
     "evidenceRows": "Build|Log & checksum OK|Verified;Tests|Suite passed|Verified;Deploy|Health & version OK|Verified;User|No phone test yet|Missing",
@@ -238,9 +243,10 @@ All examples below use **fictional sample data**. Replace parameters with author
 **Authorized read-only inputs**
 - Metadata snapshots from the last verified good run and the current run across **Model**, **Instructions**, **Tools**, **Permissions**, and **Input**.
 - Put **only verified dimensions** (both snapshots present) in `comparisonRows`; put any dimension missing a snapshot in `missingRows` with `missingCount > 0` so it renders in a dedicated **Unknown** table and is never classified as `Same` or `Different`.
+- When **no dimension** has both snapshots (entirely unknown baseline), pass `changedCount: 0`, `unchangedCount: 0`, and `missingCount` equal to the missing dimensions (with `missingRows` listing every unknown dimension); omit `comparisonRows` — the view hides `<Comparison>` automatically and shows `noBaselineBadge` and `noVerifiedNote` with zero filler rows.
 - Present differences without inferring root cause; recommend the smallest read-only isolating check first.
 
-**Computed vs caller fields**: `checkedCount` is computed automatically as `changedCount + unchangedCount + missingCount`; the top diff and unknown badges update from `changedCount` and `missingCount`, `<Comparison>` computes `Changed X / Y` strictly from verified rows in `comparisonRows`, and the unknown-snapshot table appears automatically whenever `missingCount > 0`.
+**Computed vs caller fields**: `verifiedCount = changedCount + unchangedCount` and `checkedCount = verifiedCount + missingCount` are computed automatically; when `verifiedCount > 0`, `<Comparison>` renders verified rows and computes `Changed X / Y`, and when `verifiedCount === 0`, `<Comparison>` is hidden in favor of `noBaselineBadge` and `noVerifiedNote`. The unknown-snapshot table appears automatically whenever `missingCount > 0`.
 
 **Fictional sample call**
 
@@ -250,6 +256,7 @@ All examples below use **fictional sample data**. Replace parameters with author
   "params": {
     "heading": "Last good run diff",
     "diffSuffix": " diffs · Cause uninferred",
+    "noBaselineBadge": "No verified baseline · All unknown",
     "missingSuffix": " unknown snapshots",
     "runPairNote": "Compare the last good run and current run; missing snapshots stay unknown",
     "checkedLabel": "Dimensions checked",
@@ -262,6 +269,7 @@ All examples below use **fictional sample data**. Replace parameters with author
     "comparisonLabel": "Verified dimensions (both snapshots present)",
     "comparisonColumns": "Dimension|Last good run|Current run",
     "comparisonRows": "Model|Same model and effort|Same model and effort;Instructions|Approval rule in main guide|Approval rule moved to separate guide;Tools|Calendar connector v2.1|Calendar connector v2.2;Permissions|Calendar read/write|Calendar read-only;Input|Same sample event|Same sample event",
+    "noVerifiedNote": "No dimension has both snapshots, so Same/Different comparison is omitted; dimensions missing snapshots are listed separately as unknown.",
     "missingTableLabel": "Missing snapshots (marked unknown; excluded from Same/Different)",
     "missingColumns": "Dimension & state|Evidence gap",
     "missingRows": "No missing dimensions · Complete|All five core dimensions have both snapshots",

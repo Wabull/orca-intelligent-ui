@@ -196,6 +196,9 @@ test('all 14 documented fictional sample JSON calls compile, render in English, 
     'Every workspace template must have a fictional JSON sample in the guide')
 
   for (const sample of Object.values(samples)) {
+    const compiled = compile(load('basic:' + sample.use))
+    assert.deepEqual(Object.keys(sample.params).sort(), Object.keys(compiled.defaults).sort(),
+      sample.use + ' documented JSON sample keys must exactly match template Params')
     const html = render(load('basic:' + sample.use), sample.params)
     assert(html.includes('<html lang="en">'), sample.use + ' should render English lang')
     const main = mountHtml(html)
@@ -404,16 +407,21 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       gapBadge: 'User proof missing',
       completeBadge: 'All 4 stages verified',
       verifiedSuffix: ' verified',
-      verifiedSteps: 4,
+      verifiedTag: '✓ Verified',
+      unverifiedTag: 'Unverified',
       progressLabel: 'Verified stages',
       stage1: 'Built · Release package checksum matched',
+      stage1Verified: 1,
       stage2: 'Tests pass · Unit and layout checks green',
+      stage2Verified: 1,
       stage3: 'Deployed · Production version matched',
+      stage3Verified: 1,
       stage4: 'User confirmation · Opened on phone at 14:05',
+      stage4Verified: 1,
       evidenceLabel: 'Recorded proof for every release stage',
       evidenceColumns: 'Stage|Evidence|Verdict',
       evidenceRows: 'Build|Package checksum OK|Verified;Tests|Suite passed|Verified;Deploy|Prod health OK|Verified;User|Phone check at 14:05|Verified',
-      gapRow: 4,
+      gapRow: 0,
       remainingFold: 'Expand: Post-release archive checks',
       remainingLabel: 'Archive checks',
       remainingItems: 'Save phone screenshot to release folder|Link checksum in changelog',
@@ -422,7 +430,12 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     }))
     const txt = allText(m)
     assert(txt.includes('All 4 stages verified') && txt.includes('4 / 4 verified') && txt.includes('100%'))
-    assert(!txt.includes('not yet opened'))
+    assert(!txt.includes('not yet opened') && !txt.includes('Unverified'))
+    const stepItems = descendants(m).filter(n => n.tag === 'li')
+    assert.equal(stepItems.length, 4)
+    for (const li of stepItems) {
+      assert(allText(li).includes('✓ Verified'))
+    }
   }
 
   // 7. workspace-run-diff: complete nightly diff with 1 changed, 3 unchanged, 2 missing -> 6 checked
@@ -430,6 +443,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
     const m = mountHtml(render(load('basic:workspace-run-diff'), {
       heading: 'Nightly build diff',
       diffSuffix: ' diffs · Cause uninferred',
+      noBaselineBadge: 'No verified baseline · All unknown',
       missingSuffix: ' unknown snapshots',
       runPairNote: 'Compare nightly build #41 and #42; missing dimensions stay unknown',
       checkedLabel: 'Dimensions checked',
@@ -442,6 +456,7 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       comparisonLabel: 'Verified dimensions (both snapshots recorded)',
       comparisonColumns: 'Dimension|Build #41|Build #42',
       comparisonRows: 'Model|Same model|Same model;Instructions|Same guide|Same guide;Tools|Packager v1.4|Packager v1.5;Input|Same fixture|Same fixture',
+      noVerifiedNote: 'No dimension has both snapshots, so Same/Different comparison is omitted; dimensions missing snapshots are listed separately as unknown.',
       missingTableLabel: 'Missing snapshots (marked unknown; excluded from Same/Different)',
       missingColumns: 'Dimension & state|Evidence gap',
       missingRows: 'Permissions · Unknown|Build #41 lacked permission snapshot;Environment · Unknown|Runner image digest missing in build #42',
@@ -558,18 +573,21 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       heading: 'Fast review handoff',
       waitSuffix: ' queue wait',
       totalSuffix: ' end-to-end',
+      pendingBadge: 'Handoff pending · Total unknown',
+      missingText: 'Unknown',
       draftMin: 20,
       queueMin: 10,
       reviewMin: 15,
       confirmMin: 5,
       meterLabel: '50-minute fast review split',
+      pendingNote: 'End-to-end total and queue share remain unknown while any phase is pending or missing a receipt; known and unknown phases are listed below.',
       kDraft: 'Drafting',
       kQueue: 'Queue wait (to pickup)',
       kReview: 'Active review',
       kConfirm: 'Confirmation',
       eventsLabel: 'Fast handoff timestamps',
-      eventColumns: 'Time|Event|Actor|Stage',
-      eventRows: '10:00|Draft started|Author|Drafting;10:20|Review requested|Author|Queued;10:30|Picked up|Reviewer|Active review;10:45|Approved|Reviewer|Review done;10:50|Owner confirmed|Owner|Confirmed',
+      eventColumns: 'Time & stage|Event & actor',
+      eventRows: '10:00 · Drafting|Draft started · Author;10:20 · Queued|Review requested · Author;10:30 · Active review|Picked up · Reviewer;10:45 · Review done|Approved · Reviewer;10:50 · Confirmed|Owner confirmed · Owner',
       stallRow: 3,
       seqFold: 'Expand: Fast handoff sequence',
       seqLabel: 'Fast handoff flow',
@@ -577,9 +595,9 @@ test('all 14 views stay internally consistent across tables, expanded details, b
       seqEdges: '1>2:10:20 Submit;2>3:10:30 Pick up (10m);3>1:10:45 Feedback (15m);1>4:10:50 Confirm',
       takeaway: 'Active work (35 min) dominates queue wait (10 min); no pickup bottleneck.'
     }))
-    const txt = allText(m)
+    const txt = visibleText(m)
     assert(txt.includes('10 min (20%) queue wait') && txt.includes('50 min end-to-end'))
-    assert(!txt.includes('190 min') && !txt.includes('12:18'))
+    assert(!txt.includes('190 min') && !txt.includes('12:18') && !txt.includes('Handoff pending'))
     const meter = descendants(m).find(n => n.tag === 'svg' && n.attributes.viewBox === '0 0 360 24')
     const rects = descendants(meter).filter(n => n.tag === 'rect')
     assert.deepEqual(rects.map(r => Number(r.attributes.width)), [144, 72, 108, 36])
@@ -831,19 +849,86 @@ test('regression: decision backlog supports 1 real decision without filler and 0
   }
 })
 
-test('regression: run diff keeps missing snapshots explicitly unknown outside Same/Different comparison', () => {
-  // Default (missingCount = 0): unknown table stays hidden
+test('regression: completion evidence drives each stage checkmark and aggregate from independent stage flags', () => {
+  // Legacy prefix count param is rejected so aggregate can never diverge from per-stage status
+  assert.throws(() => compile(load('basic:workspace-completion-evidence'), {verifiedSteps: 2}), /Unknown parameter verifiedSteps/)
+
+  // Missing intermediate receipt: Build verified, Tests missing, Deploy verified, User pending
   {
-    const m = mountHtml(render(load('basic:workspace-run-diff')))
-    const show = descendants(m).find(n => n.className === 'show')
-    assert.equal(show.hidden, true)
+    const m = mountHtml(render(load('basic:workspace-completion-evidence'), {
+      heading: 'Gapped stage verification',
+      gapBadge: 'Intermediate & user proof missing',
+      completeBadge: 'All 4 stages verified',
+      verifiedSuffix: ' verified',
+      verifiedTag: '✓ Verified',
+      unverifiedTag: 'Unverified',
+      progressLabel: 'Verified stages',
+      stage1: 'Built · Candidate checksum matched',
+      stage1Verified: 1,
+      stage2: 'Tests · Receipt missing from run log',
+      stage2Verified: 0,
+      stage3: 'Deployed · Target environment version confirmed',
+      stage3Verified: 1,
+      stage4: 'User confirmation · Pending device check',
+      stage4Verified: 0,
+      evidenceLabel: 'Stage evidence',
+      evidenceColumns: 'Stage|Evidence|Verdict',
+      evidenceRows: 'Build|Checksum matched|Verified;Tests|No test receipt|Missing;Deploy|Version readback OK|Verified;User|Not opened yet|Pending',
+      gapRow: 2,
+      takeaway: 'Build and Deploy have verified receipts, while Tests and User confirmation remain unverified.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('Intermediate & user proof missing'))
+    assert(vis.includes('2 / 4 verified') && vis.includes('50%'))
+    // Steps must never apply prefix .done marks that falsely check off stage 2
+    const donePrefixSpans = descendants(m).filter(n => n.tag === 'span' && n.classList.has('done'))
+    assert.equal(donePrefixSpans.length, 0, 'Must not use prefix-only Steps done checkmarks')
+    const items = descendants(m).filter(n => n.tag === 'li')
+    assert.equal(items.length, 4)
+    assert(allText(items[0]).includes('✓ Verified') && !allText(items[0]).includes('Unverified'))
+    assert(allText(items[1]).includes('Unverified') && !allText(items[1]).includes('✓ Verified'))
+    assert(allText(items[2]).includes('✓ Verified') && !allText(items[2]).includes('Unverified'))
+    assert(allText(items[3]).includes('Unverified') && !allText(items[3]).includes('✓ Verified'))
   }
 
-  // Missing snapshots present (missingCount = 2): unknown table visible, Comparison only checks verified rows
+  // Alternating non-contiguous stages (Tests + User verified, Build + Deploy missing)
+  {
+    const m = mountHtml(render(load('basic:workspace-completion-evidence'), {
+      heading: 'Alternating verified stages',
+      verifiedTag: '✓ Verified',
+      unverifiedTag: 'Unverified',
+      verifiedSuffix: ' verified',
+      stage1Verified: 0,
+      stage2Verified: 1,
+      stage3Verified: 0,
+      stage4Verified: 1
+    }))
+    const items = descendants(m).filter(n => n.tag === 'li')
+    assert(allText(items[0]).includes('Unverified'))
+    assert(allText(items[1]).includes('✓ Verified'))
+    assert(allText(items[2]).includes('Unverified'))
+    assert(allText(items[3]).includes('✓ Verified'))
+    assert(visibleText(m).includes('2 / 4 verified') && visibleText(m).includes('50%'))
+  }
+})
+
+test('regression: run diff handles mixed missing rows, entirely unknown baseline, and zero verified rows without filler', () => {
+  // Default (5 verified, 0 missing): Comparison visible, no-verified box and unknown table hidden
+  {
+    const m = mountHtml(render(load('basic:workspace-run-diff')))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows.length, 3)
+    assert.equal(shows[0].hidden, false, 'Comparison should be visible when verified rows exist')
+    assert.equal(shows[1].hidden, true, 'No-verified notice should be hidden when verified rows exist')
+    assert.equal(shows[2].hidden, true, 'Unknown table should be hidden when missingCount is 0')
+  }
+
+  // Mixed missing snapshots (1 changed, 2 unchanged, 2 missing): Comparison checks only 3 verified rows, unknown table visible
   {
     const m = mountHtml(render(load('basic:workspace-run-diff'), {
       heading: 'Partial snapshot diff',
       diffSuffix: ' diffs · Cause uninferred',
+      noBaselineBadge: 'No verified baseline · All unknown',
       missingSuffix: ' unknown snapshots',
       changedCount: 1,
       unchangedCount: 2,
@@ -853,14 +938,168 @@ test('regression: run diff keeps missing snapshots explicitly unknown outside Sa
       missingColumns: 'Dimension & state|Evidence gap',
       missingRows: 'Permissions · Unknown|No previous permission snapshot;Instructions · Unknown|Current load trace missing'
     }))
-    const show = descendants(m).find(n => n.className === 'show')
-    assert.equal(show.hidden, false)
-    const pairs = descendants(m).filter(n => n.className.split(' ').includes('pair'))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false)
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, false)
+    const pairs = descendants(shows[0]).filter(n => n.className.split(' ').includes('pair'))
     assert.equal(pairs.length, 3, 'Comparison must only contain the 3 verified dimensions')
     const vis = visibleText(m)
     assert(vis.includes('Changed 1 / 3'))
     assert(vis.includes('Permissions · Unknown') && vis.includes('Instructions · Unknown'))
     assert(vis.includes('2 unknown snapshots'))
+  }
+
+  // Entirely unknown baseline (0 changed, 0 unchanged, 5 missing, comparisonRows omitted — zero filler!)
+  {
+    const m = mountHtml(render(load('basic:workspace-run-diff'), {
+      heading: 'Unknown baseline diff',
+      diffSuffix: ' diffs · Cause uninferred',
+      noBaselineBadge: 'No verified baseline · All unknown',
+      missingSuffix: ' unknown snapshots',
+      runPairNote: 'Last successful run retained no snapshots; every dimension stays unknown',
+      checkedLabel: 'Dimensions checked',
+      changedLabel: 'Differences found',
+      changedCount: 0,
+      unchangedLabel: 'Unchanged',
+      unchangedCount: 0,
+      missingLabel: 'Missing snapshots',
+      missingCount: 5,
+      noVerifiedNote: 'No dimension has both snapshots, so Same/Different comparison is omitted; dimensions missing snapshots are listed separately as unknown.',
+      missingTableLabel: 'Missing snapshots (marked unknown; excluded from Same/Different)',
+      missingColumns: 'Dimension & state|Evidence gap',
+      missingRows: 'Model · Unknown|No baseline model snapshot;Instructions · Unknown|No baseline instruction snapshot;Tools · Unknown|No baseline tool snapshot;Permissions · Unknown|No baseline permission snapshot;Input · Unknown|No baseline input snapshot',
+      nextFold: 'Expand: Snapshot capture first',
+      nextBody: 'Capture both baseline and current metadata snapshots before inferring changes.',
+      takeaway: 'All five dimensions lack baseline snapshots and remain explicitly unknown.'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, 'Comparison must be hidden when verifiedCount === 0')
+    assert.equal(shows[1].hidden, false, 'No-verified box must be visible when verifiedCount === 0')
+    assert.equal(shows[2].hidden, false, 'Unknown table must be visible when missingCount === 5')
+    const vis = visibleText(m)
+    assert(vis.includes('No verified baseline · All unknown'))
+    assert(vis.includes('5 unknown snapshots'))
+    assert(vis.includes('Dimensions checked 5') && vis.includes('Differences found 0') && vis.includes('Unchanged 0') && vis.includes('Missing snapshots 5'))
+    assert(vis.includes('No dimension has both snapshots'))
+    assert(vis.includes('Model · Unknown') && vis.includes('Input · Unknown'))
+    assert(!vis.includes('Changed ') && !vis.includes('Calendar connector') && !vis.includes('Same model'))
+  }
+
+  // Zero known and zero missing dimensions (0, 0, 0)
+  {
+    const m = mountHtml(render(load('basic:workspace-run-diff'), {
+      heading: 'No dimensions recorded',
+      noBaselineBadge: 'No verified baseline · All unknown',
+      missingSuffix: ' unknown snapshots',
+      changedCount: 0,
+      unchangedCount: 0,
+      missingCount: 0,
+      noVerifiedNote: 'No snapshots were recorded for either run.'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, false)
+    assert.equal(shows[2].hidden, true)
+    assert(visibleText(m).includes('No snapshots were recorded for either run.'))
+  }
+})
+
+test('regression: handoff delays represents pending phases and missing timing values explicitly without implying total or queue share', () => {
+  // Pending handoff: 8 min draft completed, pickup / review / confirmation not yet recorded (-1)
+  {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: 'Pending pickup handoff',
+      waitSuffix: ' queue wait',
+      totalSuffix: ' end-to-end',
+      pendingBadge: 'Handoff pending · Total unknown',
+      missingText: 'Unknown',
+      draftMin: 8,
+      queueMin: -1,
+      reviewMin: -1,
+      confirmMin: -1,
+      meterLabel: 'Pending handoff split',
+      pendingNote: 'End-to-end total and queue share remain unknown while any phase is pending or missing a receipt; known and unknown phases are listed below.',
+      kDraft: 'Drafting effort',
+      kQueue: 'Queue wait (to pickup)',
+      kReview: 'Active review',
+      kConfirm: 'Confirmation',
+      eventsLabel: 'Handoff timestamps',
+      eventColumns: 'Time & stage|Event & actor',
+      eventRows: '09:00 · Drafting|Draft started · Author agent;09:08 · Awaiting pickup|Review requested · Author agent;Unknown · Pending|Pickup receipt · Reviewer agent;Unknown · Pending|Feedback returned · Reviewer agent;Unknown · Pending|Owner confirmed · Owner',
+      stallRow: 2,
+      seqFold: 'Expand: Pending handoff sequence',
+      seqLabel: 'Pending handoff flow',
+      seqNodes: 'Author agent|Queue|Reviewer agent|Owner',
+      seqEdges: '1>2:09:08 Review requested;2>3:Awaiting pickup (unknown)',
+      takeaway: 'Drafting took 8 min; pickup has not occurred yet so queue wait, queue share, and end-to-end duration remain unknown.'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows.length, 3)
+    assert.equal(shows[0].hidden, true, 'Stacked end-to-end bar must be hidden when any phase is unknown')
+    assert.equal(shows[1].hidden, false, 'Pending explanation box must be visible when any phase is unknown')
+    assert.equal(shows[2].hidden, true, 'Ratio summary note must be hidden when any phase is unknown')
+    const vis = visibleText(m)
+    assert(vis.includes('Handoff pending · Total unknown'))
+    assert(vis.includes('3 / 4 Unknown'))
+    assert(vis.includes('Drafting effort 8 min'))
+    assert(vis.includes('Queue wait (to pickup) Unknown'))
+    assert(vis.includes('Active review Unknown'))
+    assert(vis.includes('Confirmation Unknown'))
+    assert(!vis.includes('min end-to-end') && !vis.includes('0% queue wait') && !vis.includes('216 min') && !vis.includes('0 min'))
+    // Hidden SVG rects must still stay finite and non-negative
+    for (const rect of descendants(m).filter(n => n.tag === 'rect')) {
+      assert(Number.isFinite(Number(rect.attributes.width)) && Number(rect.attributes.width) >= 0)
+      assert(Number.isFinite(Number(rect.attributes.x)) && Number(rect.attributes.x) >= 0)
+    }
+  }
+
+  // Partially completed: draft 8 min + pickup after 45 min, review & confirm still pending
+  {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: 'In-review handoff',
+      pendingBadge: 'Handoff pending · Total unknown',
+      missingText: 'Unknown',
+      draftMin: 8,
+      queueMin: 45,
+      reviewMin: -1,
+      confirmMin: -1,
+      kDraft: 'Drafting effort',
+      kQueue: 'Queue wait (to pickup)',
+      kReview: 'Active review',
+      kConfirm: 'Confirmation'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, false)
+    assert.equal(shows[2].hidden, true)
+    const vis = visibleText(m)
+    assert(vis.includes('2 / 4 Unknown'))
+    assert(vis.includes('Drafting effort 8 min') && vis.includes('Queue wait (to pickup) 45 min'))
+    assert(vis.includes('Active review Unknown') && vis.includes('Confirmation Unknown'))
+    assert(!vis.includes('53 min') && !vis.includes('85%'))
+  }
+
+  // All four timestamps missing (-1, -1, -1, -1)
+  {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: 'No handoff timestamps',
+      pendingBadge: 'Handoff pending · Total unknown',
+      missingText: 'Unknown',
+      draftMin: -1,
+      queueMin: -1,
+      reviewMin: -1,
+      confirmMin: -1,
+      kDraft: 'Drafting effort',
+      kQueue: 'Queue wait (to pickup)',
+      kReview: 'Active review',
+      kConfirm: 'Confirmation'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('4 / 4 Unknown'))
+    assert(vis.includes('Drafting effort Unknown') && vis.includes('Queue wait (to pickup) Unknown'))
+    assert(vis.includes('Active review Unknown') && vis.includes('Confirmation Unknown'))
+    assert(!vis.includes('0 min') && !vis.includes('0%'))
   }
 })
 
@@ -955,9 +1194,9 @@ test('edge cases: escaping, missing data, zero denominators, long labels, duplic
   }
 
   const zeroHandoff = render(load('basic:workspace-handoff-delays'), {
-    heading: 'Missing handoff timestamps',
+    heading: 'Zero-minute automated handoff',
     draftMin: 0, queueMin: 0, reviewMin: 0, confirmMin: 0,
-    eventRows: 'Unknown|No pickup receipt|Unknown|Unknown'
+    eventRows: '09:00 · Complete|Auto check passed · CI'
   })
   const zeroHandoffMain = mountHtml(zeroHandoff)
   const meterSvg = descendants(zeroHandoffMain).find(n => n.tag === 'svg' && n.attributes.viewBox === '0 0 360 24')
@@ -967,13 +1206,16 @@ test('edge cases: escaping, missing data, zero denominators, long labels, duplic
     assert.notEqual(rect.attributes.x, 'NaN')
   }
 
-  // Zero verified steps on completion evidence
+  // Zero verified stages on completion evidence
   const zeroDone = mountHtml(render(load('basic:workspace-completion-evidence'), {
     heading: 'Unverified deliverable',
-    verifiedSteps: 0,
+    verifiedTag: '✓ Verified',
+    unverifiedTag: 'Unverified',
+    stage1Verified: 0, stage2Verified: 0, stage3Verified: 0, stage4Verified: 0,
     evidenceRows: 'Build · Package|Unknown|Unknown;Tests · Suite|Not run|Missing;Deploy · Env|Not deployed|Missing;User · Try|Not run|Missing'
   }))
   assert.match(allText(zeroDone), /0 \/ 4/)
+  assert(!allText(zeroDone).includes('✓ Verified'))
 
   // Long labels (near 512-char param limit)
   const longRow = 'Long-Workspace-Actor-Identifier-Alpha-Beta-Gamma|Requested-With-Detailed-Notes -> Granted-Narrow-Branch-Only|Status-Requires-Manual-Review-Before-Proceeding'
