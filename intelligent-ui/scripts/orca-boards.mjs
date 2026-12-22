@@ -85,7 +85,10 @@ export function save(board,rev){
   assert(settings().save,'Saving is disabled')
   const prior=read(board.key)
   if(prior?.at>board.at)throw Error('A newer result exists')
-  if(board.failed.length && prior?.rows?.length)throw Error('Partial scan. Previous snapshot retained.')
+  const sameOptionalKansoGap=board.failed.length>0&&board.failed.every(f=>f==='Todo Kanso')&&
+    Array.isArray(prior?.failed)&&prior.failed.includes('Todo Kanso')&&
+    !(prior?.rows??[]).some(r=>r.id?.startsWith('kanso:'))
+  if(board.failed.length && prior?.rows?.length && !sameOptionalKansoGap)throw Error('Partial scan. Previous snapshot retained.')
   commit(board.key,board,rev)
 }
 const esc=x=>String(x).replace(/[\\|;]/g,'\\$&')
@@ -99,9 +102,36 @@ export function aggregate(list){
     for(const r of board.rows)byId.set(r.id,r)
   return sort([...byId.values()])
 }
+function assignDisplayIds(rows){
+  const used=new Set(),byRow=new Map(),byId=new Map()
+  const claim=(row,candidate)=>{
+    used.add(candidate.toLowerCase())
+    byRow.set(row,candidate)
+    byId.set(candidate,row)
+  }
+  for(const r of rows){
+    const num=Number.isSafeInteger(r.itemNumber)&&r.itemNumber>0?String(r.itemNumber):null
+    if(!num)continue
+    let id=num
+    if(used.has(id.toLowerCase())){
+      let n=2
+      while(used.has((num+'-'+n).toLowerCase())&&n<1000)n++
+      id=(num+'-'+n).slice(0,16)
+      while(used.has(id.toLowerCase()))id=(num.slice(0,10)+'-'+n++).slice(0,16)
+    }
+    claim(r,id)
+  }
+  let seq=1
+  for(const r of rows){
+    if(byRow.has(r))continue
+    while(used.has(String(seq)))seq++
+    claim(r,String(seq++))
+  }
+  return {byRow,byId}
+}
 export function view(b,{en=false,project='',part=0,attention=false}={}){
   const team=b.key==='overview', t=(e,c)=>en?e:c
-  const numbers=new Map(b.rows.map((r,i)=>[r,i+1]))
+  const {byRow:numbers}=assignDisplayIds(b.rows)
   const rows=b.rows.filter(r=>(!project||r.project===project)&&(!attention||r.status==='needs_you'))
   const batches=[]
   let names,lines,bytes
@@ -135,7 +165,8 @@ export function view(b,{en=false,project='',part=0,attention=false}={}){
     ' total={'+rows.length+'} search/></UI>'
   const priority=rows.filter(x=>rank(x)<4&&(x.status==='needs_you'||x.outcome==='可开始 · Ready'||x.priority===3)).slice(0,3)
   return {source,index,count:batches.length,total:rows.length,meta,topTasks:priority.map(x=>hash(x.id)),
-    top:priority.map(x=>[x.ref,x.title,x.next||x.outcome].filter(Boolean).join(' · '))}
+    top:priority.map(x=>[x.ref,x.title,x.next||x.outcome].filter(Boolean).join(' · ')),
+    topLinks:priority.filter(x=>x.link).map(x=>x.link)}
 }
 export function panel({action,key,rev,archived,...opts}){
   if(action==='settings')return settings(opts.change)
@@ -164,9 +195,11 @@ export function panel({action,key,rev,archived,...opts}){
   if(!b)return data
   const {source,...details}=view(b,opts)
   const page=compile(source,{},false,undefined,undefined,readPreferences().values)
+  const {byId}=assignDisplayIds(b.rows)
   const checks={}
   for(const {id} of page.ui.children[0].p.tasks){
-    const row=b.rows[id-1]
+    const row=byId.get(id)
+    if(!row)continue
     checks[id]={task:hash(row.id),checked:row.status==='done',disabled:!row.local&&rank(row)>=4}
   }
   return {...data,...details,checks,completionRev:done.rev,page,key:b.key,rev:b.rev??null,at:b.at,partial:!!b.failed.length,
@@ -176,19 +209,115 @@ export function panel({action,key,rev,archived,...opts}){
 function cached(list){
   const scopes=list.filter(x=>x.key!=='overview'&&!x.archived)
   if(!scopes.length)return
+  const bots=uniq(scopes.filter(x=>x.kind==='bot'&&x.name).map(x=>clean(x.name,26))).map(name=>({name,paused:false}))
   return {key:'overview',cached:true,at:Math.max(...scopes.map(x=>x.at)),rows:aggregate(scopes),
-    coverage:['Snapshots × '+scopes.length],failed:[],bots:[]}
+    coverage:['Snapshots × '+scopes.length],failed:[],bots}
 }
 
-const cli=async(...args)=>{
-  const {stdout}=await promisify(execFile)(process.env.ORCA_CLI_COMMAND||'orca',[...args,'--json'],
-    {windowsHide:true,timeout:15000,maxBuffer:16*1024*1024})
-  const {ok,result}=JSON.parse(stdout)
-  assert(ok)
-  return result
+const MAX_ITEM_PAGES=20
+const MAX_BOT_CONCURRENCY=4
+const cliTimeout=()=>{
+  const raw=Number(process.env.ORCA_CLI_TIMEOUT_MS)
+  return Number.isFinite(raw)&&raw>0&&raw<=60000?Math.floor(raw):15000
 }
+const safeArg=(value,max=128)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!/[\x00-\x1f\x7f]/.test(value)
+const flagArgs=(flag,value)=>{
+  assert(safeArg(value,flag==='cursor'?512:128),'Invalid CLI argument for --'+flag)
+  return value.startsWith('-')?['--'+flag+'='+value]:['--'+flag,value]
+}
+function unwrapEnvelope(data){
+  let cur=data
+  for(let i=0;i<5&&cur&&typeof cur==='object'&&!Array.isArray(cur);i++){
+    if('ok' in cur){
+      assert(cur.ok===true,clean(cur.error?.message||cur.error?.code||'Orca CLI error',120))
+      cur=cur.result
+      continue
+    }
+    break
+  }
+  return cur
+}
+export function unwrapItemPage(raw){
+  let cur=unwrapEnvelope(raw)
+  for(let i=0;i<4&&cur&&typeof cur==='object'&&!Array.isArray(cur);i++){
+    if(Array.isArray(cur.items))break
+    if('result' in cur&&cur.result&&typeof cur.result==='object'){cur=cur.result;continue}
+    if('data' in cur&&cur.data&&typeof cur.data==='object'){cur=cur.data;continue}
+    break
+  }
+  if(Array.isArray(cur))return {items:cur,nextCursor:null,truncated:false}
+  assert(cur&&typeof cur==='object'&&Array.isArray(cur.items),'Unexpected Orca items response')
+  const rawCursor=cur.nextCursor??cur.next_cursor??null
+  let nextCursor=null,truncated=cur.truncated===true
+  if(rawCursor!==null&&rawCursor!==undefined&&rawCursor!==''){
+    if(safeArg(rawCursor,512))nextCursor=rawCursor
+    else truncated=true
+  }
+  if(cur.hasMore===true&&!nextCursor)truncated=true
+  return {items:cur.items,nextCursor,truncated}
+}
+export const cli=async(...args)=>{
+  const {stdout}=await promisify(execFile)(process.env.ORCA_CLI_COMMAND||'orca',[...args,'--json'],
+    {windowsHide:true,timeout:cliTimeout(),maxBuffer:16*1024*1024})
+  return unwrapEnvelope(JSON.parse(stdout))
+}
+const cliErrorText=err=>[err?.message,err?.stderr,err?.stdout].filter(Boolean).join(' ')
+const cliUnavailableError=err=>{
+  if(!err)return false
+  if(err.code==='ENOENT')return true
+  return /unknown command|unknown subcommand|unknown_command|command not found|not recognized|cannot find/i.test(cliErrorText(err))
+}
+const limitFlagUnsupported=err=>/unknown flag.*--?limit|invalid_argument.*--?limit/i.test(cliErrorText(err))
 const aliases=w=>uniq([w?.id,w?.identity?.key,w?.identity?.key&&'identity:'+w.identity.key])
 const local=x=>!x.hostId||x.hostId==='local'
+const localBot=b=>Boolean(b&&local(b)&&!b.server&&!b.remote)
+const orcaStatusMap={
+  needs_you:'needs_you','needs-you':'needs_you',
+  in_progress:'in_progress','in-progress':'in_progress',working:'in_progress',
+  waiting:'waiting',planned:'planned',done:'done',canceled:'canceled',cancelled:'canceled'
+}
+const orcaOutcomes={
+  needs_you:'需你处理 · Needs you',
+  in_progress:'进行中 · In progress',
+  waiting:'等待中 · Waiting',
+  planned:'计划中 · Planned',
+  done:'已完成 · Done',
+  canceled:'已取消 · Canceled'
+}
+export function itemLink(title,number){
+  assert(Number.isSafeInteger(number)&&number>0&&number<=9999999999,'Invalid item number')
+  const words=clean(title,90).replace(/[[\]]/g,ch=>ch==='['?'(':')').replace(/\\/g,'\\\\').replace(/\s+/g,' ').trim()
+  return '['+(words||'#'+number)+'](item:'+number+')'
+}
+export function orcaItem(item,fallbackBot,botById){
+  assert(item&&typeof item==='object'&&!Array.isArray(item),'Invalid Orca item')
+  const rawStatus=typeof item.status==='string'?item.status.trim().toLowerCase():''
+  const status=orcaStatusMap[rawStatus]
+  const title=clean(item.title)
+  const num=Number.isSafeInteger(item.number)&&item.number>0&&item.number<=9999999999?item.number:null
+  const uid=typeof item.uid==='string'&&item.uid.trim()?clean(item.uid,128):
+    typeof item.id==='string'&&item.id.trim()?clean(item.id,128):null
+  assert(title&&status&&(uid||num),'Invalid Orca item')
+  const ownerBotId=typeof item.owner?.botId==='string'?item.owner.botId.trim():''
+  const knownBot=ownerBotId&&botById?.get(ownerBotId)
+  const ownerName=clean(
+    item.owner?.name||knownBot?.name||(fallbackBot&&(!ownerBotId||ownerBotId===fallbackBot.id)?fallbackBot.name:'')||ownerBotId,
+    26)
+  const id=uid?'orca-item:'+uid:'orca-item:'+clean(ownerBotId||fallbackBot?.id||'local',64)+':'+num
+  const ref=num?'item:'+num:''
+  const link=num?itemLink(title,num):''
+  const assignedOwner=item.assignee?.kind==='owner'
+  const baseOutcome=orcaOutcomes[status]
+  const outcome=assignedOwner&&status!=='done'&&status!=='canceled'?baseOutcome+' · Owner':baseOutcome
+  const workers=Array.isArray(item.links)?Math.min(99,item.links.filter(l=>l&&l.kind==='dispatch'&&l.state==='working').length):0
+  const at=[item.updatedAt,item.lastActivityAt,item.createdAt].find(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)??0
+  const priority=status==='needs_you'?3:status==='in_progress'?2:status==='waiting'?1:0
+  return {
+    id,source:'orca',...(num?{itemNumber:num,link}:{}),status,title,ref,project:'',
+    outcome,owner:ownerName,next:'',evidence:num?'Orca · item:'+num:'Orca item',at,priority,
+    ...(workers?{workers}:{})
+  }
+}
 export function task(t){
   const open=Array.from((t.description||'').matchAll(/^\s*-\s*\[ \]\s*(.+)$/gm),m=>m[1])
   const asks=/用户.{0,8}(确认|决定|选择|验收|审批|审核|授权)|本人确认|待你|请你|your (approval|decision)/i
@@ -197,45 +326,102 @@ export function task(t){
   const reviewNeeded=review&&asks.test(next||t.title)
   const status=review?(reviewNeeded?'needs_you':'waiting'):({done:'done',doing:'in_progress',ready:'planned',backlog:'planned'})[t.status]
   assert(t.id&&t.title&&states.includes(status),'Invalid Kanso task')
-  return {id:'kanso:'+t.id,status,title:clean(t.title),ref:clean(t.ref,32),project:clean(t.project,60),
+  return {id:'kanso:'+t.id,source:'kanso',status,title:clean(t.title),ref:clean(t.ref,32),project:clean(t.project,60),
     outcome:review&&!reviewNeeded?'Review · 待核实审核对象':({ready:'可开始 · Ready',backlog:'未排期 · Backlog',review:'请确认 · Review',doing:'进行中 · Doing',done:'已完成 · Done'})[t.status],owner:'',next:t.status==='done'?'':next,
     evidence:'Kanso · '+clean(t.ref,32),at:t.updatedAt,priority:({high:3,med:2,low:1})[t.priority]||0}
 }
-async function scan(mode,opts,config){
+async function fetchBotItems(bot,runCli=cli){
+  const selector=safeArg(bot.name,128)?bot.name:safeArg(bot.id,128)?bot.id:null
+  if(!selector)return {ok:false,items:[],truncated:false,unavailable:false}
+  const items=[],seenCursors=new Set()
+  let cursor=null,truncated=false,pages=0,succeeded=false,useLimit=true
+  while(pages<MAX_ITEM_PAGES){
+    pages++
+    const buildArgs=withLimit=>['bot','item','list',...flagArgs('bot',selector),...(withLimit?['--limit','100']:[]),...(cursor?flagArgs('cursor',cursor):[])]
+    let page
+    try{page=unwrapItemPage(await runCli(...buildArgs(useLimit)))}
+    catch(err){
+      if(useLimit&&pages===1&&limitFlagUnsupported(err)){
+        useLimit=false
+        try{page=unwrapItemPage(await runCli(...buildArgs(false)))}
+        catch(retryErr){
+          return {ok:false,partial:false,items,truncated,unavailable:cliUnavailableError(retryErr)}
+        }
+      }else{
+        return {ok:false,partial:succeeded,items,truncated,unavailable:!succeeded&&cliUnavailableError(err)}
+      }
+    }
+    succeeded=true
+    items.push(...page.items)
+    if(page.truncated)truncated=true
+    if(!page.nextCursor)break
+    if(seenCursors.has(page.nextCursor)){truncated=true;break}
+    seenCursors.add(page.nextCursor)
+    cursor=page.nextCursor
+    if(pages===MAX_ITEM_PAGES)truncated=true
+  }
+  return {ok:true,items,truncated,unavailable:false}
+}
+const itemMatchesBot=(item,bot)=>{
+  const ownerId=typeof item.owner?.botId==='string'?item.owner.botId.trim():''
+  const ownerName=typeof item.owner?.name==='string'?item.owner.name.trim():''
+  if(!ownerId&&!ownerName)return true
+  if(ownerId&&bot.id&&ownerId===bot.id)return true
+  if(ownerName&&bot.name&&ownerName.toLowerCase()===bot.name.toLowerCase())return true
+  return false
+}
+export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSync(0,'utf8')}={}){
   const at=Date.now(),failed=[],coverage=[]
   const get=async(name,...args)=>{
     try{
-      const result=await cli(...args)
-      if(result.truncated)failed.push(name+' (limit)')
+      const result=await runCli(...args)
+      if(result?.truncated)failed.push(name+' (limit)')
       return result
     }catch{failed.push(name);return null}
+  }
+  const getOptionalInventory=async(...args)=>{
+    try{return await runCli(...args)}
+    catch{return null}
   }
   const team=mode==='overview'
   assert(!process.env.ORCA_ENVIRONMENT || process.env.ORCA_ENVIRONMENT==='local','Only local boards are supported')
   const kind=team?'overview':opts.bot?'bot':opts.project?'project':opts.module?'module':'workspace'
   const sid=process.env.ORCA_AGENT_SESSION_ID
+  const folder=opts.workspace?.startsWith('folder:')?opts.workspace:null
+  const needWorktrees=config.orca&&(team||(kind==='workspace'&&!folder))
   const [trees,current,botList]=await Promise.all([
-    config.orca&&get('Worktrees','worktree','list'),
+    needWorktrees&&getOptionalInventory('worktree','list'),
     config.orca&&kind==='workspace'&&!opts.workspace&&sid&&get('Session','agent','show','orca_session_id:'+sid),
     config.orca&&(team||opts.bot)&&get('Bots','bot','list')
   ])
   const ws=(trees?.worktrees??[]).filter(local)
-  const bots=(botList?.bots??[]).filter(local)
+  const bots=(botList?.bots??[]).filter(localBot)
+  const botById=new Map(bots.filter(b=>b.id).map(b=>[b.id,b]))
   const places=uniq(current?.places?.filter(local).map(x=>x.worktreeId)??[])
   assert(places.length<=1,'Ambiguous workspace. Use --workspace')
   const place=current?.places?.find(x=>local(x)&&x.worktreeId)
   const raw=opts.workspace||place?.worktreeId
   const match=ws.filter(w=>aliases(w).includes(raw)||w.displayName===raw||w.path===process.cwd()&&!raw&&!place)
   const w=match.length===1?match[0]:undefined
-  const folder=raw?.startsWith('folder:')?raw:null
-  const bot=opts.bot&&bots.find(x=>x.id===opts.bot||x.name===opts.bot)
-  if(kind==='bot')assert(bot,'Specify an accessible local bot by name')
-  const target=team?'overview':opts.project||opts.module||bot?.id||w?.identity?.key||w?.id||folder
+  const resolvedFolder=raw?.startsWith('folder:')?raw:null
+  if(kind==='workspace'&&needWorktrees){
+    if(!trees)failed.push('Worktrees')
+    else if(trees.truncated&&!w&&!resolvedFolder)failed.push('Worktrees (limit)')
+    else if(trees.truncated)coverage.push('Worktrees × '+ws.length+' (limit)')
+  }
+  const bot=opts.bot&&(bots.find(x=>x.id===opts.bot||x.name===opts.bot)??bots.find(x=>x.name?.toLowerCase()===opts.bot.toLowerCase()))
+  if(kind==='bot'&&config.orca){
+    if(botList)assert(bot,'Specify an accessible local bot by name')
+    else if(!opts.stdin)throw Error('No task source available. Orca CLI unavailable; enable Orca or supply verified rows via --stdin.')
+  }
+  const rawBotTarget=kind==='bot'&&!bot&&opts.stdin?clean(opts.bot,128):''
+  const target=team?'overview':opts.project||opts.module||bot?.id||rawBotTarget||w?.identity?.key||w?.id||resolvedFolder
+  if(kind==='bot'&&!config.orca&&!opts.stdin)throw Error('No task source available. Enable Orca or Todo Kanso, or supply verified rows via --stdin.')
   assert(target&&target.trim(),'Specify --project, --workspace, --module or --bot. No unique workspace.')
-  const name=clean(opts.project||opts.module||bot?.name||w?.displayName||place?.workspace||target,72)
+  const name=clean(opts.project||opts.module||bot?.name||rawBotTarget||w?.displayName||place?.workspace||target,72)
   const key=team?'overview':hash(JSON.stringify(['local',kind,target]))
   const rev=opts['no-save']?null:read(key)?.rev??null
-  const ids=uniq([...aliases(w),folder])
+  const ids=uniq([...aliases(w),resolvedFolder])
   const prompt=team?'请重新扫描本机全局任务并更新总览':'请更新任务分项 '+kind+' '+JSON.stringify(bot?.id||target)
   const members=bots.map(b=>({name:clean(b.name,26),paused:b.paused===true}))
   const [k,a]=await Promise.all([
@@ -243,12 +429,13 @@ async function scan(mode,opts,config){
     config.orca&&kind!=='module'&&get('Agents','agent','list')
   ])
   const agents=(a?.agents??[]).filter(local)
-  let todos=k?.result
+  const todos=k?(Array.isArray(k)?k:k.result):undefined
   if(k)assert(Array.isArray(todos),'Unexpected Kanso response')
   const sessions=t=>t.sessions??[]
   const botSessions=new Set()
   if(bot){
-    const chats=await get('Bot chats','bot','chats','--bot',bot.name)
+    const selector=safeArg(bot.name,128)?bot.name:bot.id
+    const chats=selector&&await get('Bot chats','bot','chats',...flagArgs('bot',selector))
     for(const c of chats?.chats??[])botSessions.add(c.id)
     if(chats)coverage.push('Bot chats × '+chats.chats.length)
   }
@@ -259,9 +446,54 @@ async function scan(mode,opts,config){
   const rows=new Map(selected.map(t=>{
     const row=task(t)
     if(bot)row.owner=clean(bot.name,26)
-    return [t.id,row]
+    return [row.id,row]
   }))
   if(todos)coverage.push('Kanso × '+rows.size)
+  let orcaItemsSource=false
+  if(config.orca&&(kind==='bot'&&bot||team&&botList)){
+    const targets=kind==='bot'?[bot]:bots
+    const results=new Array(targets.length)
+    let cliDown=false,nextIndex=0
+    const worker=async()=>{
+      while(true){
+        const idx=nextIndex++
+        if(idx>=targets.length||cliDown)return
+        const res=await fetchBotItems(targets[idx],runCli)
+        results[idx]=res
+        if(res.unavailable)cliDown=true
+      }
+    }
+    if(targets.length)await Promise.all(Array.from({length:Math.min(MAX_BOT_CONCURRENCY,targets.length)},worker))
+    else orcaItemsSource=true
+    let orcaLoaded=0,orcaSkipped=0
+    if(cliDown){
+      failed.push('Orca items')
+    }else{
+      for(let i=0;i<targets.length;i++){
+        const b=targets[i],res=results[i]
+        if(!res)continue
+        const label=targets.length===1?'Orca items':'Orca items ('+clean(b.name||b.id,26)+')'
+        if(res.ok||res.partial){
+          orcaItemsSource=true
+          for(const rawItem of res.items){
+            if(kind==='bot'&&!itemMatchesBot(rawItem,b))continue
+            let row
+            try{row=orcaItem(rawItem,b,botById)}
+            catch{orcaSkipped++;continue}
+            const prev=rows.get(row.id)
+            if(!prev||row.at>=prev.at){
+              if(!prev)orcaLoaded++
+              rows.set(row.id,row)
+            }
+          }
+        }
+        if(!res.ok)failed.push(label)
+        else if(res.truncated)failed.push(label+' (limit)')
+      }
+    }
+    if(orcaItemsSource)coverage.push('Orca items × '+orcaLoaded)
+    if(orcaSkipped)failed.push('Orca items (skipped '+orcaSkipped+')')
+  }
   if(a){
     const linked=new Set(selected.flatMap(t=>sessions(t).map(s=>s.sessionId)).filter(Boolean))
     const visible=agents.filter(x=>team||(bot?sameBot(x):opts.project?linked.has(x.orcaSessionId):ids.includes(x.worktreeId)))
@@ -271,36 +503,59 @@ async function scan(mode,opts,config){
     else coverage.push('项目会话关联未核实')
     for(const t of selected){
       const owners=uniq(sessions(t).map(s=>s.agent))
-      if(owners.length)rows.get(t.id).evidence+=' · '+owners.join(', ')
+      const existing=rows.get('kanso:'+t.id)
+      if(owners.length&&existing)existing.evidence+=' · '+owners.join(', ')
     }
-    if(!todos&&kind==='workspace')failed.push('Task source')
+    if(!todos&&!orcaItemsSource&&kind==='workspace')failed.push('Task source')
   }
-  if(team&&trees)coverage.push('Worktrees × '+ws.length)
+  if(team&&trees)coverage.push('Worktrees × '+ws.length+(trees.truncated?' (limit)':''))
+  else if(team&&needWorktrees&&!trees)coverage.push('Worktrees (unavailable)')
   if(team&&botList)coverage.push('Bots × '+members.length)
   if(opts.stdin){
-    const raw=readFileSync(0,'utf8')
-    assert(Buffer.byteLength(raw)<512000)
-    const input=JSON.parse(raw)
+    const rawInput=readStdin()
+    assert(Buffer.byteLength(rawInput)<512000)
+    const input=JSON.parse(rawInput)
     assert(Array.isArray(input)&&input.length<=1000)
     const seen=new Set()
+    const orcaByNumber=new Map()
+    for(const row of rows.values()){
+      if(row.source==='orca'&&row.itemNumber){
+        orcaByNumber.set(row.itemNumber,orcaByNumber.has(row.itemNumber)?null:row)
+      }
+    }
     for(const item of input){
       assert(typeof item.id==='string'&&item.id.trim()&&item.id.length<=128&&!seen.has(item.id)&&
         states.includes(item.status)&&clean(item.title),'Invalid or duplicate supplied task')
       seen.add(item.id)
       const ref=clean(item.ref,32)
-      const original=ref&&selected.find(t=>t.ref===ref)
-      const id=original?.id??'input:'+key+':'+item.id
+      const kansoMatch=ref&&selected.find(t=>t.ref===ref)
+      const itemRefNum=/^item:([1-9]\d{0,9})$/i.exec(ref)?.[1]
+      const orcaMatch=(rows.has(item.id)&&rows.get(item.id).source==='orca'?rows.get(item.id):null)??
+        (itemRefNum?orcaByNumber.get(Number(itemRefNum))??null:null)
+      const id=kansoMatch?'kanso:'+kansoMatch.id:orcaMatch?orcaMatch.id:'input:'+key+':'+item.id
       const old=rows.get(id)
       if(old&&old.status==='done')continue
-      rows.set(id,{id:old?.id??id,title:old?.title||clean(item.title),ref,owner:clean(item.owner||bot?.name,26),
-        project:old?.project||clean(item.project||opts.project,60),status:old&&old.outcome!=='Review · 待核实审核对象'?old.status:item.status,
-        next:clean(item.next,120)||old?.next||'',evidence:clean(item.evidence,100)||old?.evidence||'',
-        outcome:clean(item.outcome,80)||old?.outcome||'',at,priority:old?.priority||0,
-        workers:Number.isInteger(item.workers)&&item.workers>=0&&item.workers<=99?item.workers:0})
+      rows.set(id,{
+        ...(old?.source?{source:old.source}:{source:'input'}),
+        ...(old?.itemNumber?{itemNumber:old.itemNumber,link:old.link}:{}),
+        id:old?.id??id,
+        title:old?.title||clean(item.title),
+        ref:old?.ref||ref,
+        owner:old?.owner||clean(item.owner||bot?.name||rawBotTarget,26),
+        project:old?.project||clean(item.project||opts.project,60),
+        status:old&&old.outcome!=='Review · 待核实审核对象'?old.status:item.status,
+        next:clean(item.next,120)||old?.next||'',
+        evidence:clean(item.evidence,100)||old?.evidence||'',
+        outcome:clean(item.outcome,80)||old?.outcome||'',
+        at:old?.at||at,
+        priority:old?.priority||0,
+        workers:Number.isInteger(item.workers)&&item.workers>=0&&item.workers<=99?item.workers:(old?.workers||0)
+      })
     }
     coverage.push('Input × '+input.length)
   }
-  if(!todos&&!opts.stdin){
+  const hasLiveSource=Boolean(todos||orcaItemsSource||opts.stdin)
+  if(!hasLiveSource){
     if(team){
       const prior=cached(boards().list)
       if(prior){
@@ -308,40 +563,56 @@ async function scan(mode,opts,config){
         return {b:prior}
       }
     }
-    throw Error('No task source available. Enable Kanso or supply verified rows via --stdin.')
+    throw Error('No task source available. Enable Orca/Kanso or supply verified rows via --stdin.')
   }
   if(!team&&!opts.stdin&&!rows.size&&kind==='workspace')coverage.push('无关联任务')
-  if((bot||opts.module)&&!opts.stdin&&!rows.size)throw Error('No reliable task mapping. Supply verified rows via --stdin.')
+  if(!team&&!opts.stdin&&!rows.size&&kind==='bot'&&!orcaItemsSource)throw Error('No reliable task mapping. Supply verified rows via --stdin.')
+  if(opts.module&&!opts.stdin&&!rows.size)throw Error('No reliable task mapping. Supply verified rows via --stdin.')
   const b={at,key,name,kind,prompt,coverage,failed,rows:sort([...rows.values()]),bots:team?members:[]}
   return {b,rev}
 }
-async function main(){
+export async function main(argv=process.argv.slice(2),io={}){
   const flag={type:'boolean'},str={type:'string'}
-  const {positionals:[mode,...rest],values:opts}=parseArgs({allowPositionals:true,options:{
+  const {positionals:[mode,...rest],values:opts}=parseArgs({args:argv,allowPositionals:true,options:{
     project:str,workspace:str,module:str,bot:str,en:flag,attention:flag,stdin:flag,'no-save':flag}})
+  const logOut=io.log??(s=>console.log(s))
+  const logErr=io.err??(s=>console.error(s))
+  const writeOut=io.write??(s=>process.stdout.write(s))
   if(mode==='configure'){
     const [key,value]=rest
     assert(rest.length===2&&!Object.keys(opts).length&&(key==='all'||Object.hasOwn(defaults,key))&&['on','off'].includes(value),
       'Use configure <all|save|kanso|orca> <on|off>')
     const result=settings({key,value:value==='on',rev:settings().rev})
-    console.log(key+'='+(key==='all'?result.save:result[key]))
-    return
+    logOut(key+'='+(key==='all'?result.save:result[key]))
+    return result
   }
   assert(['scope','overview','cached'].includes(mode)&&!rest.length,'Use scope | overview | cached')
   assert([opts.project,opts.workspace,opts.module,opts.bot].filter(Boolean).length<=(mode==='scope'?1:0))
   const config=settings()
-  const {b:raw,rev}=mode==='cached'?{b:cached(boards().list)}:await scan(mode,opts,config)
+  const {b:raw,rev}=mode==='cached'?{b:cached(boards().list)}:await scan(mode,opts,config,io)
   assert(raw,'No saved scopes')
   const b=raw.cached?raw:marked(raw,completion().ids)
-  const {source,total,count,meta,top}=view(b,opts)
+  const {source,total,count,meta,top,topLinks}=view(b,opts)
+  const {byRow}=assignDisplayIds(b.rows)
   const output=execFileSync(process.execPath,[fileURLToPath(new URL('./render.mjs',import.meta.url)),'--reply','--compact'],
     {input:'~~~ui\n'+source+'\n~~~',encoding:'utf8',windowsHide:true})
   const counts=Object.fromEntries(states.map(s=>[s,b.rows.filter(r=>r.status===s).length]))
-  console.error(JSON.stringify({scope:b.name,total,batches:count,meta,top,counts,first:b.rows.slice(0,3)}))
+  const first=b.rows.slice(0,3).map(r=>({
+    id:r.id,displayId:byRow.get(r),...(r.source?{source:r.source}:{}),
+    ...(r.itemNumber?{itemNumber:r.itemNumber}:{}),...(r.link?{link:r.link}:{}),
+    status:r.status,title:r.title,...(r.owner?{owner:r.owner}:{}),...(r.ref?{ref:r.ref}:{}),
+    ...(r.project?{project:r.project}:{}),outcome:r.outcome,
+    ...(r.next?{next:r.next}:{}),...(r.evidence?{evidence:r.evidence}:{}),
+    ...(r.workers?{workers:r.workers}:{})
+  }))
+  const summary={scope:b.name,total,batches:count,meta,top,...(topLinks.length?{topLinks}:{}),counts,first}
+  logErr(JSON.stringify(summary))
+  let saved=false
   if(!b.cached&&mode!=='cached'&&!opts['no-save']&&config.save){
-    try{save(raw,rev);console.error('Board saved')}
-    catch(e){console.error('Not saved:',e.message)}
-  }else console.error('Preview only')
-  process.stdout.write(output)
+    try{save(raw,rev);saved=true;logErr('Board saved')}
+    catch(e){logErr('Not saved: '+e.message)}
+  }else logErr('Preview only')
+  writeOut(output)
+  return {output,summary,saved,board:b}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exitCode=1})

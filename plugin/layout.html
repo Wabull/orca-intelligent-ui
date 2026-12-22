@@ -548,7 +548,7 @@ for(const id of ['archiveScope','deleteScope'])$(id).onclick=run(async()=>{
 function overviewPrompt(){
   return cached?
     t('Use Intelligent UI to summarize saved scopes only. What needs my attention?','请用 Intelligent UI 只汇总已保存的分项，哪些任务需要我处理？'):
-    t('Use Intelligent UI to scan all local projects and update the overview. What should I handle first?','请用 Intelligent UI 重新扫描本机所有项目并更新总览。哪些任务需要我优先处理？')
+    t('Use Intelligent UI to scan all local bots and projects and update the overview. What should I handle first?','请用 Intelligent UI 重新扫描本机所有项目与 Bot 并更新总览。哪些任务需要我优先处理？')
 }
 function scopePrompt(bot){
   return t('Use Intelligent UI to update the task board for the current '+(bot?'bot':'workspace')+'. What needs my attention, and what should I do next?',
