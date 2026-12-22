@@ -258,6 +258,7 @@ function localizeMetaEntry(text,en){
   if((m=/^Bot chats × (\d+)$/.exec(s)))return en?s:`Bot 会话 × ${m[1]}`
   if(s==='Bot chats')return en?s:'Bot 会话'
   if(s==='Bot chats (limit)')return en?s:'Bot 会话（已达上限）'
+  if(s==='Bot chats (active only)')return en?'Bot chats (closed hidden)':'Bot 会话（未含已关闭）'
   if((m=/^Bot chats \(invalid × (\d+)\)$/.exec(s)))return en?`Bot chats (${m[1]} invalid)`:`Bot 会话（${m[1]} 项无效）`
   if((m=/^Snapshots × (\d+)$/.exec(s)))return en?`Saved scopes × ${m[1]}`:`已存分项 × ${m[1]}`
   if(s==='Snapshots')return en?'Saved scopes':'已存分项'
@@ -529,6 +530,7 @@ const cliBinaryMissingError=err=>{
 }
 const cliUnavailableError=err=>itemsCommandUnsupportedError(err)||cliBinaryMissingError(err)
 const limitFlagUnsupported=err=>/unknown flag.*--?limit|invalid_argument.*--?limit/i.test(cliErrorText(err))
+const allFlagUnsupported=err=>/unknown flag.*--?all|invalid_argument.*--?all/i.test(cliErrorText(err))
 const aliases=w=>uniq([w?.id,w?.identity?.key,w?.identity?.key&&'identity:'+w.identity.key])
 const local=x=>Boolean(x&&typeof x==='object'&&
   (!x.hostId||x.hostId==='local')&&
@@ -660,6 +662,19 @@ export function task(t){
     outcome:review&&!reviewNeeded?'Review · 待核实审核对象':kansoOutcomeMap[t.status],owner:'',next:t.status==='done'?'':next,
     evidence:'Kanso · '+clean(t.ref,32),at:t.updatedAt,priority:kansoPriorityMap[t.priority]||0}
 }
+async function fetchBotChats(bot,runCli=cli){
+  const selector=safeArg(bot.id,128)?bot.id:safeArg(bot.name,128)?bot.name:null
+  if(!selector)return {ok:false,value:null,activeOnly:false}
+  try{
+    return {ok:true,value:unwrapEnvelope(await runCli('bot','chats',...flagArgs('bot',selector),'--all')),activeOnly:false}
+  }catch(err){
+    if(allFlagUnsupported(err)){
+      try{return {ok:true,value:unwrapEnvelope(await runCli('bot','chats',...flagArgs('bot',selector))),activeOnly:true}}
+      catch{return {ok:false,value:null,activeOnly:false}}
+    }
+    return {ok:false,value:null,activeOnly:false}
+  }
+}
 async function fetchBotItems(bot,runCli=cli){
   const selector=safeArg(bot.id,128)?bot.id:safeArg(bot.name,128)?bot.name:null
   if(!selector)return {ok:false,partial:false,items:[],truncated:false,unavailable:false,unsupported:false}
@@ -789,7 +804,8 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   const botLabel=bot?(displayNames.get(bot.id)||bot.name||bot.id):rawBotTarget
   const name=clean(opts.project||opts.module||botLabel||w?.displayName||place?.workspace||target,72)
   const key=team?'overview':hash(JSON.stringify(['local',kind,target]))
-  const rev=opts['no-save']?null:read(key)?.rev??null
+  const priorBoard=(()=>{try{return read(key)}catch{return null}})()
+  const rev=opts['no-save']?null:priorBoard?.rev??null
   const ids=uniq([...aliases(w),resolvedFolder])
   const prompt=team?'请重新扫描本机全局任务并更新总览':'请更新任务分项 '+kind+' '+JSON.stringify(bot?.id||target)
   const members=bots.map(b=>({name:displayNames.get(b.id)||clean(b.name||b.id,26),paused:b.paused===true}))
@@ -810,37 +826,38 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     else failed.push('Todo Kanso')
   }
   const botSessions=new Set()
-  let botChatsIncomplete=false
+  let botChatsIncomplete=false,botChatsActiveOnly=false
   if(bot){
-    const selector=safeArg(bot.id,128)?bot.id:safeArg(bot.name,128)?bot.name:null
-    if(!selector){
+    const chatsRes=await fetchBotChats(bot,runCli)
+    if(!chatsRes.ok){
       botChatsIncomplete=true
       failed.push('Bot chats')
-    }else{
-      const chatsRes=await get('Bot chats','bot','chats',...flagArgs('bot',selector))
-      if(!chatsRes?.ok){
+    }else if(!Array.isArray(chatsRes.value)&&Array.isArray(chatsRes.value.chats)){
+      if(chatsRes.activeOnly)botChatsActiveOnly=true
+      if(chatsRes.value.truncated){
         botChatsIncomplete=true
-      }else if(!Array.isArray(chatsRes.value)&&Array.isArray(chatsRes.value.chats)){
-        if(chatsRes.value.truncated)botChatsIncomplete=true
-        let invalidBotChats=0
-        for(const c of chatsRes.value.chats){
-          if(!c||typeof c!=='object'||Array.isArray(c)){invalidBotChats++;continue}
-          if(!local(c))continue
-          const cid=typeof c.id==='string'?c.id.trim():''
-          if(!cid){invalidBotChats++;continue}
-          botSessions.add(cid)
-        }
-        coverage.push('Bot chats × '+botSessions.size)
-        if(invalidBotChats){
-          botChatsIncomplete=true
-          failed.push('Bot chats (invalid × '+invalidBotChats+')')
-        }
-      }else{
-        botChatsIncomplete=true
-        failed.push('Bot chats')
+        failed.push('Bot chats (limit)')
       }
+      let invalidBotChats=0
+      for(const c of chatsRes.value.chats){
+        if(!c||typeof c!=='object'||Array.isArray(c)){invalidBotChats++;continue}
+        if(!local(c))continue
+        const cid=typeof c.id==='string'?c.id.trim():''
+        if(!cid){invalidBotChats++;continue}
+        botSessions.add(cid)
+      }
+      coverage.push('Bot chats × '+botSessions.size)
+      if(invalidBotChats){
+        botChatsIncomplete=true
+        failed.push('Bot chats (invalid × '+invalidBotChats+')')
+      }
+    }else{
+      botChatsIncomplete=true
+      failed.push('Bot chats')
     }
   }
+  const botChatsComplete=!botChatsIncomplete&&!botChatsActiveOnly
+  let botChatsActiveOnlyBlocked=false
   const botAgentSessions=new Set(bot?agents.filter(x=>typeof x.workspaceId==='string'&&x.workspaceId.trim()==='bot:'+bot.id&&typeof x.orcaSessionId==='string'&&x.orcaSessionId.trim()).map(x=>x.orcaSessionId.trim()):[])
   const agentBotWsBySession=new Map()
   for(const x of agents){
@@ -865,10 +882,15 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       const wsIsBot=sWs.startsWith('bot:')
       const wsMatches=sWs==='bot:'+bot.id
       const wsOtherBot=wsIsBot&&!wsMatches
-      const chatMatchesBot=chatIds.some(id=>botSessions.has(id))
-      const chatMatchesBotOrAgent=chatIds.some(id=>botSessions.has(id)||botAgentSessions.has(id))
-      if((chatMatchesBot&&wsOtherBot)||(wsMatches&&chatIds.length>0&&!chatMatchesBotOrAgent)){
+      const chatMatchesBot=chatIds.some(id=>botSessions.has(id)||botAgentSessions.has(id))
+      const chatOwnedByOtherBot=chatIds.some(id=>agentBotWsBySession.has(id)&&agentBotWsBySession.get(id)!=='bot:'+bot.id)
+      if((chatMatchesBot&&wsOtherBot)||(wsMatches&&chatOwnedByOtherBot)||(chatMatchesBot&&chatOwnedByOtherBot)){
         return {match:false,contradictory:true}
+      }
+      if(wsMatches&&chatIds.length>0&&!chatMatchesBot){
+        if(botChatsComplete)return {match:false,contradictory:true}
+        if(botChatsActiveOnly)botChatsActiveOnlyBlocked=true
+        return {match:false,contradictory:false}
       }
       return {match:chatMatchesBot||wsMatches,contradictory:false}
     }
@@ -879,6 +901,8 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
   }
   const relevant=(t,usableSessions,botMatched)=>team||(opts.project?t.project===opts.project:bot?botMatched:usableSessions.some(s=>typeof s.workspaceId==='string'&&ids.includes(s.workspaceId.trim())))
   const selected=[]
+  const allKansoById=new Map()
+  const allKansoByRef=new Map()
   const rows=new Map()
   let kansoSkipped=0,kansoInvalidLinks=0
   for(const t of todos??[]){
@@ -895,12 +919,21 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
       if(ev.match)botMatched=true
       usableSessions.push(s)
     }
+    const entry={raw:t,row,sessions:usableSessions}
+    allKansoById.set(row.id,entry)
+    const kRef=clean(t.ref,32)
+    if(kRef)allKansoByRef.set(kRef,allKansoByRef.has(kRef)?null:entry)
     if(!relevant(t,usableSessions,botMatched))continue
     selected.push({raw:t,sessions:usableSessions})
     if(bot)row.owner=clean(botLabel,26)
     rows.set(row.id,row)
   }
-  if(opts.project&&todos&&!selected.length&&!kansoSkipped&&!kansoInvalidLinks&&!opts.stdin)throw Error('No matching Kanso project tasks. Check the exact project name.')
+  if(botChatsActiveOnlyBlocked){
+    botChatsIncomplete=true
+    failed.push('Bot chats (active only)')
+  }
+  if(opts.project&&todos&&!selected.length&&!kansoSkipped&&!kansoInvalidLinks&&!opts.stdin&&!(priorBoard&&!priorBoard.deleted))throw Error('No matching Kanso project tasks. Check the exact project name.')
+  const kansoCoverageIdx=todos?coverage.length:-1
   if(todos)coverage.push('Kanso × '+rows.size)
   if(kansoSkipped)failed.push('Todo Kanso (skipped '+kansoSkipped+')')
   if(kansoInvalidLinks)failed.push('Todo Kanso (invalid links × '+kansoInvalidLinks+')')
@@ -978,23 +1011,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
     for(const r of checkedOrcaRows)rows.set(r.id,r)
     for(const num of [...dupOrcaNums].sort((a,b)=>a-b))failed.push('Orca items (duplicate #'+num+')')
   }
-  if(a){
-    const linked=new Set(selected.flatMap(x=>x.sessions.flatMap(s=>[s.sessionId,s.orcaSessionId])).filter(Boolean))
-    const visible=agents.filter(x=>team||(bot?sameBotAgent(x):opts.project?linked.has(x.orcaSessionId):ids.includes(x.worktreeId)))
-    const waiting=visible.filter(x=>['waiting','blocked'].includes(x.state)&&x.orcaSessionId!==sid)
-    const working=visible.filter(x=>x.state==='working'&&x.orcaSessionId!==sid)
-    if(!opts.project)coverage.push('Agent × '+visible.length+' (运行 '+working.length+', 等待 '+waiting.length+')')
-    else coverage.push('项目会话关联未核实')
-    for(const {raw:t,sessions:validSessions} of selected){
-      const owners=uniq(validSessions.map(s=>typeof s.agent==='string'?clean(s.agent,40):''))
-      const existing=rows.get('kanso:'+t.id)
-      if(owners.length&&existing)existing.evidence+=' · '+owners.join(', ')
-    }
-    if(!todos&&!orcaItemsSource&&kind==='workspace')failed.push('Task source')
-  }
-  if(team&&trees)coverage.push('Worktrees × '+ws.length+(trees.truncated?' (limit)':''))
-  else if(team&&needWorktrees&&!trees)coverage.push('Worktrees (unavailable)')
-  if(team&&botListValid)coverage.push('Bots × '+members.length)
+  let stdinSummary=null
   if(opts.stdin){
     const rawInput=readStdin()
     assert(Buffer.byteLength(rawInput)<512000)
@@ -1007,13 +1024,10 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         orcaByNumber.set(row.itemNumber,orcaByNumber.has(row.itemNumber)?null:row)
       }
     }
-    const kansoByRef=new Map()
-    for(const {raw:t} of selected){
-      const kRow=rows.get('kanso:'+t.id)
-      const kRef=clean(t.ref,32)
-      if(kRow&&kRef)kansoByRef.set(kRef,kansoByRef.has(kRef)?null:kRow)
-    }
-    const sourceProjectByRow=new Map([...rows.values()].map(r=>[r.id,r.project||'']))
+    const sourceProjectByRow=new Map([
+      ...[...allKansoById.values()].map(e=>[e.row.id,e.row.project||'']),
+      ...[...rows.values()].map(r=>[r.id,r.project||''])
+    ])
     const scopeProject=clean(opts.project,60)
     const optText=(x,n)=>x===undefined||x===null?{ok:true,value:''}:typeof x==='string'?{ok:true,value:clean(x,n)}:{ok:false,value:''}
     const pending=[]
@@ -1024,24 +1038,38 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         states.includes(item.status)&&clean(item.title),'Invalid or duplicate supplied task')
       seen.add(item.id)
       const ref=clean(item.ref,32)
+      const projExplicit=item.project!==undefined
       const projField=optText(item.project,60)
       const itemSource=typeof item.source==='string'&&item.source.trim()?item.source.trim().toLowerCase():null
       const itemRefMatch=/^item:([1-9]\d{0,9})$/i.exec(ref)
       const itemRefNum=itemRefMatch?Number(itemRefMatch[1]):null
-      const idRow=rows.has(item.id)?rows.get(item.id):null
-      const kansoRefAmbiguous=Boolean(ref&&kansoByRef.has(ref)&&kansoByRef.get(ref)===null)
-      const kansoRefRow=ref&&!kansoRefAmbiguous?kansoByRef.get(ref)??null:null
+      const idRow=rows.has(item.id)?rows.get(item.id):allKansoById.get(item.id)?.row??null
+      const kansoRefAmbiguous=Boolean(ref&&allKansoByRef.has(ref)&&allKansoByRef.get(ref)===null)
+      const kansoRefRow=ref&&!kansoRefAmbiguous?allKansoByRef.get(ref)?.row??null:null
       const orcaRefAmbiguous=Boolean(itemRefNum&&(dupOrcaNums.has(itemRefNum)||(orcaByNumber.has(itemRefNum)&&orcaByNumber.get(itemRefNum)===null)))
       const orcaRefRow=itemRefNum&&!orcaRefAmbiguous?orcaByNumber.get(itemRefNum)??null:null
       const explicitNativeId=/^orca-item:/i.test(item.id)
       const explicitKansoId=/^kanso:/i.test(item.id)
       const matched=uniq([idRow,kansoRefRow,orcaRefRow])
       const old=matched.length===1?matched[0]:null
+      const oldInScope=Boolean(old&&rows.has(old.id))
       const srcProj=old?sourceProjectByRow.get(old.id)||'':''
+      if(old?.source==='kanso'&&!srcProj&&projField.ok&&projField.value){
+        let set=kansoProjectClaims.get(old.id)
+        if(!set){set=new Set();kansoProjectClaims.set(old.id,set)}
+        set.add(projField.value)
+      }
+      const outOfScopeKansoConflict=Boolean(
+        old?.source==='kanso'&&!oldInScope&&(
+          kind!=='project'||
+          (srcProj&&srcProj!==scopeProject)
+        )
+      )
       const contradiction=
         !projField.ok||
         kansoRefAmbiguous||orcaRefAmbiguous||
         matched.length>1||
+        outOfScopeKansoConflict||
         Boolean(explicitNativeId&&!idRow)||
         Boolean(explicitKansoId&&!idRow&&matched.length>0)||
         Boolean(idRow?.source==='orca'&&idRow.ambiguousRef)||
@@ -1057,18 +1085,20 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         continue
       }
       if(old&&(old.status==='done'||old.status==='canceled'))continue
-      pending.push({item,old,ref,suppliedProject:projField.value})
-      if(old?.source==='kanso'&&!srcProj&&projField.value){
-        let set=kansoProjectClaims.get(old.id)
-        if(!set){set=new Set();kansoProjectClaims.set(old.id,set)}
-        set.add(projField.value)
-      }
+      if(old?.source==='kanso'&&!oldInScope&&kind==='project'&&projExplicit&&!projField.value)continue
+      pending.push({item,old,ref,suppliedProject:projField.value,projExplicit})
     }
     const conflictingKansoProjectRows=new Set([...kansoProjectClaims.entries()].filter(([,s])=>s.size>1).map(([id])=>id))
-    for(const {item,old,ref,suppliedProject} of pending){
-      if(old?.source==='kanso'&&suppliedProject&&conflictingKansoProjectRows.has(old.id)){
+    for(const {item,old,ref,suppliedProject,projExplicit} of pending){
+      if(old?.source==='kanso'&&conflictingKansoProjectRows.has(old.id)&&(suppliedProject||!rows.has(old.id))){
         inputConflicts++
         continue
+      }
+      if(old?.source==='kanso'&&!rows.has(old.id)){
+        const entry=allKansoById.get(old.id)
+        if(!entry)continue
+        selected.push({raw:entry.raw,sessions:entry.sessions})
+        rows.set(old.id,{...entry.row})
       }
       const cur=old?rows.get(old.id):null
       const id=cur?cur.id:'input:'+key+':'+item.id
@@ -1086,7 +1116,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         })
       }else if(cur?.source==='kanso'){
         const srcProj=sourceProjectByRow.get(cur.id)||''
-        const fallbackProj=srcProj?'':(suppliedProject||scopeProject)
+        const fallbackProj=srcProj?'':(suppliedProject||(!projExplicit?scopeProject:''))
         const nextProject=srcProj||cur.project||fallbackProj
         const projectApplied=Boolean(!srcProj&&fallbackProj&&fallbackProj!==cur.project)
         const suppliedOwner=clean(item.owner||botLabel,26)
@@ -1117,7 +1147,7 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
           title:clean(item.title),
           ref,
           owner:clean(item.owner||botLabel,26),
-          project:suppliedProject||scopeProject,
+          project:suppliedProject||(!projExplicit?scopeProject:''),
           status:item.status,
           next:suppliedNext,
           evidence:baseEv?clean('Input · '+baseEv,100):'Input',
@@ -1128,8 +1158,29 @@ export async function scan(mode,opts,config,{runCli=cli,readStdin=()=>readFileSy
         })
       }
     }
-    coverage.push('Input × '+inputApplied)
-    if(inputConflicts)failed.push('Input (conflict × '+inputConflicts+')')
+    if(kansoCoverageIdx>=0)coverage[kansoCoverageIdx]='Kanso × '+[...rows.values()].filter(r=>r.source==='kanso').length
+    stdinSummary={inputApplied,inputConflicts}
+  }
+  if(a){
+    const linked=new Set(selected.flatMap(x=>x.sessions.flatMap(s=>[s.sessionId,s.orcaSessionId])).filter(Boolean))
+    const visible=agents.filter(x=>team||(bot?sameBotAgent(x):opts.project?linked.has(x.orcaSessionId):ids.includes(x.worktreeId)))
+    const waiting=visible.filter(x=>['waiting','blocked'].includes(x.state)&&x.orcaSessionId!==sid)
+    const working=visible.filter(x=>x.state==='working'&&x.orcaSessionId!==sid)
+    if(!opts.project)coverage.push('Agent × '+visible.length+' (运行 '+working.length+', 等待 '+waiting.length+')')
+    else coverage.push('项目会话关联未核实')
+    for(const {raw:t,sessions:validSessions} of selected){
+      const owners=uniq(validSessions.map(s=>typeof s.agent==='string'?clean(s.agent,40):''))
+      const existing=rows.get('kanso:'+t.id)
+      if(owners.length&&existing)existing.evidence+=' · '+owners.join(', ')
+    }
+    if(!todos&&!orcaItemsSource&&kind==='workspace')failed.push('Task source')
+  }
+  if(team&&trees)coverage.push('Worktrees × '+ws.length+(trees.truncated?' (limit)':''))
+  else if(team&&needWorktrees&&!trees)coverage.push('Worktrees (unavailable)')
+  if(team&&botListValid)coverage.push('Bots × '+members.length)
+  if(stdinSummary){
+    coverage.push('Input × '+stdinSummary.inputApplied)
+    if(stdinSummary.inputConflicts)failed.push('Input (conflict × '+stdinSummary.inputConflicts+')')
   }
   const hasLiveSource=Boolean(todos||orcaItemsSource||opts.stdin)
   if(!hasLiveSource){

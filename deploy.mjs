@@ -24,6 +24,8 @@ export const files=[...Object.keys(legacy),
 const hash=f=>createHash('sha256').update(readFileSync(f)).digest('hex')
 // Fingerprints include the bundled parsers. Do not trust a version number alone.
 export const releases={
+  '4.8.2-rc.1':'ecc1c1832732e229389c1efd0bcc6aa3591a5f1eb031f4ee16a0517564cb3a3f',
+  '4.8.1':'c54823bf5055ac27de590cf4da10a391b9c79221ce7838d605359d5d7effdbec',
   '4.8.1-rc.7':'0b2a34ffe6f17b4636b4f0337b7761a5b14a182d0e1b0cf35ada4ad775dcab5e',
   '4.8.1-rc.6':'1685fc084d1d16d86024cb882a8416acdd92db8f3736d3971900bac27b0538b9',
   '4.8.1-rc.5':'47daa2548a7bcd19beff8345fe206576c3419a325e5851a5bf26a8cd974cf619',
@@ -85,7 +87,7 @@ function inventory(dir,prefix='',result={}) {
   return result
 }
 
-export function deploy(home,action) {
+export function deploy(home,action,{preserveBoards=false}={}) {
   const shared=join(home,'.agents','skills','intelligent-ui')
   const backups=join(home,'.agents','.orca-skill-backups')
   const release=Object.fromEntries(files.map(f=>[f,hash(join(source,f))]))
@@ -106,7 +108,7 @@ export function deploy(home,action) {
     const matches=manifest=>Object.keys(current).length===Object.keys(manifest).length &&
       Object.entries(manifest).every(([f,h])=>current[f]===h)
     if (matches(expected)) {
-      if(!rollback)enableBoards(home)
+      if(!rollback&&!preserveBoards)enableBoards(home)
       return 'Kept'
     }
     assert(from || matches(legacy) || matches(release),'Different installed files. Original retained.')
@@ -141,7 +143,7 @@ export function deploy(home,action) {
   try {
     renameSync(stage,shared)
     installed=true
-    if(!rollback)enableBoards(home)
+    if(!rollback&&!preserveBoards)enableBoards(home)
   }
   catch(err) {
     if(installed)renameSync(shared,stage)

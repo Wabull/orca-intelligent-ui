@@ -11,7 +11,7 @@ import {archive,list,load,save} from '../intelligent-ui/engine/library.mjs'
 import {configureDownloads} from '../intelligent-ui/scripts/chat-download.mjs'
 import {readPreferences,writePreferences} from '../intelligent-ui/scripts/orca-preferences.mjs'
 import {deploy} from '../deploy.mjs'
-import {newer,updateOrca} from './updates.mjs'
+import {newer,orcaUpdateHandler} from './updates.mjs'
 
 const manifest=JSON.parse(readFileSync(new URL('../orca-plugin.json',import.meta.url),'utf8'))
 const {enum:samples,enumLabels}=manifest.contributes.settings.find(s=>s.key==='sample')
@@ -41,40 +41,24 @@ export default function activate(orca) {
     downloadError=undefined
     return downloads
   })
-  let checking=false
-  handle('updates',async ({action,expected}={})=>{
-    if(!['check','install','auto'].includes(action))throw Error('action')
-    if(checking)throw Error('busy')
-    checking=true
-    try {
-      if(action==='auto'){
-        if(await orca.settings.get('autoUpdate')!==true)return null
-        const last=await orca.settings.get('lastAutoCheck')
-        if(last<=Date.now() && Date.now()-last<86400000)return null
-        await orca.settings.set('lastAutoCheck',Date.now())
-      }
-      return await updateOrca(manifest.version,async latest=>action==='auto'
-        ? await orca.settings.get('autoUpdate')===true
-        : action==='install' && expected===latest)
-    } finally {checking=false}
-  })
+  handle('updates',orcaUpdateHandler(orca.settings,manifest.version))
   handle('catalog',async ({lang}={})=>{
     await ready
     if(downloads===undefined){
       try{downloads=await configureDownloads();downloadError=undefined}
       catch(e){downloadError=e.message;downloads=false}
     }
-    const skill=version()
+    const installed=version()
     let retained=false
-    if(skill && newer(manifest.version,skill) && await orca.settings?.get('autoUpdate')===true){
-      try{deploy(homedir(),'--upgrade')}catch{retained=true}
+    if(installed && newer(manifest.version,installed) && await orca.settings?.get('autoSkill')===true){
+      try{deploy(homedir(),'--upgrade',{preserveBoards:true})}catch{retained=true}
     }
     const trackerPreferences=readPreferences()
     const items=list('',Infinity,undefined,trackerPreferences.values)
     if(lang==='en')for(const item of items)if(item.tier==='basic')item.title=english[item.title]??item.title
     const node=await promisify(execFile)('node',['--version'],{timeout:3000,windowsHide:true})
       .then(({stdout})=>stdout.trim(),()=>null)
-    return {node,downloads,downloadError:downloadError??null,version:version(),retained,samples,enumLabels,items,trackerPreferences}
+    return {node,downloads,retained,downloadError:downloadError??null,version:version(),samples,enumLabels,items,trackerPreferences}
   })
   handle('preview',({id,sample,basic,params,lang})=>{
     if(sample && !samples.includes(id)) throw Error('Unknown example')
