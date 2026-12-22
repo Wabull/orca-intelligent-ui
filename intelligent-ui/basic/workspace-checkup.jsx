@@ -41,30 +41,32 @@
     <Metric label={clearLabel} value={hasK?clearCount:unverifiedLabel} color={1}/>
     <Metric label={waitingLabel} value={hasW?waitingCount:unverifiedLabel} color={4}/>
   </Grid>
-  <Note>{confirmedLabel+": "+(hasC?confirmedCount:unverifiedLabel)+" + "+unverifiedLabel+": "+(hasU?unverifiedCount:unverifiedLabel)+" + "+clearLabel+": "+(hasK?clearCount:unverifiedLabel)+" = "+(allCounts?totalTopics:unverifiedLabel)+" · "+waitingLabel+": "+(hasW?waitingCount:unverifiedLabel)}</Note>
+  <Show when={allCounts>0}>
+    <Note>{confirmedLabel+": "+confirmedCount+" + "+unverifiedLabel+": "+unverifiedCount+" + "+clearLabel+": "+clearCount+" = "+totalTopics+" · "+waitingLabel+": "+(hasW?waitingCount:unverifiedLabel)}</Note>
+  </Show>
   <Tabs label={heading} options={sectionOptions}>
     <Stack>
-      <Table label={heading} columns={topicColumns} rows={uRows}/>
+      <Table label="1–6" columns={topicColumns} rows={uRows}/>
       <Fold label={expandLabel}>
         <Choice bind="uGroup" label={expandLabel} options="1–3|4–6"/>
         <Show when={uGroup===0}>
-          <Tabs label={expandLabel} options={uNamesA} panels={uDetailsA}/>
+          <Tabs label="1–3" options={uNamesA} panels={uDetailsA}/>
         </Show>
         <Show when={uGroup===1}>
-          <Tabs label={expandLabel} options={uNamesB} panels={uDetailsB}/>
+          <Tabs label="4–6" options={uNamesB} panels={uDetailsB}/>
         </Show>
       </Fold>
     </Stack>
     <Stack>
-      <Table label={heading} columns={topicColumns} rows={oRowsA}/>
-      <Table label={heading} columns={topicColumns} rows={oRowsB}/>
+      <Table label="1–4" columns={topicColumns} rows={oRowsA}/>
+      <Table label="5–7" columns={topicColumns} rows={oRowsB}/>
       <Fold label={expandLabel}>
         <Choice bind="oGroup" label={expandLabel} options="1–4|5–7"/>
         <Show when={oGroup===0}>
-          <Tabs label={expandLabel} options={oNamesA} panels={oDetailsA}/>
+          <Tabs label="1–4" options={oNamesA} panels={oDetailsA}/>
         </Show>
         <Show when={oGroup===1}>
-          <Tabs label={expandLabel} options={oNamesB} panels={oDetailsB}/>
+          <Tabs label="5–7" options={oNamesB} panels={oDetailsB}/>
         </Show>
       </Fold>
     </Stack>

@@ -35,7 +35,7 @@
     <Metric label={unpricedLabel} value={unpricedValue} color={4}/>
   </Grid>
   <Show when={hasPool>0}>
-    <Band label={allowanceLabel} value={safePoolPct} max={100} unit="%" color={3}/>
+    <Band label={allowanceLabel} value={safePoolPct} max={100} unit="%" color={3} inline slim/>
   </Show>
   <Show when={hasPool===0}>
     <Box>

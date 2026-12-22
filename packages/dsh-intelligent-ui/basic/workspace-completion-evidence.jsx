@@ -44,7 +44,7 @@
     </Show>
   </Row>
   <Show when={knownStages===4}>
-    <Band label={progressLabel} value={verifiedSteps} max={4} cells={4} color={1} percent/>
+    <Band label={progressLabel} value={verifiedSteps} max={4} cells={4} color={1} inline percent/>
   </Show>
   <Steps>
     <Row>

@@ -187,6 +187,9 @@ test('all 14 default report templates contain zero embedded fictional demo claim
       assert(!txt.includes('42%') && !txt.includes('32%'), `${id} (${lang}) DOM leaked 42%/32%`)
       const vis = visibleText(m)
       assert(vis.includes(lang === 'EN' ? 'Unknown' : '未知'), `${id} (${lang}) default report must mark unmeasured fields Unknown`)
+      if (id === 'workspace-checkup') {
+        assert(!vis.includes('Unknown + Unknown'), `${id} (${lang}) must hide unknown arithmetic equation when counts are omitted`)
+      }
       if (lang === 'EN') {
         assert.doesNotMatch(vis, /[\u3400-\u9fff]/, `${id} (EN) default leaked CJK`)
       }
@@ -291,380 +294,46 @@ test('all 14 isolated labeled fictional examples compile, label themselves as Sa
     assert.match(out, /^::orca-visual\{file="ui-[a-f0-9-]+\.html" title="[^"\\\r\n]{1,120}"\}$/)
   }
 
-  // Guide prose for decision backlog must also accurately describe node + table row highlighting (not downstream edges)
   const optGuide = read('intelligent-ui/references/workspace-checkup/optimization.md')
   assert(!optGuide.includes('downstream edges'), 'optimization.md must not claim selection highlights downstream edges')
   assert(optGuide.includes('node and table row'), 'optimization.md must state selection highlights node and table row')
 })
 
-test('adversarial: deliberate sample-value collisions never leak fictional billing rows or handoff receipts', () => {
-  // 1. Cost usage collision: measured 74% + confirmed 24.80 USD without showUsage or usageRows (EN + ZH)
-  for (const [label, params] of [
-    ['EN 74% collision', {
-      heading: 'Real billing snapshot',
-      poolBadgePrefix: 'Premium pool ',
-      poolMissingBadge: 'Premium pool: Unknown',
-      unpricedBadge: 'No unpriced rows',
-      chargeLabel: 'Confirmed charges',
-      chargeValue: '24.80 USD',
-      estimateLabel: 'Unbilled estimate',
-      estimateValue: 'Unknown',
-      poolLabel: 'Premium allowance used',
-      poolPct: 74,
-      poolMissingText: 'Unknown',
-      unpricedLabel: 'Unpriced or unknown',
-      unpricedValue: 'Unknown',
-      allowanceLabel: 'Premium model allowance utilization'
-    }],
-    ['ZH 74% collision', {
-      heading: '真实账单快照',
-      chargeValue: '24.80 USD',
-      poolPct: 74
-    }]
-  ]) {
-    const html = render(load('basic:workspace-cost-usage'), params)
-    const payload = html.replace(/<style>[\s\S]*?<\/style>/, '')
-    for (const leak of ['18.40 USD', '42%', '32%', '~6.20 USD', 'Design review', '设计评审']) {
-      assert(!payload.includes(leak), `${label} leaked fictional billing data in payload: ${leak}`)
-    }
-    const m = mountHtml(html)
-    const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, false, `${label}: 74% allowance Band must be visible`)
-    assert.equal(shows[1].hidden, true, `${label}: missing-pool box must be hidden`)
-    assert.equal(shows[2].hidden, true, `${label}: usage table must remain hidden when showUsage is not set`)
-    const vis = visibleText(m)
-    assert(vis.includes('74%') && vis.includes('24.80 USD'))
-  }
-
-  // 2. Malformed partial cost call: showUsage=1 without usageRows still shows neutral Unknown, never fictional rows
+test('all 14 views stay internally consistent across tables, expanded details, badges, and chart marks on complete second inputs', () => {
+  // 1. workspace-checkup: complete alternate 13-topic checkup (2 confirmed + 3 unknown + 8 clear = 13, 1 waiting) + partial counts
   {
-    const html = render(load('basic:workspace-cost-usage'), {
-      heading: 'Partial cost call with flag only',
-      poolPct: 74,
-      chargeValue: '24.80 USD',
-      showUsage: 1
-    })
-    const payload = html.replace(/<style>[\s\S]*?<\/style>/, '')
-    assert(!payload.includes('18.40 USD') && !payload.includes('42%') && !payload.includes('32%'))
-  }
-
-  // 3. Handoff delays collision: measured 8 / 190 / 12 / 6 without showEvents or eventRows (EN + ZH)
-  for (const [label, params] of [
-    ['EN 8/190/12/6 collision', {
-      heading: 'Real handoff durations',
-      waitSuffix: ' queue wait',
-      totalSuffix: ' end-to-end',
-      missingText: 'Unknown',
-      draftMin: 8,
-      queueMin: 190,
-      reviewMin: 12,
-      confirmMin: 6,
-      kDraft: 'Drafting effort',
-      kQueue: 'Queue wait (to pickup)',
-      kReview: 'Active review',
-      kConfirm: 'Confirmation'
-    }],
-    ['ZH 8/190/12/6 collision', {
-      heading: '真实交接耗时',
-      draftMin: 8,
-      queueMin: 190,
-      reviewMin: 12,
-      confirmMin: 6
-    }]
-  ]) {
-    const html = render(load('basic:workspace-handoff-delays'), params)
-    for (const leak of ['09:00', '09:08', '12:18', '12:30', '12:36', 'Reviewer took ownership', '评审者接手']) {
-      assert(!html.includes(leak), `${label} leaked fictional handoff event data in HTML: ${leak}`)
-    }
-    const m = mountHtml(html)
-    const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, false, `${label}: stacked bar visible when all 4 durations are known`)
-    assert.equal(shows[1].hidden, true, `${label}: pending box hidden`)
-    assert.equal(shows[2].hidden, false, `${label}: ratio note visible`)
-    assert.equal(shows[3].hidden, true, `${label}: event table & sequence hidden when showEvents is not set`)
-    const vis = visibleText(m)
-    assert(vis.includes('190 min (88%)') && vis.includes('216 min'))
-  }
-})
-
-test('adversarial: resource monitor handles omitted system disk, real zeros, and malformed values without inventing total capacity', () => {
-  // 1. Omitted system disk (otherGb left at -1), known repos=92, cache=58, free=60, missing breakdown
-  for (const [label, params, mustHave] of [
-    ['EN omitted system disk', {
-      heading: 'Scoped disk telemetry',
-      freeSuffix: ' free',
-      growthBadge: 'Trend unknown',
-      missingText: 'Unknown',
-      reposGb: 92,
-      cacheGb: 58,
-      freeGb: 60,
-      totalLabel: 'Total disk',
-      kOther: 'System & other',
-      kRepos: 'Repositories',
-      kCache: 'Shared cache (1x)',
-      kFree: 'Free space',
-      memLabel: 'Memory in use',
-      cpuLabel: 'CPU average (last 15 min)',
-      partialDiskNote: 'One or more disk partitions are unmeasured, so total disk capacity and the stacked bar stay unknown.'
-    }, ['60 GB free', 'Total disk Unknown', 'Repositories 92 GB', 'Shared cache (1x) 58 GB', 'Free space 60 GB', 'System & other: Unknown', 'Memory in use: Unknown', 'CPU average (last 15 min): Unknown']],
-    ['ZH omitted system disk', {
-      heading: '局部磁盘实测',
-      reposGb: 92,
-      cacheGb: 58,
-      freeGb: 60
-    }, ['60 GB 剩余', '磁盘总计 未知', '代码仓库 92 GB', '共享缓存（计 1 次） 58 GB', '剩余空间 60 GB', '系统与其他: 未知', '内存占用: 未知', 'CPU 均值（近 15 分钟）: 未知']]
-  ]) {
-    const html = render(load('basic:workspace-resource-monitor'), params)
-    assert(!html.includes('290') && !html.includes('500 GB') && !html.includes('210 GB') && !html.includes('6.2 GB'),
-      `${label} invented system disk, partial sum as total, or sample breakdown`)
-    const m = mountHtml(html)
-    const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, `${label}: stacked disk Diagram must be hidden when any partition is missing`)
-    assert.equal(shows[1].hidden, false, `${label}: partialDiskNote must be visible`)
-    assert.equal(shows[2].hidden, true, `${label}: mem Band must be hidden when unmeasured`)
-    assert.equal(shows[3].hidden, false, `${label}: mem Unknown note visible`)
-    assert.equal(shows[4].hidden, true, `${label}: cpu Band must be hidden when unmeasured`)
-    assert.equal(shows[5].hidden, false, `${label}: cpu Unknown note visible`)
-    assert.equal(shows[6].hidden, true, `${label}: breakdown table hidden when showBreakdown is not set`)
-    const vis = visibleText(m)
-    for (const s of mustHave) assert(vis.includes(s), `${label} missing "${s}" in "${vis}"`)
-  }
-
-  // 2. Measured real zero across all partitions + memory + CPU
-  {
-    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
-      heading: 'Measured zero disk & compute',
-      freeSuffix: ' free',
-      missingText: 'Unknown',
-      otherGb: 0,
-      reposGb: 0,
-      cacheGb: 0,
-      freeGb: 0,
-      memUsedGb: 0,
-      memTotalGb: 16,
-      cpuPct: 0,
-      totalLabel: 'Total disk',
-      kOther: 'System & other',
-      kRepos: 'Repositories',
-      kCache: 'Shared cache (1x)',
-      kFree: 'Free space',
-      memLabel: 'Memory in use',
-      cpuLabel: 'CPU average (last 15 min)'
+    const m = mountHtml(render(load('basic:workspace-checkup'), {
+      heading: 'Staging workspace checkup',
+      scopeBadge: 'Staging read-only report · In-scope only, no actions',
+      confirmedCount: 2,
+      unverifiedCount: 3,
+      clearCount: 8,
+      waitingCount: 1,
+      confirmedLabel: 'Confirmed issues',
+      unverifiedLabel: 'Unknown',
+      clearLabel: 'Clear',
+      waitingLabel: 'Waiting on owner',
+      sectionOptions: 'Understanding (6)|Optimization (7)',
+      topicColumns: 'Topic & question|One-line outcome',
+      expandLabel: 'Expand staging topic: gap & follow-up question',
+      uRows: 'Hierarchy · Who owns steps?|[Clear] Owner signs off every staging release;Context · Rules loaded?|[Issue] 1 stale local override in staging;Dependencies · Shared tools?|[Clear] Dedicated staging tooling only;Permissions · Scopes?|[Unknown] Deploy token scope unverified;Completion · Proof?|[Clear] All 4 staging stages verified;Run diff · Changes?|[Clear] Identical to last green staging run',
+      uNamesA: 'Hierarchy|Context|Dependencies',
+      uDetailsA: '[workflow-hierarchy] Clear: Owner approval receipt logged. Ask: "Who owns staging steps?";[context-audit] Issue: 1 stale local override found. Ask: "Which staging rules loaded?";[dependency-map] Clear: No shared runtime risk found. Ask: "What staging tools are shared?"',
+      uNamesB: 'Permissions|Completion|Run diff',
+      uDetailsB: '[permission-map] Unknown: Deploy token scope needs read-only check. Ask: "What can staging deployers do?";[completion-evidence] Clear: Phone check passed for staging. Ask: "What staging proof is recorded?";[run-diff] Clear: Zero diffs since last green run. Ask: "Did anything change in staging?"',
+      oRowsA: 'Resources · PC usage?|[Clear] 210 GB free, 0 unassigned procs;Automation · Overnight?|[Clear] 0h overlap across staging jobs;Work history · Time split?|[Clear] 10% rework across 10 h logged;Handoffs · Where stalled?|[Clear] 10m queue wait (20%), fast pickup',
+      oRowsB: 'Cost & pools · Pool use?|[Unknown] 1 unbilled batch to confirm;Decisions · Waiting on me?|[Issue] 1 owner tag decision blocks 2 tasks;Cleanup · Worth review?|[Unknown] 1 archive branch to verify first',
+      oNamesA: 'Resources|Automation|Work history|Handoffs',
+      oDetailsA: '[resource-monitor] Clear: 210 GB free, all procs assigned. Ask: "What uses staging resources?";[automation-timeline] Clear: 0h overlap across jobs. Ask: "Do staging jobs overlap?";[work-history] Clear: 10% rework in 10h. Ask: "Where did staging time go?";[handoff-delays] Clear: 10m wait vs 35m work. Ask: "Where did handoffs wait?"',
+      oNamesB: 'Cost & pools|Decisions|Cleanup',
+      oDetailsB: '[cost-usage] Unknown: 1 staging batch unbilled. Ask: "What used staging pools?";[decision-backlog] Issue: Approve tag waits 3h, blocks 2 tasks. Ask: "What decision waits on me?";[cleanup] Unknown: 1 archive branch unverified. Ask: "What deserves cleanup?"'
     }))
-    const vis = visibleText(m)
-    assert(vis.includes('Total disk 0 GB') && vis.includes('System & other: 0 GB'))
-    assert(vis.includes('Memory in use: 0 / 16 GB (0%)'))
-    assert(!vis.includes('NaN') && !vis.includes('Total disk Unknown'))
-    const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, 'Empty 0 GB total hides blank stacked bar cleanly')
-    assert.equal(shows[1].hidden, true, 'Partial disk warning stays hidden when all 4 partitions are measured')
-    assert.equal(shows[2].hidden, false, 'Valid 0 / 16 GB memory Band visible')
-    assert.equal(shows[4].hidden, false, 'Valid 0% CPU Band visible')
-  }
+    const txt = allText(m)
+    assert(txt.includes('Confirmed issues: 2 + Unknown: 3 + Clear: 8 = 13 · Waiting on owner: 1'))
+    assert(txt.includes('1 stale local override found') && txt.includes('Approve tag waits 3h'))
+    assert(!txt.includes('190m') && !txt.includes('6.2 GB') && !txt.includes('22% rework'))
 
-  // 3. Malformed inputs (memUsedGb > memTotalGb, memTotalGb === 0, cpuPct > 100, negative partition) stay Unknown
-  {
-    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
-      heading: 'Malformed telemetry',
-      missingText: 'Unknown',
-      otherGb: -10,
-      reposGb: 20,
-      cacheGb: 5,
-      freeGb: 10,
-      memUsedGb: 40,
-      memTotalGb: 32,
-      cpuPct: 140,
-      totalLabel: 'Total disk',
-      memLabel: 'Memory in use',
-      cpuLabel: 'CPU average'
-    }))
-    const vis = visibleText(m)
-    assert(vis.includes('Total disk Unknown') && vis.includes('Memory in use: Unknown') && vis.includes('CPU average: Unknown'))
-    assert(!vis.includes('140%') && !vis.includes('100%') && !vis.includes('40 / 32'))
-  }
-})
-
-test('adversarial: work history divides by unrounded raw sum (1/60 + 1/60 -> 50%/50%) and handles unknown/malformed inputs', () => {
-  assert.throws(() => compile(load('basic:workspace-work-history'), {totalHours: 24}), /Unknown parameter totalHours/)
-
-  // 1. Exact 1/60 h + 1/60 h -> 50% and 50% (NOT 55.6% / 55.6% = 111.2%)
-  for (const [label, params] of [
-    ['EN 1/60 + 1/60', {
-      heading: 'Two one-minute activities',
-      periodBadge: 'Period: Today',
-      reworkSuffix: ' rework',
-      missingText: 'Unknown',
-      buildHours: 1 / 60,
-      verifyHours: 1 / 60,
-      reviewHours: 0,
-      reworkHours: 0,
-      coveragePct: 100,
-      totalLabel: 'Logged time',
-      coverageLabel: 'First-pass coverage',
-      reworkMetricLabel: 'Rework time',
-      reworkShareLabel: 'Rework share',
-      buildLabel: 'Implementation',
-      verifyLabel: 'Testing & verification',
-      reviewLabel: 'Review & alignment',
-      reworkLabel: 'Rework & retries'
-    }],
-    ['ZH 1/60 + 1/60', {
-      heading: '两项一分钟活动',
-      buildHours: 1 / 60,
-      verifyHours: 1 / 60,
-      reviewHours: 0,
-      reworkHours: 0,
-      coveragePct: 100
-    }]
-  ]) {
-    const m = mountHtml(render(load('basic:workspace-work-history'), params))
-    const vis = visibleText(m)
-    assert(vis.includes('0.03 h'), `${label}: display total should round to 0.03 h`)
-    assert(vis.includes('50%'), `${label}: equal 1-minute shares must be 50%`)
-    assert(!vis.includes('55.6%'), `${label}: must never divide by rounded 0.03 h display total`)
-    const bandOutputs = descendants(m).filter(n => n.className === 'band').map(b => allText(b))
-    assert.equal(bandOutputs.length, 4)
-    assert(bandOutputs[0].includes('50%') && bandOutputs[1].includes('50%') && bandOutputs[2].includes('0%') && bandOutputs[3].includes('0%'))
-  }
-
-  // 2. 1/60 h build + 1/60 h rework -> reworkPct badge & share are exact 50% (not 56%)
-  {
-    const m = mountHtml(render(load('basic:workspace-work-history'), {
-      heading: 'One-minute build and rework',
-      reworkSuffix: ' rework',
-      buildHours: 1 / 60,
-      verifyHours: 0,
-      reviewHours: 0,
-      reworkHours: 1 / 60
-    }))
-    const vis = visibleText(m)
-    assert(vis.includes('50% rework') && !vis.includes('56%') && !vis.includes('55.6%'))
-  }
-
-  // 3. Zero logged hours -> 0 h, 0%, no NaN or dash
-  {
-    const m = mountHtml(render(load('basic:workspace-work-history'), {
-      heading: 'Zero logged hours',
-      buildHours: 0,
-      verifyHours: 0,
-      reviewHours: 0,
-      reworkHours: 0,
-      coveragePct: 0
-    }))
-    const vis = visibleText(m)
-    assert(vis.includes('0 h') && vis.includes('0%'))
-    assert(!vis.includes('NaN') && !vis.includes('—'))
-  }
-
-  // 4. Partial hours or out-of-range coverage (> 100) -> Unknown and bars hidden
-  {
-    const m = mountHtml(render(load('basic:workspace-work-history'), {
-      heading: 'Partial activity telemetry',
-      missingText: 'Unknown',
-      buildHours: 4,
-      reworkHours: 1,
-      coveragePct: 120,
-      totalLabel: 'Logged time',
-      coverageLabel: 'First-pass coverage',
-      reworkMetricLabel: 'Rework time',
-      reworkShareLabel: 'Rework share'
-    }))
-    const vis = visibleText(m)
-    assert(vis.includes('Logged time Unknown') && vis.includes('First-pass coverage Unknown') && vis.includes('Rework time 1 h') && vis.includes('Rework share Unknown'))
-    assert(!vis.includes('120%'))
-    const shows = descendants(m).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true, 'Activity percentage Bands must be hidden when any activity hour is unmeasured')
-  }
-})
-
-test('adversarial: workspace checkup restores per-topic selector with stable IDs, long bilingual inputs, and reopen persistence', t => {
-  // Generic 512-char Param guard stays intact on every bounded portion
-  assert.throws(() => compile(load('basic:workspace-checkup'), {oRowsA: 'x'.repeat(513)}), /Invalid parameter oRowsA/)
-  assert.throws(() => compile(load('basic:workspace-checkup'), {oDetailsA: 'x'.repeat(513)}), /Invalid parameter oDetailsA/)
-
-  // Exact 523-char English Optimization outcome example + >800-char realistic input
-  const oRowsA523 = 'Resources · PC usage?|[Unknown] 58 GB cache (1x), 60 GB free, some processes remain unassigned to a workspace;Automation · Overnight?|[Issue] 2 nightly jobs overlap 1h, mixed TZ;Work history · Time split?|[Issue] 22% rework, offline unlogged;Handoffs · Where stalled?|[Issue] 190m queue wait (88%), check recipient'
-  const oRowsB523 = 'Cost & pools · Pool use?|[Unknown] Premium pool 74%, 2 sessions unpriced;Decisions · Waiting on me?|[Issue] 3 waits block 4 unique tasks;Cleanup · Worth review?|[Unknown] 18 GB disk est., old branches unclear'
-  assert.equal((oRowsA523 + ';' + oRowsB523).length, 523)
-
-  const longORowsA = 'Resources · Which apps use disk and RAM?|[Unknown] 58 GB shared cache (counted once), 60 GB free, and some background processes remain unassigned to a workspace;Automation · What runs overnight?|[Issue] Two nightly indexing and audit jobs overlap by 1 hour with mixed time zones;Work history · Where did agent hours go?|[Issue] 22% rework from spec drift while offline checks remain unlogged;Handoffs · Where did work wait?|[Issue] 45m queue wait before pickup, active review pending'
-  const longORowsB = 'Cost & pools · What used my premium pool?|[Unknown] Confirmed 24.80 USD billed on standard pool while premium pool export is missing;Decisions · What waits on owner approval?|[Issue] Three pending owner decisions block four unique downstream tasks without due dates;Cleanup · What deserves safe review?|[Unknown] 18 GB unique duplicate builds estimated while three old branches need log checks'
-  assert((longORowsA + ';' + longORowsB).length > 800)
-
-  const html = render(load('basic:workspace-checkup'), {
-    heading: 'Long English workspace checkup',
-    scopeBadge: 'Read-only report · In-scope only, no actions',
-    confirmedCount: 6,
-    unverifiedCount: 5,
-    clearCount: 2,
-    waitingCount: 3,
-    confirmedLabel: 'Confirmed issues',
-    unverifiedLabel: 'Unknown',
-    clearLabel: 'Clear',
-    waitingLabel: 'Waiting on owner',
-    sectionOptions: 'Understanding (6)|Optimization (7)',
-    topicColumns: 'Topic & question|One-line outcome',
-    expandLabel: 'Expand: Select topic for evidence gap & question',
-    uRows: 'Hierarchy · Who owns steps?|[Issue] No owner approval receipt;Context · Rules loaded?|[Issue] 2 conflicts and 1 dup;Dependencies · What breaks?|[Unknown] Dynamic calls unverified;Permissions · Scopes?|[Unknown] Publish & spend unverified;Completion · Proof?|[Clear] All 4 stages verified;Run diff · Changes?|[Clear] Baseline snapshots match',
-    uNamesA: 'Hierarchy|Context|Dependencies',
-    uDetailsA: '[workflow-hierarchy] Issue: Separate release lead coordination from final owner approval. Ask: "Who owns each step?";[context-audit] Issue: Confirm governing scope precedence before editing guides. Ask: "Which rules reached the agent?";[dependency-map] Unknown: Static config cannot prove dynamic runtime calls. Ask: "What breaks if I remove this tool?"',
-    uNamesB: 'Permissions|Completion|Run diff',
-    uDetailsB: '[permission-map] Unknown: Verify actual publish and billing config directly. Ask: "Which agents can publish or spend?";[completion-evidence] Clear: Build, test, deploy and device checks all have recorded receipts. Ask: "What does done mean here?";[run-diff] Clear: Baseline and current snapshots match across all five dimensions. Ask: "What changed since it worked?"',
-    oRowsA: longORowsA,
-    oRowsB: longORowsB,
-    oNamesA: 'Resources|Automation|Work history|Handoffs',
-    oDetailsA: '[resource-monitor] Unknown: Confirm workspace ownership of unassigned memory before cleanup. Ask: "What consumes my PC?";[automation-timeline] Issue: Stagger overlapping overnight runs in one base time zone. Ask: "What runs overnight?";[work-history] Issue: Track offline verification separately without inflating logged hours. Ask: "Where did agents spend time?";[handoff-delays] Issue: Keep end-to-end totals unknown until active review and confirmation complete. Ask: "Where did work stall?"',
-    oNamesB: 'Cost & pools|Decisions|Cleanup',
-    oDetailsB: '[cost-usage] Unknown: Keep billed standard charges separate from unexported premium pool telemetry. Ask: "What uses my model pool?";[decision-backlog] Issue: Resolve the oldest owner gate first to unblock unique downstream tasks. Ask: "What decisions wait on me?";[cleanup] Unknown: Verify git logs and active sessions before removing branches or stopping processes. Ask: "What deserves cleanup?"'
-  })
-
-  // Save to disk and reopen to confirm persistence of structure, topic IDs, and interactive selectors
-  const dir = mkdtempSync(join(tmpdir(), 'iui-ws-reopen-'))
-  t.after(() => rmSync(dir, {recursive: true, force: true}))
-  const saved = join(dir, 'checkup.html')
-  writeFileSync(saved, html, 'utf8')
-  const reopened = mountHtml(read(saved))
-
-  assert(allText(reopened).includes('Confirmed issues: 6 + Unknown: 5 + Clear: 2 = 13 · Waiting on owner: 3'))
-  // Understanding fold shows ONLY ONE topic panel at a time
-  const folds = descendants(reopened).filter(n => n.tag === 'details')
-  assert.equal(folds.length, 2, 'Each section must have its own per-topic Fold')
-  const uFold = folds[0]
-  const uBtns = descendants(uFold).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-  // Initial active topic in Understanding 1-3 is [workflow-hierarchy]; [context-audit] is hidden!
-  assert(visibleText(uFold).includes('[workflow-hierarchy]') && visibleText(uFold).includes('Ask: "Who owns each step?"'))
-  assert(!visibleText(uFold).includes('[context-audit]'), 'Per-topic selector must display only one topic panel at a time')
-  // Click Context tab -> reveals [context-audit], hides [workflow-hierarchy]
-  uBtns.find(b => b.textContent === 'Context').click()
-  assert(visibleText(uFold).includes('[context-audit]') && !visibleText(uFold).includes('[workflow-hierarchy]'))
-  // Switch group 1–3 -> 4–6 and select Run diff
-  uBtns.find(b => b.textContent === '4–6').click()
-  const runDiffBtn = descendants(uFold).find(b => b.tag === 'button' && b.textContent === 'Run diff')
-  runDiffBtn.click()
-  assert(visibleText(uFold).includes('[run-diff]') && visibleText(uFold).includes('What changed since it worked?'))
-
-  // Switch top section to Optimization and verify per-topic selection across 1–4 and 5–7
-  const topTabs = descendants(reopened).filter(n => n.tag === 'button' && n.textContent.includes('Optimization'))
-  topTabs[0].click()
-  const oFold = folds[1]
-  assert(visibleText(oFold).includes('[resource-monitor]') && !visibleText(oFold).includes('[handoff-delays]'))
-  descendants(oFold).find(b => b.tag === 'button' && b.textContent === '5–7').click()
-  descendants(oFold).find(b => b.tag === 'button' && b.textContent === 'Cost & pools').click()
-  assert(visibleText(oFold).includes('[cost-usage]') && visibleText(oFold).includes('What uses my model pool?'))
-
-  // Realistic longer Chinese input renders cleanly with all 13 topics preserved
-  const zhLong = mountHtml(render(load('basic:workspace-checkup'), {
-    heading: '较长中文工作区体检总览',
-    oRowsA: '资源监控 · 哪些进程与目录占用了本机磁盘与内存？|[未知] 共享缓存 58 GB 仅计一次、磁盘剩余 60 GB，另有部分后台进程尚未归属到明确工作区;排程时间轴 · 夜间定时任务是否存在跨午夜重叠？|[问题] 两项夜间索引与依赖扫描任务在同一基准时区重叠 1 小时;工作历史 · 本周 Agent 实测工时如何分布？|[问题] 返工占已记录工时的 22%，离线核对无时间戳不并入总计;交接等待 · 任务流转具体卡在哪个交接环节？|[问题] 评审接手前队列等待 45 分钟，当前仍在评审中',
-    oRowsB: '模型额度 · 高阶额度池与已出账费用如何拆分？|[未知] 标准池已出账 24.80 USD，但缺少高阶额度池导出数据故保持未知;决策积压 · 目前有哪些事项在等待负责人拍板？|[问题] 3 项待决事项阻塞 4 个去重后的下游任务且缺少明确截止时间;清理候选 · 哪些旧分支、重复构建与闲置进程值得核查？|[未知] 唯一磁盘可回收估算 18 GB，旧分支需先核对提交记录后再决定'
-  }))
-  assert(allText(zhLong).includes('另有部分后台进程尚未归属到明确工作区'))
-  assert(allText(zhLong).includes('缺少高阶额度池导出数据故保持未知'))
-})
-
-test('all 14 views stay internally consistent on complete second inputs with zero sample leakage', () => {
-  // 1. workspace-checkup: partial counts (confirmed only -> total stays Unknown) + complete alternate counts
-  {
+    // Partial counts keep equation hidden and omitted metrics Unknown
     const partial = mountHtml(render(load('basic:workspace-checkup'), {
       heading: 'Partial count checkup',
       confirmedCount: 2,
@@ -673,7 +342,9 @@ test('all 14 views stay internally consistent on complete second inputs with zer
       clearLabel: 'Clear',
       waitingLabel: 'Waiting on owner'
     }))
-    assert(visibleText(partial).includes('Confirmed issues: 2 + Unknown: Unknown + Clear: Unknown = Unknown · Waiting on owner: Unknown'))
+    const pVis = visibleText(partial)
+    assert(pVis.includes('Confirmed issues 2') && pVis.includes('Waiting on owner Unknown'))
+    assert(!pVis.includes('Unknown + Unknown'))
   }
 
   // 2. workspace-workflow-hierarchy
@@ -706,6 +377,7 @@ test('all 14 views stay internally consistent on complete second inputs with zer
     }))
     const txt = allText(m)
     assert(txt.includes('Product owner') && txt.includes('Docs coordinator') && txt.includes('Changed 1 / 3'))
+    assert(!txt.includes('Publisher agent') && !txt.includes('Auto-send'))
   }
 
   // 3. workspace-context-audit (0 conflicts hides conflict comparison fold cleanly)
@@ -729,19 +401,21 @@ test('all 14 views stay internally consistent on complete second inputs with zer
       showSources: 1,
       sourcesLabel: 'Staging Markdown guides and evidence state',
       sourceColumns: 'Source & status|Finding',
-      sourceRows: 'Root guide (Repo P1) · Applied|Owner sign-off followed;Legacy guide (Dir P3) · Unknown|No load trace',
+      sourceRows: 'Root guide (Repo P1) · Applied|Owner sign-off followed;CI guide (Repo P2) · Applied|Lint check followed;Legacy guide (Dir P3) · Unknown|No load trace',
       collisionRow: 0,
       takeaway: 'Zero conflicts found across loaded guides; legacy guide load status remains unknown.'
     }))
     const vis = visibleText(m)
     assert(vis.includes('0 conflicting rules') && vis.includes('1 unknown evidence') && vis.includes('Root guide'))
-    assert(!vis.includes('Rule state'))
+    assert(!vis.includes('Rule state') && !vis.includes('Team guide'))
   }
 
   // 4. workspace-dependency-map (valid dedicated + malformed shared > unique -> Unknown)
   {
     const m = mountHtml(render(load('basic:workspace-dependency-map'), {
       heading: 'Minimal pipeline deps',
+      sharedBadge: 'Shared deps counted 1x',
+      impactBadge: 'Check before removal',
       missingText: 'Unknown',
       showGraph: 1,
       focusLabel: 'Focus component',
@@ -758,10 +432,13 @@ test('all 14 views stay internally consistent on complete second inputs with zer
       impactedCount: 2,
       impactLabel: 'Removal impact per pipeline component',
       impactColumns: 'Item & kind|Uses|If removed',
-      impactRows: 'Linter (Tool)|1 · Dedicated|Builder skips lint;Signer (Tool)|1 · Dedicated|Deploy unsigned;Builder (Agent)|1 · Dedicated|No artifact;Deploy (Flow)|0 · Leaf|Publish pauses'
+      impactRows: 'Linter (Tool)|1 · Dedicated|Builder skips lint;Signer (Tool)|1 · Dedicated|Deploy unsigned;Builder (Agent)|1 · Dedicated|No artifact;Deploy (Flow)|0 · Leaf|Publish pauses',
+      guardFold: 'Expand: Static pipeline scope note',
+      dedupNote: 'Each tool is dedicated to one downstream stage; runtime plugins were not inspected.'
     }))
     const vis = visibleText(m)
     assert(vis.includes('Unique deps 3') && vis.includes('Shared (1x) 0') && vis.includes('Dedicated 3') && vis.includes('Affected flows 2'))
+    assert(!vis.includes('Validator') && !vis.includes('Nightly report'))
 
     const bad = mountHtml(render(load('basic:workspace-dependency-map'), {
       heading: 'Inconsistent dep counts',
@@ -775,7 +452,7 @@ test('all 14 views stay internally consistent on complete second inputs with zer
     assert(visibleText(bad).includes('Dedicated Unknown'), 'sharedCount > uniqueCount must stay Unknown instead of clamping to 0')
   }
 
-  // 5. workspace-permission-map (partial counts keep Audited actions Unknown; complete counts reconcile)
+  // 5. workspace-permission-map (partial counts keep Audited actions Unknown; complete 6-action sandbox audit)
   {
     const partial = mountHtml(render(load('basic:workspace-permission-map'), {
       heading: 'Partial permission audit',
@@ -803,31 +480,484 @@ test('all 14 views stay internally consistent on complete second inputs with zer
       showMatrix: 1,
       matrixLabel: 'Sandbox permission audit',
       matrixColumns: 'Agent & action|Request vs grant|Status',
-      matrixRows: 'Reader · Read|Docs -> Docs|Granted;Deployer · Publish|Prod -> None|Denied',
-      highlightRow: 2
+      matrixRows: 'Reader · Read|Docs -> Docs|Granted;Builder · Write|Branch -> Branch|Granted;Tester · Read|Fixtures -> Fixtures|Granted;Linter · Read|Src -> Src|Granted;Packager · Write|Dist -> Dist|Granted;Deployer · Publish|Prod -> None|Denied',
+      highlightRow: 6,
+      checkFold: 'Expand: Sandbox audit checklist',
+      checkItems: 'Confirm prod publish stays denied|Verify branch write isolation',
+      checkChecked: 'none',
+      takeaway: 'All six sandbox actions have verified states and production publish stays denied.'
     }))
     assert(visibleText(full).includes('Audited actions 6') && visibleText(full).includes('0 unknown'))
   }
 
-  // 6. workspace-completion-evidence (partial unknown vs non-contiguous 1,0,1,0 vs full 4/4)
+  // 6. workspace-completion-evidence: complete 4/4 verified mobile release
   {
-    assert.throws(() => compile(load('basic:workspace-completion-evidence'), {verifiedSteps: 2}), /Unknown parameter verifiedSteps/)
-    const partial = mountHtml(render(load('basic:workspace-completion-evidence'), {
-      heading: 'Partial completion',
+    const m = mountHtml(render(load('basic:workspace-completion-evidence'), {
+      heading: 'Verified mobile release',
+      gapBadge: 'User proof missing',
+      completeBadge: 'All 4 stages verified',
+      verifiedSuffix: ' verified',
       verifiedTag: '✓ Verified',
       unverifiedTag: 'Unverified',
       missingText: 'Unknown',
-      verifiedSuffix: ' verified',
+      progressLabel: 'Verified stages',
+      stage1: 'Built · Release package checksum matched',
       stage1Verified: 1,
-      stage2Verified: 0,
-      stage3Verified: -1,
-      stage4Verified: 5 // out-of-range invalid -> treated as Unknown
+      stage2: 'Tests pass · Unit and layout checks green',
+      stage2Verified: 1,
+      stage3: 'Deployed · Production version matched',
+      stage3Verified: 1,
+      stage4: 'User confirmation · Opened on phone at 14:05',
+      stage4Verified: 1,
+      showEvidence: 1,
+      evidenceLabel: 'Recorded proof for every release stage',
+      evidenceColumns: 'Stage|Evidence|Verdict',
+      evidenceRows: 'Build|Package checksum OK|Verified;Tests|Suite passed|Verified;Deploy|Prod health OK|Verified;User|Phone check at 14:05|Verified',
+      gapRow: 0,
+      remainingFold: 'Expand: Post-release archive checks',
+      remainingItems: 'Save phone screenshot to release folder|Link checksum in changelog',
+      takeaway: 'All four release stages including real phone verification have recorded proof.'
     }))
-    const pVis = visibleText(partial)
-    assert(pVis.includes('1 / 4 verified · 2 Unknown'))
-    assert(!pVis.includes('25%'), 'Progress Band must stay hidden when any stage status is unknown')
+    const vis = visibleText(m)
+    assert(vis.includes('All 4 stages verified') && vis.includes('4 / 4 verified') && vis.includes('100%'))
+    assert(!vis.includes('Unverified'))
+    const stepItems = descendants(m).filter(n => n.tag === 'li')
+    assert.equal(stepItems.length, 4)
+    for (const li of stepItems) assert(allText(li).includes('✓ Verified'))
+  }
 
-    const gapped = mountHtml(render(load('basic:workspace-completion-evidence'), {
+  // 7. workspace-run-diff: nightly build diff (1 changed, 3 unchanged, 2 missing -> 6 checked)
+  {
+    const m = mountHtml(render(load('basic:workspace-run-diff'), {
+      heading: 'Nightly build diff',
+      diffSuffix: ' diffs · Cause uninferred',
+      noBaselineBadge: 'No verified baseline · All unknown',
+      missingSuffix: ' unknown snapshots',
+      missingText: 'Unknown',
+      runPairNote: 'Compare nightly build #41 and #42; missing dimensions stay unknown',
+      checkedLabel: 'Dimensions checked',
+      changedLabel: 'Differences found',
+      changedCount: 1,
+      unchangedLabel: 'Unchanged',
+      unchangedCount: 3,
+      missingLabel: 'Missing snapshots',
+      missingCount: 2,
+      showDetails: 1,
+      comparisonLabel: 'Verified dimensions (both snapshots recorded)',
+      comparisonColumns: 'Dimension|Build #41|Build #42',
+      comparisonRows: 'Model|Same model|Same model;Instructions|Same guide|Same guide;Tools|Packager v1.4|Packager v1.5;Input|Same fixture|Same fixture',
+      missingTableLabel: 'Missing snapshots (marked unknown; excluded from Same/Different)',
+      missingColumns: 'Dimension & state|Evidence gap',
+      missingRows: 'Permissions · Unknown|Build #41 lacked permission snapshot;Environment · Unknown|Runner image digest missing in build #42',
+      nextFold: 'Expand: Nightly isolation order',
+      nextBody: 'Re-run Packager v1.4 on the same fixture first.',
+      takeaway: 'Only Tools changed among 4 verified dimensions; Permissions and Environment remain unknown.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('1 diffs · Cause uninferred') && vis.includes('2 unknown snapshots'))
+    assert(vis.includes('Dimensions checked 6') && vis.includes('Unchanged 3') && vis.includes('Missing snapshots 2'))
+    assert(vis.includes('Changed 1 / 4') && vis.includes('Permissions · Unknown') && vis.includes('Environment · Unknown'))
+    assert(!vis.includes('Calendar connector'))
+  }
+
+  // 8. workspace-resource-monitor: complete compact laptop telemetry (100+40+10+50=200 GB) with exact SVG rect widths
+  {
+    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
+      heading: 'Compact laptop resources',
+      freeSuffix: ' free',
+      growthBadge: '+2 GB in 7d',
+      missingText: 'Unknown',
+      otherGb: 100,
+      reposGb: 40,
+      cacheGb: 10,
+      freeGb: 50,
+      memUsedGb: 8,
+      memTotalGb: 16,
+      cpuPct: 12,
+      totalLabel: 'Total disk',
+      kOther: 'OS & apps',
+      kRepos: 'Active repos',
+      kCache: 'Package cache (1x)',
+      kFree: 'Free space',
+      memLabel: 'RAM used',
+      cpuLabel: 'CPU 15m avg',
+      showBreakdown: 1,
+      breakdownColumns: 'Category|Usage & owner|Notes',
+      breakdownRows: 'Active repos|40 GB · Workspace A|Single checked-out repo;Package cache|10 GB · Shared (1x)|Reused across branches;Editor proc|1.4 GB RAM · Local|Idle language server',
+      dedupFold: 'Expand: Laptop accounting notes',
+      dedupNote: 'Total SSD capacity equals 200 GB with 50 GB free and zero unassigned processes.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('50 GB free') && vis.includes('Total disk 200 GB') && vis.includes('RAM used: 8 / 16 GB (50%)') && vis.includes('40 GB'))
+    assert(!vis.includes('92 GB') && !vis.includes('58 GB'))
+    const rects = descendants(m).filter(n => n.tag === 'rect')
+    assert.deepEqual(rects.map(r => Number(r.attributes.width)), [180, 72, 18, 90])
+  }
+
+  // 9. workspace-automation-timeline: complete staggered nightly schedule (3 charted lanes: No overlap)
+  {
+    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Staggered nightly schedule',
+      tzBadge: 'Base TZ UTC',
+      overlapPrefix: '3 charted lanes: ',
+      overlapSuffix: ' overlap',
+      noOverlapText: '3 charted lanes: No overlap',
+      missingText: 'Unknown',
+      jobALabel: 'Backup',
+      jobAStart: 0,
+      jobADur: 2,
+      jobBLabel: 'Index',
+      jobBStart: 3,
+      jobBDur: 2,
+      jobCLabel: 'Digest',
+      jobCStart: 6,
+      jobCDur: 1,
+      hourUnit: ' h',
+      kIdle: 'Idle hours',
+      timelineLabel: '24h staggered UTC lanes',
+      showSchedule: 1,
+      scheduleColumns: 'Job|Window & overlap|Last vs next',
+      scheduleRows: 'Backup|00:00-02:00 UTC · None|OK (18m) · Next 00:00;Index|03:00-05:00 UTC · None|OK (22m) · Next 03:00;Digest|06:00-07:00 UTC · None|OK (5m) · Next 06:00',
+      overlapRow: 0,
+      tzFold: 'Expand: UTC schedule note',
+      tzNote: 'All three charted jobs run in UTC with at least a 1-hour gap between windows.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('3 charted lanes: No overlap') && vis.includes('Backup') && vis.includes('Digest'))
+    assert(!vis.includes('Repo index') && !vis.includes('1 h overlap'))
+  }
+
+  // 10. workspace-work-history: complete Sprint 14 10h dataset (4+3+2+1=10h -> 40/30/20/10%)
+  {
+    const m = mountHtml(render(load('basic:workspace-work-history'), {
+      heading: 'Sprint 14 work history',
+      periodBadge: 'Period: Sprint 14',
+      reworkSuffix: ' rework',
+      missingText: 'Unknown',
+      buildHours: 4,
+      verifyHours: 3,
+      reviewHours: 2,
+      reworkHours: 1,
+      coveragePct: 90,
+      totalLabel: 'Logged time',
+      coverageLabel: 'First-pass coverage',
+      reworkMetricLabel: 'Rework time',
+      reworkShareLabel: 'Rework share',
+      buildLabel: 'Build',
+      verifyLabel: 'Verify',
+      reviewLabel: 'Review',
+      reworkLabel: 'Rework',
+      showHistory: 1,
+      historyColumns: 'Period & time|Activity & notes',
+      historyRows: 'Mon-Tue · 4 h|Build · Feature implementation;Wed · 3 h|Verify · Regression suite;Thu · 2 h|Review · PR walkthrough;Fri · 1 h|Rework · 1 narrow-screen tweak',
+      reworkRow: 4,
+      methodFold: 'Expand: Sprint 14 accounting note',
+      methodNote: 'All 10 hours were logged with timestamps; bar percentages derive strictly from the 4 activities.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('10% rework') && vis.includes('Logged time 10 h') && vis.includes('40%') && vis.includes('30%') && vis.includes('20%'))
+    assert(!vis.includes('22% rework') && !vis.includes('9.5 h'))
+  }
+
+  // 11. workspace-handoff-delays: complete 50 min handoff (20+10+15+5, 20% queue wait) with exact SVG rect widths
+  {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: 'Fast review handoff',
+      waitSuffix: ' queue wait',
+      totalSuffix: ' end-to-end',
+      pendingBadge: 'Handoff pending · Total unknown',
+      missingText: 'Unknown',
+      draftMin: 20,
+      queueMin: 10,
+      reviewMin: 15,
+      confirmMin: 5,
+      meterLabel: '50-minute fast review split',
+      kDraft: 'Drafting',
+      kQueue: 'Queue wait (to pickup)',
+      kReview: 'Active review',
+      kConfirm: 'Confirmation',
+      showEvents: 1,
+      eventsLabel: 'Fast handoff timestamps',
+      eventColumns: 'Time & stage|Event & actor',
+      eventRows: '10:00 · Drafting|Draft started · Author;10:20 · Queued|Review requested · Author;10:30 · Active review|Picked up · Reviewer;10:45 · Review done|Approved · Reviewer;10:50 · Confirmed|Owner confirmed · Owner',
+      stallRow: 3,
+      seqLabel: 'Fast handoff flow',
+      seqNodes: 'Author|Queue|Reviewer|Owner',
+      seqEdges: '1>2:10:20 Submit;2>3:10:30 Pick up (10m);3>1:10:45 Feedback (15m);1>4:10:50 Confirm',
+      takeaway: 'Active work (35 min) dominates queue wait (10 min); no pickup bottleneck.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('10 min (20%) queue wait') && vis.includes('50 min end-to-end'))
+    assert(vis.includes('10:30 · Active review') && vis.includes('Fast handoff flow'))
+    assert(!vis.includes('190 min') && !vis.includes('12:18') && !vis.includes('Handoff pending'))
+    const meter = descendants(m).find(n => n.tag === 'svg' && n.attributes.viewBox === '0 0 360 24')
+    const rects = descendants(meter).filter(n => n.tag === 'rect')
+    assert.deepEqual(rects.map(r => Number(r.attributes.width)), [144, 72, 108, 36])
+  }
+
+  // 12. workspace-cost-usage: complete light week model usage (28% pool, 0 unpriced aligned)
+  {
+    const m = mountHtml(render(load('basic:workspace-cost-usage'), {
+      heading: 'Light week model usage',
+      poolBadgePrefix: 'Premium pool ',
+      poolMissingBadge: 'Premium pool: Unknown',
+      unpricedBadge: '0 unpriced categories',
+      chargeLabel: 'Confirmed charges',
+      chargeValue: '4.10 USD',
+      estimateLabel: 'Unbilled estimate',
+      estimateValue: '~0.90 USD',
+      poolLabel: 'Premium allowance used',
+      poolPct: 28,
+      poolMissingText: 'Unknown',
+      unpricedLabel: 'Unpriced or unknown',
+      unpricedValue: '0 sessions',
+      allowanceLabel: 'Premium allowance utilization',
+      showUsage: 1,
+      usageLabel: 'Light week usage by work type',
+      usageColumns: 'Work & pool|Amount|Basis & notes',
+      usageRows: 'Bug triage · Premium|28% of pool|Plan limit · 2 short sessions;Unit tests · Standard|4.10 USD|Billed · Verified export;Doc check · Standard|~0.90 USD|Estimate · Current day',
+      topRow: 1,
+      caveatFold: 'Expand: Light week billing basis',
+      caveatBody: 'All sessions were metered from local exports; billed charges, estimates and pool limits stay separate.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('Premium pool 28%') && vis.includes('4.10 USD') && vis.includes('0 sessions') && vis.includes('Bug triage · Premium'))
+    assert(!vis.includes('74%') && !vis.includes('18.40 USD') && !vis.includes('Premium pool: Unknown'))
+  }
+
+  // 13. workspace-decision-backlog: complete 1-decision queue with ZERO filler
+  {
+    const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
+      heading: 'Single release decision',
+      waitingSuffix: ' waiting on owner',
+      unlockPrefix: 'Unlocks unique tasks: ',
+      clearBadge: 'No waiting decisions',
+      waitingLabel: 'Waiting decisions',
+      waitingCount: 1,
+      blockedLabel: 'Unique blocked tasks',
+      blockedCount: 2,
+      oldestLabel: 'Oldest wait',
+      oldestWait: '3h',
+      showDetails: 1,
+      focusLabel: 'Highlight decision node and row (or all)',
+      focusOptions: 'All decisions|Approve tag',
+      graphLabel: 'Single waiting decision and its 2 unlocked release tasks',
+      nodes: 'Approve tag|Publish zip|Post changelog',
+      edges: '1>2:Allows zip;1>3:Allows notes',
+      backlogLabel: 'Single waiting release decision',
+      backlogColumns: 'Decision|Wait & owner|Unlocks|Status',
+      backlogRows: 'Approve tag|3h · Owner|Publish zip, changelog|Waiting',
+      noteFold: 'Expand: Single-decision boundary',
+      noteBody: 'Selecting an option only highlights its node and table row locally and never approves.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('1 waiting on owner') && vis.includes('Unlocks unique tasks: 2') && vis.includes('Approve tag'))
+    assert(!vis.includes('Approve scope'))
+  }
+
+  // 14. workspace-cleanup: complete monthly cleanup review (6.5 GB disk, 20 GB shared, 0.8 GB RAM, 1 uncertain)
+  {
+    const m = mountHtml(render(load('basic:workspace-cleanup'), {
+      heading: 'Monthly cleanup review',
+      reclaimSuffix: ' unique disk est.',
+      safetyBadge: 'Inventory only · No deletes',
+      uniqueLabel: 'Unique disk est.',
+      uniqueDiskGb: 6.5,
+      sharedLabel: 'Shared cache (1x)',
+      sharedDiskGb: 20,
+      ramLabel: 'Idle process RAM',
+      idleRamGb: 0.8,
+      uncertainLabel: 'Uncertain items',
+      uncertainCount: 1,
+      showCandidates: 1,
+      candidatesLabel: 'Monthly cleanup inventory',
+      candidateColumns: 'Item & size|Status & age|Preserve first',
+      candidateRows: 'Old dist zips · 6.5 GB|Unused · 30d ago|Archive checksum list first;Shared npm cache · 20 GB (1x)|Shared · Active|Count once, keep active;Idle watcher · 0.8 GB RAM|[Uncertain] Idle 4h|Check active terminal first',
+      cautionRow: 3,
+      preserveFold: 'Expand: Monthly preservation checks',
+      preserveLabel: 'Preservation checks',
+      preserveItems: 'Record checksums before removing old zips|Verify watcher has no open build',
+      preserveChecked: 'none',
+      takeaway: 'Unique disk (6.5 GB), shared cache (20 GB) and idle RAM (0.8 GB) stay separate; no deletes run here.'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('~6.5 GB unique disk est.') && vis.includes('20 GB') && vis.includes('0.8 GB') && vis.includes('Uncertain items 1'))
+    assert(!vis.includes('~18 GB') && !vis.includes('Old branches'))
+  }
+})
+
+test('regression: overnight automation timeline wraps across midnight, deduplicates 3-way overlaps, and scopes to 3 charted lanes', () => {
+  // 1. Overnight wrap + 4-row schedule: 23:00 for 2h overlaps 00:00 for 1h -> 3 charted lanes: 1 h overlap + wrapped rects
+  {
+    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Overnight wrap + 4-row schedule',
+      tzBadge: 'Base TZ UTC',
+      overlapPrefix: '3 charted lanes: ',
+      overlapSuffix: ' overlap',
+      noOverlapText: '3 charted lanes: No overlap',
+      missingText: 'Unknown',
+      hourUnit: ' h',
+      jobALabel: 'Nightly archive',
+      jobAStart: 23,
+      jobADur: 2,
+      jobBLabel: 'Midnight indexer',
+      jobBStart: 0,
+      jobBDur: 1,
+      jobCLabel: 'Morning digest',
+      jobCStart: 5,
+      jobCDur: 1,
+      showSchedule: 1,
+      scheduleColumns: 'Job|Window|Status',
+      scheduleRows: 'Nightly archive|23:00-01:00|OK;Midnight indexer|00:00-01:00|OK;Morning digest|05:00-06:00|OK;Extra job 4|05:30-06:30|Outside 3-lane chart'
+    }))
+    const txt = visibleText(m)
+    assert(txt.includes('3 charted lanes: 1 h overlap'), 'Expected 3 charted lanes: 1 h overlap, got: ' + txt)
+    assert(!txt.includes('No overlap'))
+    const rects = descendants(m).filter(n => n.tag === 'rect')
+    assert.equal(Number(rects[3].attributes.x), 12 + 23 * 14)
+    assert.equal(Number(rects[3].attributes.width), 14)
+    assert.equal(Number(rects[4].attributes.x), 12)
+    assert.equal(Number(rects[4].attributes.width), 14)
+    assert.equal(Number(rects[5].attributes.x), 12)
+    assert.equal(Number(rects[5].attributes.width), 14)
+    assert.equal(Number(rects[6].attributes.width), 0)
+  }
+
+  // 2. Midnight boundary touching without overlap: 22:00 for 2h + 00:00 for 2h -> 3 charted lanes: No overlap
+  {
+    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Midnight touch check',
+      overlapPrefix: '3 charted lanes: ',
+      overlapSuffix: ' overlap',
+      noOverlapText: '3 charted lanes: No overlap',
+      hourUnit: ' h',
+      jobAStart: 22, jobADur: 2,
+      jobBStart: 0, jobBDur: 2,
+      jobCStart: 6, jobCDur: 1
+    }))
+    assert(visibleText(m).includes('3 charted lanes: No overlap'))
+  }
+
+  // 3. 3-way simultaneous overlap: 1..3 x 3 -> 2 h unique overlap (not 6 h)
+  {
+    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Three-way overlap check',
+      overlapPrefix: '3 charted lanes: ',
+      overlapSuffix: ' overlap',
+      noOverlapText: '3 charted lanes: No overlap',
+      hourUnit: ' h',
+      jobAStart: 1, jobADur: 2,
+      jobBStart: 1, jobBDur: 2,
+      jobCStart: 1, jobCDur: 2
+    }))
+    const txt = visibleText(m)
+    assert(txt.includes('3 charted lanes: 2 h overlap') && !txt.includes('6 h overlap'))
+  }
+
+  // 4. Staggered concurrent pairs: 1..4, 2..5, 3..6 -> unique overlapped clock hours [2,5] = 3 h (NOT 5 h)
+  {
+    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Staggered overlap check',
+      overlapPrefix: '3 charted lanes: ',
+      overlapSuffix: ' overlap',
+      noOverlapText: '3 charted lanes: No overlap',
+      hourUnit: ' h',
+      jobAStart: 1, jobADur: 3,
+      jobBStart: 2, jobBDur: 3,
+      jobCStart: 3, jobCDur: 3
+    }))
+    const txt = visibleText(m)
+    assert(txt.includes('3 charted lanes: 3 h overlap') && !txt.includes('5 h overlap'))
+  }
+
+  // 5. 3-way overnight wrap: 23:00 for 3h x 3 -> 3 h unique overlap
+  {
+    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Three-way overnight check',
+      overlapPrefix: '3 charted lanes: ',
+      overlapSuffix: ' overlap',
+      noOverlapText: '3 charted lanes: No overlap',
+      hourUnit: ' h',
+      jobAStart: 23, jobADur: 3,
+      jobBStart: 23, jobBDur: 3,
+      jobCStart: 23, jobCDur: 3
+    }))
+    assert(visibleText(m).includes('3 charted lanes: 3 h overlap'))
+  }
+
+  // 6. Invalid out-of-range hour input -> 3 charted lanes: Unknown
+  {
+    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
+      heading: 'Invalid hour input',
+      overlapPrefix: '3 charted lanes: ',
+      missingText: 'Unknown',
+      jobAStart: 28, jobADur: 2,
+      jobBStart: 1, jobBDur: 2,
+      jobCStart: 5, jobCDur: 1
+    }))
+    assert(visibleText(m).includes('3 charted lanes: Unknown'))
+  }
+})
+
+test('regression: decision backlog supports 1 real decision without filler, 0 decisions empty queue, and accurate node+row wording', () => {
+  // 1-decision queue: option 0 is All decisions (no row highlighted), option 1 highlights row 1
+  {
+    const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
+      heading: 'One waiting decision',
+      waitingSuffix: ' waiting on owner',
+      unlockPrefix: 'Unlocks unique tasks: ',
+      clearBadge: 'No waiting decisions',
+      waitingCount: 1,
+      blockedCount: 2,
+      oldestWait: '3h',
+      showDetails: 1,
+      focusOptions: 'All decisions|Approve tag',
+      nodes: 'Approve tag|Publish zip|Post changelog',
+      edges: '1>2:Allows zip;1>3:Allows notes',
+      backlogRows: 'Approve tag|3h · Owner|Publish zip, changelog|Waiting'
+    }))
+    const btns = descendants(m).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+    assert.equal(btns.length, 2)
+    assert.equal(btns[0].textContent, 'All decisions')
+    assert.equal(btns[1].textContent, 'Approve tag')
+    const rows = descendants(m).filter(n => n.tag === 'tbody')[0].children
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].classList.has('selected'), false)
+    btns[1].click()
+    assert.equal(rows[0].classList.has('selected'), true)
+  }
+
+  // 0-decision empty queue: Choice, Graph and Table stay hidden, explicit empty state visible
+  {
+    const m = mountHtml(render(load('basic:workspace-decision-backlog'), {
+      heading: 'Empty decision queue',
+      waitingSuffix: ' waiting on owner',
+      unlockPrefix: 'Unlocks unique tasks: ',
+      clearBadge: 'No waiting decisions',
+      waitingLabel: 'Waiting decisions',
+      waitingCount: 0,
+      blockedLabel: 'Unique blocked tasks',
+      blockedCount: 0,
+      oldestLabel: 'Oldest wait',
+      oldestWait: 'None',
+      emptyNote: 'No decisions are waiting on the owner right now.'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows.length, 2)
+    assert.equal(shows[0].hidden, true, 'Choice/Graph/Table wrapper must be hidden when waitingCount is 0')
+    assert.equal(shows[1].hidden, false, 'Empty-queue notice must be visible when waitingCount is 0')
+    const vis = visibleText(m)
+    assert(vis.includes('0 waiting on owner') && vis.includes('No waiting decisions') && vis.includes('No decisions are waiting on the owner right now.'))
+    assert(!vis.includes('确认发布范围') && !vis.includes('Approve scope'))
+  }
+})
+
+test('regression: completion evidence drives each stage independently across gapped, alternating, zero, and partial/malformed states', () => {
+  assert.throws(() => compile(load('basic:workspace-completion-evidence'), {verifiedSteps: 2}), /Unknown parameter verifiedSteps/)
+
+  // 1. Missing intermediate receipt (1, 0, 1, 0) + explicit no prefix .done checkmarks
+  {
+    const m = mountHtml(render(load('basic:workspace-completion-evidence'), {
       heading: 'Gapped stage verification',
       gapBadge: 'Intermediate & user proof missing',
       completeBadge: 'All 4 stages verified',
@@ -835,26 +965,113 @@ test('all 14 views stay internally consistent on complete second inputs with zer
       verifiedTag: '✓ Verified',
       unverifiedTag: 'Unverified',
       progressLabel: 'Verified stages',
-      stage1: 'Built · Checksum matched',
+      stage1: 'Built · Candidate checksum matched',
       stage1Verified: 1,
-      stage2: 'Tests · Receipt missing',
+      stage2: 'Tests · Receipt missing from run log',
       stage2Verified: 0,
-      stage3: 'Deployed · Version matched',
+      stage3: 'Deployed · Target environment version confirmed',
       stage3Verified: 1,
-      stage4: 'User · Pending',
+      stage4: 'User confirmation · Pending device check',
       stage4Verified: 0,
       showEvidence: 1,
-      evidenceRows: 'Build|OK|Verified;Tests|Missing|Missing;Deploy|OK|Verified;User|Pending|Pending',
+      evidenceRows: 'Build|Checksum matched|Verified;Tests|No test receipt|Missing;Deploy|Version readback OK|Verified;User|Not opened yet|Pending',
       gapRow: 2
     }))
-    const gVis = visibleText(gapped)
-    assert(gVis.includes('2 / 4 verified') && gVis.includes('50%'))
-    const items = descendants(gapped).filter(n => n.tag === 'li')
-    assert(allText(items[0]).includes('✓ Verified') && allText(items[1]).includes('Unverified'))
-    assert(allText(items[2]).includes('✓ Verified') && allText(items[3]).includes('Unverified'))
+    const vis = visibleText(m)
+    assert(vis.includes('Intermediate & user proof missing') && vis.includes('2 / 4 verified') && vis.includes('50%'))
+    const donePrefixSpans = descendants(m).filter(n => n.tag === 'span' && n.classList.has('done'))
+    assert.equal(donePrefixSpans.length, 0, 'Must not use prefix-only Steps done checkmarks')
+    const items = descendants(m).filter(n => n.tag === 'li')
+    assert.equal(items.length, 4)
+    assert(allText(items[0]).includes('✓ Verified') && !allText(items[0]).includes('Unverified'))
+    assert(allText(items[1]).includes('Unverified') && !allText(items[1]).includes('✓ Verified'))
+    assert(allText(items[2]).includes('✓ Verified') && !allText(items[2]).includes('Unverified'))
+    assert(allText(items[3]).includes('Unverified') && !allText(items[3]).includes('✓ Verified'))
   }
 
-  // 7. workspace-run-diff (mixed missing + unknown baseline)
+  // 2. Alternating non-contiguous stages (0, 1, 0, 1)
+  {
+    const m = mountHtml(render(load('basic:workspace-completion-evidence'), {
+      heading: 'Alternating verified stages',
+      verifiedTag: '✓ Verified',
+      unverifiedTag: 'Unverified',
+      verifiedSuffix: ' verified',
+      stage1Verified: 0, stage2Verified: 1, stage3Verified: 0, stage4Verified: 1
+    }))
+    const items = descendants(m).filter(n => n.tag === 'li')
+    assert(allText(items[0]).includes('Unverified') && allText(items[1]).includes('✓ Verified'))
+    assert(allText(items[2]).includes('Unverified') && allText(items[3]).includes('✓ Verified'))
+    assert(visibleText(m).includes('2 / 4 verified') && visibleText(m).includes('50%'))
+  }
+
+  // 3. All-zero verified stages (0, 0, 0, 0)
+  {
+    const m = mountHtml(render(load('basic:workspace-completion-evidence'), {
+      heading: 'Unverified deliverable',
+      verifiedTag: '✓ Verified',
+      unverifiedTag: 'Unverified',
+      verifiedSuffix: ' verified',
+      stage1Verified: 0, stage2Verified: 0, stage3Verified: 0, stage4Verified: 0,
+      showEvidence: 1,
+      evidenceRows: 'Build|Unknown|Unknown;Tests|Not run|Missing;Deploy|Not deployed|Missing;User|Not run|Missing'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('0 / 4 verified') && !vis.includes('✓ Verified'))
+  }
+
+  // 4. Partial / malformed flags (1, 0, -1, 5) -> Unknown, Band hidden
+  {
+    const m = mountHtml(render(load('basic:workspace-completion-evidence'), {
+      heading: 'Partial completion',
+      verifiedTag: '✓ Verified',
+      unverifiedTag: 'Unverified',
+      missingText: 'Unknown',
+      verifiedSuffix: ' verified',
+      stage1Verified: 1, stage2Verified: 0, stage3Verified: -1, stage4Verified: 5
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('1 / 4 verified · 2 Unknown') && !vis.includes('25%'))
+  }
+})
+
+test('regression: run diff handles default unknown, mixed missing rows, unknown baseline, and zero verified rows without filler', () => {
+  // 1. Default report (all -1, showDetails=0): Comparison & unknown table hidden, no-verified box visible
+  {
+    const m = mountHtml(render(load('basic:workspace-run-diff')))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[1].hidden, true, 'Comparison must be hidden by default')
+    assert.equal(shows[2].hidden, false, 'No-verified box visible by default')
+    assert.equal(shows[3].hidden, true, 'Unknown table hidden when showDetails=0')
+  }
+
+  // 2. Mixed missing snapshots (1 changed, 2 unchanged, 2 missing, showDetails=1): 3 verified pairs + 2 unknown rows
+  {
+    const m = mountHtml(render(load('basic:workspace-run-diff'), {
+      heading: 'Partial snapshot diff',
+      diffSuffix: ' diffs · Cause uninferred',
+      noBaselineBadge: 'No verified baseline · All unknown',
+      missingSuffix: ' unknown snapshots',
+      missingText: 'Unknown',
+      changedCount: 1,
+      unchangedCount: 2,
+      missingCount: 2,
+      showDetails: 1,
+      comparisonRows: 'Model|Same|Same;Tools|v1|v2;Input|Same|Same',
+      missingTableLabel: 'Missing snapshots (unknown)',
+      missingColumns: 'Dimension & state|Evidence gap',
+      missingRows: 'Permissions · Unknown|No previous permission snapshot;Instructions · Unknown|Current load trace missing'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[1].hidden, false)
+    assert.equal(shows[2].hidden, true)
+    assert.equal(shows[3].hidden, false)
+    const pairs = descendants(shows[1]).filter(n => n.className.split(' ').includes('pair'))
+    assert.equal(pairs.length, 3, 'Comparison must only contain the 3 verified dimensions')
+    const vis = visibleText(m)
+    assert(vis.includes('Changed 1 / 3') && vis.includes('Permissions · Unknown') && vis.includes('Instructions · Unknown') && vis.includes('2 unknown snapshots'))
+  }
+
+  // 3. Entirely unknown baseline (0, 0, 5, showDetails=1, comparisonRows omitted — zero filler)
   {
     const m = mountHtml(render(load('basic:workspace-run-diff'), {
       heading: 'Unknown baseline diff',
@@ -872,78 +1089,275 @@ test('all 14 views stay internally consistent on complete second inputs with zer
       noVerifiedNote: 'No dimension has both snapshots, so Same/Different comparison is omitted.',
       missingTableLabel: 'Missing snapshots',
       missingColumns: 'Dimension & state|Evidence gap',
-      missingRows: 'Model · Unknown|No baseline snapshot;Tools · Unknown|No baseline snapshot'
+      missingRows: 'Model · Unknown|No baseline snapshot;Instructions · Unknown|No baseline snapshot;Tools · Unknown|No baseline snapshot;Permissions · Unknown|No baseline snapshot;Input · Unknown|No baseline snapshot'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, false)
+    assert.equal(shows[3].hidden, false)
+    const vis = visibleText(m)
+    assert(vis.includes('No verified baseline · All unknown') && vis.includes('5 unknown snapshots') && vis.includes('Dimensions checked 5') && vis.includes('Model · Unknown') && !vis.includes('Changed '))
+  }
+
+  // 4. Zero known and zero missing dimensions (0, 0, 0)
+  {
+    const m = mountHtml(render(load('basic:workspace-run-diff'), {
+      heading: 'No dimensions recorded',
+      noBaselineBadge: 'No verified baseline · All unknown',
+      missingSuffix: ' unknown snapshots',
+      changedCount: 0,
+      unchangedCount: 0,
+      missingCount: 0,
+      noVerifiedNote: 'No snapshots were recorded for either run.'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, false)
+    assert.equal(shows[3].hidden, true)
+    assert(visibleText(m).includes('No snapshots were recorded for either run.'))
+  }
+})
+
+test('regression: handoff delays handles pending/partial EN and ZH reports and 8/190/12/6 collisions without leaking sample receipts', () => {
+  // 1. Pending handoff with real event log: 8 min draft completed, pickup/review/confirm pending (-1)
+  {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: 'Pending pickup handoff',
+      waitSuffix: ' queue wait',
+      totalSuffix: ' end-to-end',
+      pendingBadge: 'Handoff pending · Total unknown',
+      missingText: 'Unknown',
+      draftMin: 8, queueMin: -1, reviewMin: -1, confirmMin: -1,
+      pendingNote: 'End-to-end total and queue share remain unknown while any phase is pending or missing a receipt.',
+      kDraft: 'Drafting effort', kQueue: 'Queue wait (to pickup)', kReview: 'Active review', kConfirm: 'Confirmation',
+      showEvents: 1,
+      eventsLabel: 'Handoff timestamps',
+      eventColumns: 'Time & stage|Event & actor',
+      eventRows: '09:00 · Drafting|Draft started · Author agent;09:08 · Awaiting pickup|Review requested · Author agent;Unknown · Pending|Pickup receipt · Reviewer agent',
+      stallRow: 2,
+      seqLabel: 'Pending handoff flow',
+      seqNodes: 'Author agent|Queue|Reviewer agent|Owner',
+      seqEdges: '1>2:09:08 Review requested;2>3:Awaiting pickup (unknown)',
+      takeaway: 'Drafting took 8 min; pickup has not occurred yet.'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, 'Stacked bar hidden while pending')
+    assert.equal(shows[1].hidden, false, 'Pending box visible')
+    assert.equal(shows[2].hidden, true, 'Ratio note hidden while pending')
+    assert.equal(shows[3].hidden, false, 'Caller-supplied event log visible when showEvents=1')
+    const vis = visibleText(m)
+    assert(vis.includes('Handoff pending · Total unknown') && vis.includes('3 / 4 Unknown') && vis.includes('Drafting effort 8 min') && vis.includes('Queue wait (to pickup) Unknown') && vis.includes('09:08 · Awaiting pickup'))
+    assert(!vis.includes('min end-to-end') && !vis.includes('190') && !vis.includes('12:18'))
+  }
+
+  // 2. Partial (8/45/-1/-1) WITHOUT events in BOTH EN and ZH -> never leaks 190m or 12:18/12:30/12:36
+  for (const [label, params, mustHave] of [
+    ['EN minimal partial', {
+      heading: 'In-review handoff',
+      pendingBadge: 'Handoff pending · Total unknown',
+      missingText: 'Unknown',
+      pendingNote: 'End-to-end total and queue share remain unknown while any phase is pending.',
+      draftMin: 8, queueMin: 45, reviewMin: -1, confirmMin: -1,
+      kDraft: 'Drafting effort', kQueue: 'Queue wait (to pickup)', kReview: 'Active review', kConfirm: 'Confirmation',
+      takeaway: 'Keep end-to-end total unknown until every phase receipt is recorded.'
+    }, ['2 / 4 Unknown', 'Drafting effort 8 min', 'Queue wait (to pickup) 45 min', 'Active review Unknown', 'Confirmation Unknown']],
+    ['ZH minimal partial', {
+      heading: '交接等待分析（评审中）',
+      draftMin: 8, queueMin: 45, reviewMin: -1, confirmMin: -1
+    }, ['交接未完成 · 总耗时未知', '2 / 4 未知', '起草执行 8 min', '队列等待（至接手） 45 min', '实际评审 未知', '结果确认 未知']]
+  ]) {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), params))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, label)
+    assert.equal(shows[1].hidden, false, label)
+    assert.equal(shows[2].hidden, true, label)
+    assert.equal(shows[3].hidden, true, label)
+    const vis = visibleText(m)
+    for (const s of mustHave) assert(vis.includes(s), label + ' missing: ' + s)
+    for (const forbidden of ['190', '12:18', '12:30', '12:36', '216', '53 min', '85%']) {
+      assert(!vis.includes(forbidden), label + ' leaked: ' + forbidden)
+    }
+  }
+
+  // 3. Partial (8/45/-1/-1) WITH caller-supplied events in ZH -> shows 09:53, never 190/12:18
+  {
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: '交接等待分析（评审中实测）',
+      draftMin: 8, queueMin: 45, reviewMin: -1, confirmMin: -1,
+      showEvents: 1,
+      eventRows: '09:00 · 起草执行|开始准备草稿 · 作者 Agent;09:08 · 进入队列|发送评审请求 · 作者 Agent;09:53 · 已接手（等 45m）|评审者接手 · 评审 Agent;未知 · 进行中|返回意见 · 评审 Agent',
+      stallRow: 3,
+      seqEdges: '1>2:09:08 提交评审;2>3:09:53 接手（等 45m）;3>1:评审进行中（未知）',
+      takeaway: '起草耗时 8 分钟、等待接手 45 分钟；实际评审与结果确认尚无回执，总耗时与等待占比保持未知。'
     }))
     const vis = visibleText(m)
-    assert(vis.includes('No verified baseline · All unknown') && vis.includes('5 unknown snapshots') && vis.includes('Model · Unknown'))
-    assert(!vis.includes('Changed '))
+    assert(vis.includes('09:53 · 已接手（等 45m）') && vis.includes('等待接手 45 分钟'))
+    for (const forbidden of ['190', '12:18', '12:30', '12:36', '216', '53 min', '85%']) assert(!vis.includes(forbidden))
   }
 
-  // 8. workspace-automation-timeline (3-lane scope with 4 table rows, overnight wrap, 3-way dedup, out-of-range unknown)
+  // 4. All four timestamps missing (-1, -1, -1, -1)
   {
-    const m = mountHtml(render(load('basic:workspace-automation-timeline'), {
-      heading: 'Overnight wrap + 4-row schedule',
-      tzBadge: 'Base TZ UTC',
-      overlapPrefix: '3 charted lanes: ',
-      overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
+    const m = mountHtml(render(load('basic:workspace-handoff-delays'), {
+      heading: 'No handoff timestamps',
+      pendingBadge: 'Handoff pending · Total unknown',
       missingText: 'Unknown',
-      hourUnit: ' h',
-      jobALabel: 'Archive',
-      jobAStart: 23,
-      jobADur: 2,
-      jobBLabel: 'Index',
-      jobBStart: 0,
-      jobBDur: 1,
-      jobCLabel: 'Digest',
-      jobCStart: 5,
-      jobCDur: 1,
-      showSchedule: 1,
-      scheduleColumns: 'Job|Window|Status',
-      scheduleRows: 'Archive|23:00-01:00|OK;Index|00:00-01:00|OK;Digest|05:00-06:00|OK;Extra job 4|05:30-06:30|Outside 3-lane chart'
+      draftMin: -1, queueMin: -1, reviewMin: -1, confirmMin: -1,
+      kDraft: 'Drafting effort', kQueue: 'Queue wait (to pickup)', kReview: 'Active review', kConfirm: 'Confirmation'
     }))
-    assert(visibleText(m).includes('3 charted lanes: 1 h overlap'))
-    const rects = descendants(m).filter(n => n.tag === 'rect')
-    assert.equal(Number(rects[3].attributes.x), 12 + 23 * 14)
-    assert.equal(Number(rects[3].attributes.width), 14)
-    assert.equal(Number(rects[4].attributes.x), 12)
-    assert.equal(Number(rects[4].attributes.width), 14)
-
-    const threeWay = mountHtml(render(load('basic:workspace-automation-timeline'), {
-      heading: '3-way simultaneous overlap',
-      overlapPrefix: '3 charted lanes: ',
-      overlapSuffix: ' overlap',
-      noOverlapText: '3 charted lanes: No overlap',
-      hourUnit: ' h',
-      jobAStart: 1, jobADur: 2,
-      jobBStart: 1, jobBDur: 2,
-      jobCStart: 1, jobCDur: 2
-    }))
-    assert(visibleText(threeWay).includes('3 charted lanes: 2 h overlap') && !visibleText(threeWay).includes('6 h overlap'))
-
-    const noOv = mountHtml(render(load('basic:workspace-automation-timeline'), {
-      heading: 'Staggered 3 lanes + 4th job',
-      overlapPrefix: '3 charted lanes: ',
-      noOverlapText: '3 charted lanes: No overlap',
-      jobAStart: 22, jobADur: 2,
-      jobBStart: 0, jobBDur: 2,
-      jobCStart: 6, jobCDur: 1
-    }))
-    assert(visibleText(noOv).includes('3 charted lanes: No overlap'))
-
-    const invalid = mountHtml(render(load('basic:workspace-automation-timeline'), {
-      heading: 'Invalid hour input',
-      overlapPrefix: '3 charted lanes: ',
-      missingText: 'Unknown',
-      jobAStart: 28, jobADur: 2,
-      jobBStart: 1, jobBDur: 2,
-      jobCStart: 5, jobCDur: 1
-    }))
-    assert(visibleText(invalid).includes('3 charted lanes: Unknown'))
+    const vis = visibleText(m)
+    assert(vis.includes('4 / 4 Unknown') && vis.includes('Drafting effort Unknown') && vis.includes('Confirmation Unknown'))
+    assert(!vis.includes('0 min') && !vis.includes('0%') && !vis.includes('190'))
   }
 
-  // 9. workspace-cost-usage (missing -1, out-of-range 150, measured 0%, known nonzero with showUsage=1)
+  // 5. Deliberate sample-value collision (8/190/12/6) without showEvents in EN and ZH -> never leaks demo receipts
+  for (const [label, params] of [
+    ['EN 8/190/12/6 collision', {
+      heading: 'Real handoff durations',
+      waitSuffix: ' queue wait', totalSuffix: ' end-to-end', missingText: 'Unknown',
+      draftMin: 8, queueMin: 190, reviewMin: 12, confirmMin: 6,
+      kDraft: 'Drafting effort', kQueue: 'Queue wait (to pickup)', kReview: 'Active review', kConfirm: 'Confirmation'
+    }],
+    ['ZH 8/190/12/6 collision', {
+      heading: '真实交接耗时',
+      draftMin: 8, queueMin: 190, reviewMin: 12, confirmMin: 6
+    }]
+  ]) {
+    const html = render(load('basic:workspace-handoff-delays'), params)
+    const payload = html.replace(/<style>[\s\S]*?<\/style>/, '')
+    for (const leak of ['09:00', '09:08', '12:18', '12:30', '12:36', 'Reviewer took ownership', '评审者接手']) {
+      assert(!payload.includes(leak), `${label} leaked fictional handoff event: ${leak}`)
+    }
+    const m = mountHtml(html)
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false)
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, false)
+    assert.equal(shows[3].hidden, true)
+    assert(visibleText(m).includes('190 min (88%)') && visibleText(m).includes('216 min'))
+  }
+})
+
+test('regression: cost usage distinguishes unknown pool (-1), measured 0%, out-of-range, and 74% collisions with aligned unpriced status', () => {
+  // 1. Missing premium pool (-1) with confirmed 24.80 USD charges, without showUsage (EN)
   {
+    const m = mountHtml(render(load('basic:workspace-cost-usage'), {
+      heading: 'Billing only snapshot',
+      poolBadgePrefix: 'Premium pool ',
+      poolMissingBadge: 'Premium pool: Unknown',
+      unpricedBadge: 'Unpriced: Unknown',
+      chargeLabel: 'Confirmed charges',
+      chargeValue: '24.80 USD',
+      estimateLabel: 'Unbilled estimate',
+      estimateValue: '~3.10 USD',
+      poolLabel: 'Premium allowance used',
+      poolPct: -1,
+      poolMissingText: 'Unknown',
+      poolMissingNote: 'No valid premium pool export is available, so allowance utilization stays unknown; verified charges and estimates remain separate.',
+      unpricedLabel: 'Unpriced or unknown',
+      unpricedValue: 'No pool export',
+      allowanceLabel: 'Premium model allowance utilization'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true, 'Allowance Band hidden when poolPct < 0')
+    assert.equal(shows[1].hidden, false, 'Missing-pool explanation visible')
+    assert.equal(shows[2].hidden, true, 'Usage table hidden when showUsage is 0')
+    const vis = visibleText(m)
+    assert(vis.includes('Premium pool: Unknown') && vis.includes('Unpriced: Unknown') && vis.includes('Confirmed charges 24.80 USD') && vis.includes('Premium allowance used Unknown'))
+    assert(!vis.includes('74%') && !vis.includes('42%') && !vis.includes('32%') && !vis.includes('0%'))
+  }
+
+  // 2. Missing premium pool (-1) WITH real caller-supplied usage rows (ZH)
+  {
+    const m = mountHtml(render(load('basic:workspace-cost-usage'), {
+      heading: '仅账单导出（高阶池缺失）',
+      chargeValue: '24.80 USD',
+      estimateValue: '~3.10 USD',
+      poolPct: -1,
+      unpricedBadge: '高阶池未导出',
+      unpricedValue: '无高阶池导出',
+      showUsage: 1,
+      usageRows: '标准池账单|24.80 USD|已出账 · 周期已核对;当日估算|~3.10 USD|估算 · 按令牌未出账;高阶额度池|未知|未知 · 缺导出计量'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, false)
+    assert.equal(shows[2].hidden, false)
+    const vis = visibleText(m)
+    assert(vis.includes('高阶额度池：未知') && vis.includes('24.80 USD') && vis.includes('高阶包含额度已用 未知'))
+    assert(!vis.includes('74%') && !vis.includes('42%') && !vis.includes('32%') && !vis.includes('0%'))
+  }
+
+  // 3. Measured 0% premium pool with aligned 0 unpriced categories + confirmed charges
+  {
+    const m = mountHtml(render(load('basic:workspace-cost-usage'), {
+      heading: 'Standard-only billing week',
+      poolBadgePrefix: 'Premium pool ',
+      poolMissingBadge: 'Premium pool: Unknown',
+      unpricedBadge: '0 unpriced categories',
+      chargeLabel: 'Confirmed charges',
+      chargeValue: '12.40 USD',
+      estimateLabel: 'Unbilled estimate',
+      estimateValue: '0.00 USD',
+      poolLabel: 'Premium allowance used',
+      poolPct: 0,
+      poolMissingText: 'Unknown',
+      unpricedLabel: 'Unpriced or unknown',
+      unpricedValue: '0 sessions',
+      allowanceLabel: 'Premium model allowance utilization',
+      showUsage: 1,
+      usageRows: 'Standard pool · Billed|12.40 USD|Verified export;Premium pool · Measured|0% of pool|Plan limit · 0 premium runs'
+    }))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false)
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, false)
+    const vis = visibleText(m)
+    assert(vis.includes('Premium pool 0%') && vis.includes('12.40 USD') && vis.includes('0 unpriced categories') && !vis.includes('Premium pool: Unknown'))
+  }
+
+  // 4. Deliberate 74% + 24.80 USD collision without showUsage (EN & ZH) with aligned Unpriced: Unknown
+  for (const [label, params] of [
+    ['EN 74% collision', {
+      heading: 'Real billing snapshot',
+      poolBadgePrefix: 'Premium pool ',
+      poolMissingBadge: 'Premium pool: Unknown',
+      unpricedBadge: 'Unpriced: Unknown',
+      chargeLabel: 'Confirmed charges',
+      chargeValue: '24.80 USD',
+      estimateLabel: 'Unbilled estimate',
+      estimateValue: 'Unknown',
+      poolLabel: 'Premium allowance used',
+      poolPct: 74,
+      poolMissingText: 'Unknown',
+      unpricedLabel: 'Unpriced or unknown',
+      unpricedValue: 'Unknown',
+      allowanceLabel: 'Premium model allowance utilization'
+    }],
+    ['ZH 74% collision', {
+      heading: '真实账单快照',
+      chargeValue: '24.80 USD',
+      poolPct: 74
+    }]
+  ]) {
+    const html = render(load('basic:workspace-cost-usage'), params)
+    const payload = html.replace(/<style>[\s\S]*?<\/style>/, '')
+    for (const leak of ['18.40 USD', '42%', '32%', '~6.20 USD', 'Design review', '设计评审']) {
+      assert(!payload.includes(leak), `${label} leaked fictional billing data: ${leak}`)
+    }
+    const m = mountHtml(html)
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, false)
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, true)
+    assert(visibleText(m).includes('74%') && visibleText(m).includes('24.80 USD'))
+  }
+
+  // 5. Malformed partial showUsage=1 without usageRows & out-of-range poolPct=150
+  {
+    const partial = render(load('basic:workspace-cost-usage'), {heading: 'Flag only', poolPct: 74, chargeValue: '24.80 USD', showUsage: 1})
+    const payload = partial.replace(/<style>[\s\S]*?<\/style>/, '')
+    assert(!payload.includes('18.40 USD') && !payload.includes('42%') && !payload.includes('32%'))
+
     const oob = mountHtml(render(load('basic:workspace-cost-usage'), {
       heading: 'Out-of-range pool pct',
       poolMissingBadge: 'Premium pool: Unknown',
@@ -951,86 +1365,262 @@ test('all 14 views stay internally consistent on complete second inputs with zer
       poolLabel: 'Premium allowance used',
       poolPct: 150
     }))
-    assert(visibleText(oob).includes('Premium pool: Unknown') && visibleText(oob).includes('Premium allowance used Unknown'))
-    assert(!visibleText(oob).includes('150%') && !visibleText(oob).includes('100%'))
-
-    const zero = mountHtml(render(load('basic:workspace-cost-usage'), {
-      heading: 'Measured 0% pool',
-      poolBadgePrefix: 'Premium pool ',
-      poolMissingBadge: 'Premium pool: Unknown',
-      chargeLabel: 'Confirmed charges',
-      chargeValue: '12.40 USD',
-      poolLabel: 'Premium allowance used',
-      poolPct: 0,
-      showUsage: 1,
-      usageRows: 'Standard|12.40 USD|Billed;Premium|0% of pool|Measured zero'
-    }))
-    assert(visibleText(zero).includes('Premium pool 0%') && visibleText(zero).includes('12.40 USD') && !visibleText(zero).includes('Premium pool: Unknown'))
-  }
-
-  // 10. workspace-decision-backlog (1-decision zero-filler + 0-decision empty queue)
-  {
-    const one = mountHtml(render(load('basic:workspace-decision-backlog'), {
-      heading: 'Single release decision',
-      waitingSuffix: ' waiting on owner',
-      unlockPrefix: 'Unlocks unique tasks: ',
-      waitingCount: 1,
-      blockedCount: 2,
-      oldestWait: '3h',
-      showDetails: 1,
-      focusOptions: 'All decisions|Approve tag',
-      nodes: 'Approve tag|Publish zip|Post changelog',
-      edges: '1>2:Allows zip;1>3:Allows notes',
-      backlogRows: 'Approve tag|3h · Owner|Publish zip, changelog|Waiting'
-    }))
-    const btns = descendants(one).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-    assert.equal(btns.length, 2)
-    const rows = descendants(one).filter(n => n.tag === 'tbody')[0].children
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0].classList.has('selected'), false)
-    btns[1].click()
-    assert.equal(rows[0].classList.has('selected'), true)
-
-    const empty = mountHtml(render(load('basic:workspace-decision-backlog'), {
-      heading: 'Empty queue',
-      waitingSuffix: ' waiting on owner',
-      clearBadge: 'No waiting decisions',
-      waitingCount: 0,
-      blockedCount: 0,
-      oldestWait: 'None',
-      emptyNote: 'No decisions are waiting on the owner right now.'
-    }))
-    const shows = descendants(empty).filter(n => n.className === 'show')
-    assert.equal(shows[0].hidden, true)
-    assert.equal(shows[1].hidden, false)
-    assert(visibleText(empty).includes('0 waiting on owner') && visibleText(empty).includes('No waiting decisions'))
-  }
-
-  // 11. workspace-cleanup (unit separation & showCandidates=1)
-  {
-    const m = mountHtml(render(load('basic:workspace-cleanup'), {
-      heading: 'Monthly cleanup review',
-      reclaimSuffix: ' unique disk est.',
-      safetyBadge: 'Inventory only · No deletes',
-      uniqueLabel: 'Unique disk est.',
-      uniqueDiskGb: 6.5,
-      sharedLabel: 'Shared cache (1x)',
-      sharedDiskGb: 20,
-      ramLabel: 'Idle process RAM',
-      idleRamGb: 0.8,
-      uncertainLabel: 'Uncertain items',
-      uncertainCount: 1,
-      showCandidates: 1,
-      candidateRows: 'Old dist zips · 6.5 GB|Unused|Archive list;Idle watcher · 0.8 GB RAM|[Uncertain]|Check terminal',
-      preserveItems: 'Record checksums|Verify watcher'
-    }))
-    const vis = visibleText(m)
-    assert(vis.includes('~6.5 GB unique disk est.') && vis.includes('20 GB') && vis.includes('0.8 GB') && vis.includes('Uncertain items 1'))
+    assert(visibleText(oob).includes('Premium pool: Unknown') && visibleText(oob).includes('Premium allowance used Unknown') && !visibleText(oob).includes('150%') && !visibleText(oob).includes('100%'))
   }
 })
 
-test('interactive controls, escaping, zero handoff, and duplicate actors work safely', () => {
-  // Interactive cleanup checklist resets locally
+test('adversarial: resource monitor handles omitted system disk, real zeros, and malformed values without inventing total capacity', () => {
+  for (const [label, params, mustHave] of [
+    ['EN omitted system disk', {
+      heading: 'Scoped disk telemetry',
+      freeSuffix: ' free',
+      growthBadge: 'Trend unknown',
+      missingText: 'Unknown',
+      reposGb: 92, cacheGb: 58, freeGb: 60,
+      totalLabel: 'Total disk', kOther: 'System & other', kRepos: 'Repositories', kCache: 'Shared cache (1x)', kFree: 'Free space',
+      memLabel: 'Memory in use', cpuLabel: 'CPU average (last 15 min)',
+      partialDiskNote: 'One or more disk partitions are unmeasured, so total disk capacity and the stacked bar stay unknown.'
+    }, ['60 GB free', 'Total disk Unknown', 'Repositories 92 GB', 'Shared cache (1x) 58 GB', 'Free space 60 GB', 'System & other: Unknown', 'Memory in use: Unknown', 'CPU average (last 15 min): Unknown']],
+    ['ZH omitted system disk', {
+      heading: '局部磁盘实测',
+      reposGb: 92, cacheGb: 58, freeGb: 60
+    }, ['60 GB 剩余', '磁盘总计 未知', '代码仓库 92 GB', '共享缓存（计 1 次） 58 GB', '剩余空间 60 GB', '系统与其他: 未知', '内存占用: 未知', 'CPU 均值（近 15 分钟）: 未知']]
+  ]) {
+    const html = render(load('basic:workspace-resource-monitor'), params)
+    assert(!html.includes('290') && !html.includes('500 GB') && !html.includes('210 GB') && !html.includes('6.2 GB'),
+      `${label} invented system disk, partial sum as total, or sample breakdown`)
+    const m = mountHtml(html)
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, false)
+    assert.equal(shows[2].hidden, true)
+    assert.equal(shows[4].hidden, true)
+    assert.equal(shows[6].hidden, true)
+    const vis = visibleText(m)
+    for (const s of mustHave) assert(vis.includes(s), `${label} missing "${s}"`)
+  }
+
+  // Real zero across all partitions + memory + CPU
+  {
+    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
+      heading: 'Measured zero disk & compute',
+      freeSuffix: ' free', missingText: 'Unknown',
+      otherGb: 0, reposGb: 0, cacheGb: 0, freeGb: 0, memUsedGb: 0, memTotalGb: 16, cpuPct: 0,
+      totalLabel: 'Total disk', kOther: 'System & other', kRepos: 'Repositories', kCache: 'Shared cache (1x)', kFree: 'Free space',
+      memLabel: 'Memory in use', cpuLabel: 'CPU average (last 15 min)'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('Total disk 0 GB') && vis.includes('System & other: 0 GB') && vis.includes('Memory in use: 0 / 16 GB (0%)') && !vis.includes('NaN'))
+    const shows = descendants(m).filter(n => n.className === 'show')
+    assert.equal(shows[0].hidden, true)
+    assert.equal(shows[1].hidden, true)
+    assert.equal(shows[2].hidden, false)
+    assert.equal(shows[4].hidden, false)
+  }
+
+  // Malformed values stay Unknown
+  {
+    const m = mountHtml(render(load('basic:workspace-resource-monitor'), {
+      heading: 'Malformed telemetry',
+      missingText: 'Unknown',
+      otherGb: -10, reposGb: 20, cacheGb: 5, freeGb: 10, memUsedGb: 40, memTotalGb: 32, cpuPct: 140,
+      totalLabel: 'Total disk', memLabel: 'Memory in use', cpuLabel: 'CPU average'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('Total disk Unknown') && vis.includes('Memory in use: Unknown') && vis.includes('CPU average: Unknown'))
+    assert(!vis.includes('140%') && !vis.includes('100%') && !vis.includes('40 / 32'))
+  }
+})
+
+test('adversarial: work history divides by unrounded raw sum (1/60 + 1/60 -> 50%/50%) and preserves derived denominator regressions', () => {
+  assert.throws(() => compile(load('basic:workspace-work-history'), {totalHours: 24}), /Unknown parameter totalHours/)
+
+  // 1. Exact 1/60 h + 1/60 h -> 50% and 50% (NOT 55.6% / 55.6%)
+  for (const [label, params] of [
+    ['EN 1/60 + 1/60', {
+      heading: 'Two one-minute activities',
+      periodBadge: 'Period: Today', reworkSuffix: ' rework', missingText: 'Unknown',
+      buildHours: 1 / 60, verifyHours: 1 / 60, reviewHours: 0, reworkHours: 0, coveragePct: 100,
+      totalLabel: 'Logged time', coverageLabel: 'First-pass coverage', reworkMetricLabel: 'Rework time', reworkShareLabel: 'Rework share',
+      buildLabel: 'Implementation', verifyLabel: 'Testing & verification', reviewLabel: 'Review & alignment', reworkLabel: 'Rework & retries'
+    }],
+    ['ZH 1/60 + 1/60', {
+      heading: '两项一分钟活动',
+      buildHours: 1 / 60, verifyHours: 1 / 60, reviewHours: 0, reworkHours: 0, coveragePct: 100
+    }]
+  ]) {
+    const m = mountHtml(render(load('basic:workspace-work-history'), params))
+    const vis = visibleText(m)
+    assert(vis.includes('0.03 h') && vis.includes('50%') && !vis.includes('55.6%'), label)
+    const bandOutputs = descendants(m).filter(n => n.className === 'band').map(b => allText(b))
+    assert(bandOutputs[0].includes('50%') && bandOutputs[1].includes('50%') && bandOutputs[2].includes('0%') && bandOutputs[3].includes('0%'))
+  }
+
+  // 2. 1/60 h build + 1/60 h rework -> 50% rework badge & share
+  {
+    const m = mountHtml(render(load('basic:workspace-work-history'), {
+      heading: 'One-minute build and rework', reworkSuffix: ' rework',
+      buildHours: 1 / 60, verifyHours: 0, reviewHours: 0, reworkHours: 1 / 60
+    }))
+    assert(visibleText(m).includes('50% rework') && !visibleText(m).includes('56%') && !visibleText(m).includes('55.6%'))
+  }
+
+  // 3. Ordinary derived denominator (5 + 2 + 2 + 1 = 10 h -> 50/20/20/10%)
+  {
+    const m = mountHtml(render(load('basic:workspace-work-history'), {
+      heading: 'Derived denominator check',
+      buildHours: 5, verifyHours: 2, reviewHours: 2, reworkHours: 1
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('10 h') && vis.includes('50%') && vis.includes('20%') && vis.includes('10%') && !vis.includes('—'))
+  }
+
+  // 4. Zero logged hours -> 0 h, 0%, no NaN or dash
+  {
+    const m = mountHtml(render(load('basic:workspace-work-history'), {
+      heading: 'Zero logged hours',
+      buildHours: 0, verifyHours: 0, reviewHours: 0, reworkHours: 0, coveragePct: 0
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('0 h') && vis.includes('0%') && !vis.includes('NaN') && !vis.includes('—'))
+  }
+
+  // 5. Partial hours or out-of-range coverage (> 100) -> Unknown and bars hidden
+  {
+    const m = mountHtml(render(load('basic:workspace-work-history'), {
+      heading: 'Partial activity telemetry', missingText: 'Unknown',
+      buildHours: 4, reworkHours: 1, coveragePct: 120,
+      totalLabel: 'Logged time', coverageLabel: 'First-pass coverage', reworkMetricLabel: 'Rework time', reworkShareLabel: 'Rework share'
+    }))
+    const vis = visibleText(m)
+    assert(vis.includes('Logged time Unknown') && vis.includes('First-pass coverage Unknown') && vis.includes('Rework time 1 h') && vis.includes('Rework share Unknown') && !vis.includes('120%'))
+    assert.equal(descendants(m).filter(n => n.className === 'show')[0].hidden, true)
+  }
+})
+
+test('regression: workspace checkup restores per-topic selector, 13 topics in order, 523-char and >800-char bilingual mounts, and reopen persistence', t => {
+  assert.throws(() => compile(load('basic:workspace-checkup'), {oRowsA: 'x'.repeat(513)}), /Invalid parameter oRowsA/)
+  assert.throws(() => compile(load('basic:workspace-checkup'), {oDetailsA: 'x'.repeat(513)}), /Invalid parameter oDetailsA/)
+
+  const oRowsA523 = 'Resources · PC usage?|[Unknown] 58 GB cache (1x), 60 GB free, some processes remain unassigned to a workspace;Automation · Overnight?|[Issue] 2 nightly jobs overlap 1h, mixed TZ;Work history · Time split?|[Issue] 22% rework, offline unlogged;Handoffs · Where stalled?|[Issue] 190m queue wait (88%), check recipient'
+  const oRowsB523 = 'Cost & pools · Pool use?|[Unknown] Premium pool 74%, 2 sessions unpriced;Decisions · Waiting on me?|[Issue] 3 waits block 4 unique tasks;Cleanup · Worth review?|[Unknown] 18 GB disk est., old branches unclear'
+  assert.equal((oRowsA523 + ';' + oRowsB523).length, 523)
+
+  // Separate mount check on exact 523-char pair
+  const m523 = mountHtml(render(load('basic:workspace-checkup'), {
+    heading: '523-char Optimization check',
+    oRowsA: oRowsA523,
+    oRowsB: oRowsB523
+  }))
+  assert(allText(m523).includes('some processes remain unassigned to a workspace'))
+
+  const longORowsA = 'Resources · Which apps use disk and RAM?|[Unknown] 58 GB shared cache (counted once), 60 GB free, and some background processes remain unassigned to a workspace;Automation · What runs overnight?|[Issue] Two nightly indexing and audit jobs overlap by 1 hour with mixed time zones;Work history · Where did agent hours go?|[Issue] 22% rework from spec drift while offline checks remain unlogged;Handoffs · Where did work wait?|[Issue] 45m queue wait before pickup, active review pending'
+  const longORowsB = 'Cost & pools · What used my premium pool?|[Unknown] Confirmed 24.80 USD billed on standard pool while premium pool export is missing;Decisions · What waits on owner approval?|[Issue] Three pending owner decisions block four unique downstream tasks without due dates;Cleanup · What deserves safe review?|[Unknown] 18 GB unique duplicate builds estimated while three old branches need log checks'
+  assert((longORowsA + ';' + longORowsB).length > 800)
+
+  const html = render(load('basic:workspace-checkup'), {
+    heading: 'Long English workspace checkup',
+    scopeBadge: 'Read-only report · In-scope only, no actions',
+    confirmedCount: 6, unverifiedCount: 5, clearCount: 2, waitingCount: 3,
+    confirmedLabel: 'Confirmed issues', unverifiedLabel: 'Unknown', clearLabel: 'Clear', waitingLabel: 'Waiting on owner',
+    sectionOptions: 'Understanding (6)|Optimization (7)',
+    topicColumns: 'Topic & question|One-line outcome',
+    expandLabel: 'Expand: Select topic for evidence gap & question',
+    uRows: 'Hierarchy · Who owns steps?|[Issue] No owner approval receipt;Context · Rules loaded?|[Issue] 2 conflicts and 1 dup;Dependencies · What breaks?|[Unknown] Dynamic calls unverified;Permissions · Scopes?|[Unknown] Publish & spend unverified;Completion · Proof?|[Clear] All 4 stages verified;Run diff · Changes?|[Clear] Baseline snapshots match',
+    uNamesA: 'Hierarchy|Context|Dependencies',
+    uDetailsA: '[workflow-hierarchy] Issue: Separate release lead coordination from final owner approval. Ask: "Who owns each step?";[context-audit] Issue: Confirm governing scope precedence before editing guides. Ask: "Which rules reached the agent?";[dependency-map] Unknown: Static config cannot prove dynamic runtime calls. Ask: "What breaks if I remove this tool?"',
+    uNamesB: 'Permissions|Completion|Run diff',
+    uDetailsB: '[permission-map] Unknown: Verify actual publish and billing config directly. Ask: "Which agents can publish or spend?";[completion-evidence] Clear: Build, test, deploy and device checks all have recorded receipts. Ask: "What does done mean here?";[run-diff] Clear: Baseline and current snapshots match across all five dimensions. Ask: "What changed since it worked?"',
+    oRowsA: longORowsA,
+    oRowsB: longORowsB,
+    oNamesA: 'Resources|Automation|Work history|Handoffs',
+    oDetailsA: '[resource-monitor] Unknown: Confirm workspace ownership of unassigned memory before cleanup. Ask: "What consumes my PC?";[automation-timeline] Issue: Stagger overlapping overnight runs in one base time zone. Ask: "What runs overnight?";[work-history] Issue: Track offline verification separately without inflating logged hours. Ask: "Where did agents spend time?";[handoff-delays] Issue: Keep end-to-end totals unknown until active review and confirmation complete. Ask: "Where did work stall?"',
+    oNamesB: 'Cost & pools|Decisions|Cleanup',
+    oDetailsB: '[cost-usage] Unknown: Keep billed standard charges separate from unexported premium pool telemetry. Ask: "What uses my model pool?";[decision-backlog] Issue: Resolve the oldest owner gate first to unblock unique downstream tasks. Ask: "What decisions wait on me?";[cleanup] Unknown: Verify git logs and active sessions before removing branches or stopping processes. Ask: "What deserves cleanup?"'
+  })
+
+  // Save to disk and reopen
+  const dir = mkdtempSync(join(tmpdir(), 'iui-ws-reopen-'))
+  t.after(() => rmSync(dir, {recursive: true, force: true}))
+  const saved = join(dir, 'checkup.html')
+  writeFileSync(saved, html, 'utf8')
+  const reopened = mountHtml(read(saved))
+
+  const txt = allText(reopened)
+  assert(txt.includes('Confirmed issues: 6 + Unknown: 5 + Clear: 2 = 13 · Waiting on owner: 3'))
+  // All 13 topics appear in exact order
+  const ordered = [
+    'Hierarchy ·', 'Context ·', 'Dependencies ·', 'Permissions ·', 'Completion ·', 'Run diff ·',
+    'Resources ·', 'Automation ·', 'Work history ·', 'Handoffs ·', 'Cost & pools ·', 'Decisions ·', 'Cleanup ·'
+  ]
+  let pos = -1
+  for (const marker of ordered) {
+    const next = txt.indexOf(marker, pos + 1)
+    assert(next > pos, 'Topic out of order or missing: ' + marker)
+    pos = next
+  }
+
+  // Per-topic Fold selection shows ONLY ONE topic panel at a time
+  const folds = descendants(reopened).filter(n => n.tag === 'details')
+  assert.equal(folds.length, 2)
+  const uFold = folds[0]
+  const uBtns = descendants(uFold).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+  assert(visibleText(uFold).includes('[workflow-hierarchy]') && !visibleText(uFold).includes('[context-audit]'))
+  uBtns.find(b => b.textContent === 'Context').click()
+  assert(visibleText(uFold).includes('[context-audit]') && !visibleText(uFold).includes('[workflow-hierarchy]'))
+  uBtns.find(b => b.textContent === '4–6').click()
+  descendants(uFold).find(b => b.tag === 'button' && b.textContent === 'Run diff').click()
+  assert(visibleText(uFold).includes('[run-diff]') && visibleText(uFold).includes('What changed since it worked?'))
+
+  descendants(reopened).find(b => b.tag === 'button' && b.textContent.includes('Optimization')).click()
+  const oFold = folds[1]
+  assert(visibleText(oFold).includes('[resource-monitor]') && !visibleText(oFold).includes('[handoff-delays]'))
+  descendants(oFold).find(b => b.tag === 'button' && b.textContent === '5–7').click()
+  descendants(oFold).find(b => b.tag === 'button' && b.textContent === 'Cost & pools').click()
+  assert(visibleText(oFold).includes('[cost-usage]') && visibleText(oFold).includes('What uses my model pool?'))
+
+  // Realistic longer Chinese input renders cleanly
+  const zhLong = mountHtml(render(load('basic:workspace-checkup'), {
+    heading: '较长中文工作区体检总览',
+    oRowsA: '资源监控 · 哪些进程与目录占用了本机磁盘与内存？|[未知] 共享缓存 58 GB 仅计一次、磁盘剩余 60 GB，另有部分后台进程尚未归属到明确工作区;排程时间轴 · 夜间定时任务是否存在跨午夜重叠？|[问题] 两项夜间索引与依赖扫描任务在同一基准时区重叠 1 小时;工作历史 · 本周 Agent 实测工时如何分布？|[问题] 返工占已记录工时的 22%，离线核对无时间戳不并入总计;交接等待 · 任务流转具体卡在哪个交接环节？|[问题] 评审接手前队列等待 45 分钟，当前仍在评审中',
+    oRowsB: '模型额度 · 高阶额度池与已出账费用如何拆分？|[未知] 标准池已出账 24.80 USD，但缺少高阶额度池导出数据故保持未知;决策积压 · 目前有哪些事项在等待负责人拍板？|[问题] 3 项待决事项阻塞 4 个去重后的下游任务且缺少明确截止时间;清理候选 · 哪些旧分支、重复构建与闲置进程值得核查？|[未知] 唯一磁盘可回收估算 18 GB，旧分支需先核对提交记录后再决定'
+  }))
+  assert(allText(zhLong).includes('另有部分后台进程尚未归属到明确工作区') && allText(zhLong).includes('缺少高阶额度池导出数据故保持未知'))
+})
+
+test('interactive controls update state locally without mutating external state', () => {
+  // 1. Entry point tabs switch between Understanding and Optimization
+  const checkup = mountHtml(render(load('basic:workspace-checkup')))
+  const tabBtns = descendants(checkup).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+  assert(tabBtns.length >= 2 && tabBtns[0].attributes['aria-pressed'] === 'true')
+  tabBtns[1].click()
+  assert.equal(tabBtns[1].attributes['aria-pressed'], 'true')
+  assert.equal(tabBtns[0].attributes['aria-pressed'], 'false')
+
+  // 2. Dependency map Choice shifts focus across components
+  const dep = mountHtml(render(load('basic:workspace-dependency-map'), {
+    showGraph: 1,
+    focusOptions: 'Validator|Team rules|Build agent|Release flow|Nightly report',
+    nodes: 'Validator|Team rules|Build agent|Release flow|Nightly report',
+    edges: '1>3:Validate;1>4:Check;2>4:Guard;3>4:Build;1>5:Format',
+    impactRows: 'Validator|3|Fails;Team rules|2|No guard;Build agent|1|No build;Release flow|0|Paused;Nightly|0|Stops'
+  }))
+  const choiceBtns = descendants(dep).filter(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+  assert.equal(choiceBtns.length, 5)
+  choiceBtns[2].click()
+  assert.equal(choiceBtns[2].attributes['aria-pressed'], 'true')
+
+  // 3. Run diff comparison toggles Differences only
+  const diff = mountHtml(render(load('basic:workspace-run-diff'), {
+    changedCount: 1, unchangedCount: 2, missingCount: 0, showDetails: 1,
+    comparisonRows: 'Model|Same|Same;Tools|v1|v2;Input|Same|Same'
+  }))
+  const diffBtn = descendants(diff).find(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
+  diffBtn.click()
+  assert.equal(diffBtn.attributes['aria-pressed'], 'true')
+  assert.equal(descendants(diff).filter(n => n.className === 'pair' && n.hidden).length, 2)
+
+  // 4. Cleanup checklist tracks local checks and resets cleanly
   const cleanup = mountHtml(render(load('basic:workspace-cleanup'), {showCandidates: 1}))
   const boxes = descendants(cleanup).filter(n => n.tag === 'input' && n.type === 'checkbox')
   assert.equal(boxes.length, 3)
@@ -1039,27 +1629,14 @@ test('interactive controls, escaping, zero handoff, and duplicate actors work sa
   assert.match(status.textContent, /1 \/ 3/)
   descendants(cleanup).find(n => n.tag === 'button' && n.textContent.includes('重置')).click()
   assert.match(status.textContent, /0 \/ 3/)
+})
 
-  // Interactive run diff Differences-only toggle
-  const diff = mountHtml(render(load('basic:workspace-run-diff'), {
-    changedCount: 1,
-    unchangedCount: 2,
-    missingCount: 0,
-    showDetails: 1,
-    comparisonRows: 'Model|Same|Same;Tools|v1|v2;Input|Same|Same'
-  }))
-  const diffBtn = descendants(diff).find(n => n.tag === 'button' && n.attributes['aria-pressed'] !== undefined)
-  diffBtn.click()
-  assert.equal(descendants(diff).filter(n => n.className === 'pair' && n.hidden).length, 2)
-
-  // Escaping / XSS safety
+test('edge cases: escaping, zero denominators, long permission labels, duplicate actors, and 5-state context audit', () => {
+  // 1. Escaping / XSS safety
   const xss = '</Text><script>alert("xss")</script><img src=x onerror=1>&"'
   const escapedHtml = render(load('basic:workspace-run-diff'), {
     heading: 'Escaping check',
-    changedCount: 1,
-    unchangedCount: 1,
-    missingCount: 0,
-    showDetails: 1,
+    changedCount: 1, unchangedCount: 1, missingCount: 0, showDetails: 1,
     diffSuffix: xss,
     comparisonRows: 'Model|Same|Same;Tools|' + xss + '|Changed'
   })
@@ -1067,7 +1644,7 @@ test('interactive controls, escaping, zero handoff, and duplicate actors work sa
   assert(!escapedHtml.includes('<script>alert('))
   assert(allText(mountHtml(escapedHtml)).includes(xss))
 
-  // Zero-minute handoff draws clean 0-width rects with no NaN
+  // 2. Zero-minute handoff draws clean 0-width rects with no NaN
   const zeroHandoff = mountHtml(render(load('basic:workspace-handoff-delays'), {
     heading: 'Zero-minute automated handoff',
     draftMin: 0, queueMin: 0, reviewMin: 0, confirmMin: 0
@@ -1079,16 +1656,34 @@ test('interactive controls, escaping, zero handoff, and duplicate actors work sa
     assert.notEqual(rect.attributes.x, 'NaN')
   }
 
-  // Duplicate actors disambiguation
+  // 3. Permission map long labels near 512-char boundary and 513-char rejection
+  const longRow = 'Long-Workspace-Actor-Identifier-Alpha-Beta-Gamma|Requested-With-Detailed-Notes -> Granted-Narrow-Branch-Only|Status-Requires-Manual-Review-Before-Proceeding'
+  assert.doesNotThrow(() => mountHtml(render(load('basic:workspace-permission-map'), {
+    heading: 'Long label permission audit',
+    showMatrix: 1,
+    matrixRows: longRow + ';' + longRow
+  })))
+  assert.throws(() => compile(load('basic:workspace-permission-map'), {heading: 'x'.repeat(513)}), /Invalid parameter/)
+
+  // 4. Duplicate actors disambiguation
   const dupActors = mountHtml(render(load('basic:workspace-workflow-hierarchy'), {
     heading: 'Duplicate actor disambiguation',
-    ownerLabel: 'Owner (Primary)',
-    leadLabel: 'Release Lead (Coord)',
-    workerALabel: 'Reviewer Agent',
-    workerBLabel: 'Reviewer Agent',
+    ownerLabel: 'Owner (Primary)', leadLabel: 'Release Lead (Coord)',
+    workerALabel: 'Reviewer Agent', workerBLabel: 'Reviewer Agent',
     showDetails: 1,
     handoffNodes: 'Owner|Release Lead|Reviewer Agent (A)|Reviewer Agent (B)',
     handoffEdges: '1>2:Scope;2>3:Assign draft;3>4:Second review;4>1:No receipt'
   }))
   assert(allText(dupActors).includes('Reviewer Agent (A)') && allText(dupActors).includes('Reviewer Agent (B)'))
+
+  // 5. Conflicting rules and 5-state ambiguous evidence in context audit
+  const conflict = mountHtml(render(load('basic:workspace-context-audit'), {
+    heading: 'Conflicting rules and unknown load state',
+    conflictCount: 1, unverifiedCount: 1, showSources: 1,
+    sourceRows: 'Org Policy (Org P1) · Loaded|Block send;Repo Guide (Repo P1) · Read|Auto send (tie);Shadow Copy (Dir P2) · Duplicate|Old copy;Task Brief (Task P1) · Unknown|No receipt;Stale Doc (Repo P3) · Available|Never loaded'
+  }))
+  const conflictText = visibleText(conflict)
+  for (const state of ['Loaded', 'Read', 'Duplicate', 'Unknown', 'Available']) {
+    assert(conflictText.includes(state), 'Missing evidence state: ' + state)
+  }
 })
